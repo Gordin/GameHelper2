@@ -64,10 +64,29 @@ namespace GameHelper.RemoteObjects.UiElement
         /// <summary>Reads the current text of a game label, returning an empty string if unavailable.</summary>
         public static string ReadLabelText(IntPtr labelAddress)
         {
-            const int textOffset = 0x490;
+            if (labelAddress == IntPtr.Zero)
+            {
+                return string.Empty;
+            }
+
+            // Both strings hold label text on the 1.0 login screen. Some in-area labels
+            // previously populated only the second string (e.g. the Expedition counter).
+            var text = ReadLabelString(labelAddress + 0x358);
+            return text.Length > 0 ? text : ReadLabelString(labelAddress + 0x490);
+        }
+
+        /// <summary>Reads the raw 32-bit color on a text label, including its alpha byte.</summary>
+        public static uint? ReadLabelColor(IntPtr labelAddress)
+        {
+            return labelAddress != IntPtr.Zero && Core.Process.Handle.TryReadMemory<uint>(labelAddress + 0x838, out var color)
+                ? color
+                : null;
+        }
+
+        private static string ReadLabelString(IntPtr headerAddress)
+        {
             var reader = Core.Process.Handle;
-            var headerAddress = labelAddress + textOffset;
-            if (labelAddress == IntPtr.Zero || !reader.TryReadMemory<StdWString>(headerAddress, out var header) ||
+            if (!reader.TryReadMemory<StdWString>(headerAddress, out var header) ||
                 header.PAD_14 != 0 || header.PAD_1C != 0 || header.Length is <= 0 or > 2048 || header.Capacity < header.Length)
             {
                 return string.Empty;

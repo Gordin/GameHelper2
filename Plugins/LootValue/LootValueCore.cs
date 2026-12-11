@@ -17,7 +17,7 @@ namespace LootValue
     using GameHelper.RemoteEnums;
     using GameHelper.RemoteObjects.Components;
     using GameHelper.RemoteObjects.States.InGameStateObjects;
-    using GameOffsets.Natives;
+    using GameHelper.RemoteObjects.UiElement;
     using GameOffsets.Objects.UiElement;
     using ImGuiNET;
     using Newtonsoft.Json;
@@ -53,9 +53,6 @@ namespace LootValue
         private DateTime nextDiagUtc = DateTime.MinValue;
 
         // Loot-tag mode (anchors chips to the game's loot labels via a throttled UI-tree scan).
-        // PoE 0.5.5 moved inline text-element wstrings by -0x30: UiElementBase lost 0x18 and
-        // the derived text class lost another 0x18. Verified live by RunecraftHelper as well.
-        private const int UiElementTextOffset = 0x360;
         private readonly List<TagChip> cachedTagChips = new();
         private readonly Dictionary<IntPtr, Tracked> trackTag = new();
         private DateTime nextTagScanUtc = DateTime.MinValue;
@@ -63,8 +60,6 @@ namespace LootValue
         private object? uiParentsObj;
         private MethodInfo? readUiOffsetMethod;
         private MethodInfo? readStdVectorMethod;
-        private MethodInfo? readStdWStringStructMethod;
-        private MethodInfo? readStdWStringMethod;
         private MethodInfo? readIntPtrMethod;
         private readonly HashSet<string> groundTagNames = new(StringComparer.OrdinalIgnoreCase);
         private SlotScanReport leftSlotReport = new(IntPtr.Zero);
@@ -173,8 +168,6 @@ namespace LootValue
             this.uiParentsObj = null;
             this.readUiOffsetMethod = null;
             this.readStdVectorMethod = null;
-            this.readStdWStringStructMethod = null;
-            this.readStdWStringMethod = null;
             this.readIntPtrMethod = null;
             this.groundTagNames.Clear();
             this.cachedLeftSlots.Clear();
@@ -449,24 +442,8 @@ namespace LootValue
             var readVec = methods.First(m => m.Name == "ReadStdVector" && m.IsGenericMethod);
             this.readUiOffsetMethod = readMem.MakeGenericMethod(typeof(UiElementBaseOffset));
             this.readStdVectorMethod = readVec.MakeGenericMethod(typeof(IntPtr));
-            this.readStdWStringStructMethod = readMem.MakeGenericMethod(typeof(StdWString));
-            this.readStdWStringMethod = methods.First(m => m.Name == "ReadStdWString" && m.GetParameters().Length == 1);
             this.readIntPtrMethod = readMem.MakeGenericMethod(typeof(IntPtr));
             return true;
-        }
-
-        private string ReadUiElementText(IntPtr element)
-        {
-            try
-            {
-                var ws = this.readStdWStringStructMethod!.Invoke(this.handleObj, new object[] { element + UiElementTextOffset });
-                if (ws == null) return string.Empty;
-                return this.readStdWStringMethod!.Invoke(this.handleObj, new object[] { ws }) as string ?? string.Empty;
-            }
-            catch
-            {
-                return string.Empty;
-            }
         }
 
         /// <summary>BFS the visible UI tree; any text element that prices as a loot drop becomes a chip
@@ -499,7 +476,7 @@ namespace LootValue
                     foreach (var k in kids) queue.Enqueue(k);
                 }
 
-                var text = this.ReadUiElementText(el);
+                var text = UiElementBase.ReadLabelText(el);
                 if (text.Length < 3) continue;
                 var firstLine = text.Split('\n')[0].Trim();
                 if (firstLine.Length < 3) continue;
@@ -693,8 +670,8 @@ namespace LootValue
                         var iconAddress = rowChildren[1];
                         if (!this.TryGetVisibleChildren(iconAddress, out var iconChildren) || iconChildren.Length == 0) continue;
 
-                        var name = this.ReadUiElementText(nameAddress).Split('\n')[0].Trim();
-                        var amountText = this.ReadUiElementText(iconChildren[0]);
+                        var name = UiElementBase.ReadLabelText(nameAddress).Split('\n')[0].Trim();
+                        var amountText = UiElementBase.ReadLabelText(iconChildren[0]);
                         if (name.Length < 2 || !TryParseOwnedAmount(amountText, out var amount) || amount <= 0) continue;
                         if (!this.TryPriceNamedStack(name, amount, out var text, out var color, out var highlight)) continue;
                         if (!PluginUiElementReflection.TryGetAbsoluteRect(iconAddress, out var iconPosition, out var iconSize)) continue;
