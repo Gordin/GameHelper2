@@ -27,12 +27,6 @@ namespace Atlas2
         // current numeric offsets.
         private const uint IsVisibleMask = 0x800;
 
-        // A selected line node has bit 20 set in the UiElement flags. The child pointer at +0x3F8
-        // leads to a text element whose std::wstring at +0x490 already contains the game's
-        // localized Rite-mod lines.
-        private const int RitualModsChildOffset = 0x3F8;
-        private const int TextElementTextOffset = 0x490;
-
         // Ritual state lives on the atlas node-list container: line mode is page mode 6, line id
         // is TinyMT seed word 0, and the two vectors contain clicked-but-pending and committed
         // atlas grid coordinates respectively.
@@ -68,15 +62,6 @@ namespace Atlas2
         private static extern bool CloseHandle(IntPtr handle);
         private string L(string key, string fallback) => PluginText.T(key, fallback);
         private GameHelper.Localization.PluginLocalization Loc => PluginText;
-
-        private static string ReadWideString(nint address, int stringLength)
-        {
-            if (address == IntPtr.Zero || stringLength <= 0)
-                return string.Empty;
-            var bytes = new byte[stringLength * 2];
-            ProcessMemoryUtilities.Managed.NativeWrapper.ReadProcessMemoryArray(Handle, address, bytes);
-            return Encoding.Unicode.GetString(bytes).Split('\0')[0];
-        }
 
         public static T Read<T>(IntPtr address) where T : unmanaged
         {
@@ -121,23 +106,6 @@ namespace Atlas2
             var addr = IntPtr.Add(vector.First, index * stride);
 
             return Read<T>(addr);
-        }
-
-        // MSVC std::wstring (SSO): length @ +0x10, capacity @ +0x18; chars inline @ +0x00 while
-        // capacity < 8, otherwise +0x00 is the heap buffer pointer. Same layout the game uses for
-        // UI label text (see docs/uitree-guide.md).
-        private static string ReadGameWString(IntPtr address)
-        {
-            if (address == IntPtr.Zero)
-                return string.Empty;
-
-            long len = Read<long>(IntPtr.Add(address, 0x10));
-            long cap = Read<long>(IntPtr.Add(address, 0x18));
-            if (len <= 0 || len > 2048 || cap < len)
-                return string.Empty;
-
-            var src = cap >= 8 ? Read<IntPtr>(address) : address;
-            return src == IntPtr.Zero ? string.Empty : ReadWideString(src, (int)len);
         }
 
         // Session-dedup of ritual snapshots already written (signature → skip re-append).
@@ -540,7 +508,7 @@ namespace Atlas2
                 || (leaf.Flags & IsVisibleMask) == 0)
                 return false;
 
-            var text = ReadGameWString(IntPtr.Add(addr, TextElementTextOffset));
+            var text = UiElementBase.ReadLabelText(addr);
             if (string.IsNullOrEmpty(text))
                 return false;
             int n = 0;
@@ -1417,10 +1385,10 @@ namespace Atlas2
                     ? cs.Select(c => new[] { c.X, c.Y }).ToList()
                     : new List<int[]>();
 
-            // grid → node address (from the already-built cache).
-            var gridToAddr = new Dictionary<StdTuple2D<int>, IntPtr>(nodeCache.Count);
-            foreach (var nd in nodeCache)
-                gridToAddr[nd.GridPosition] = nd.Address;
+            var maps = Core.States.InGameStateObject.GameUi.AtlasMaps;
+            var mapsByGrid = new Dictionary<StdTuple2D<int>, AtlasMapNode>(maps.Count);
+            foreach (var map in maps)
+                mapsByGrid[map.GridPosition] = map;
 
             var entries = new List<object>();
             void Collect(List<StdTuple2D<int>> grids, string vecName, int basePos)
@@ -1428,13 +1396,7 @@ namespace Atlas2
                 for (int i = 0; i < grids.Count; i++)
                 {
                     var g = grids[i];
-                    string text = null;
-                    if (gridToAddr.TryGetValue(g, out var addr) && addr != IntPtr.Zero)
-                    {
-                        var child = Read<IntPtr>(IntPtr.Add(addr, RitualModsChildOffset));
-                        if (child != IntPtr.Zero)
-                            text = ReadGameWString(IntPtr.Add(child, TextElementTextOffset));
-                    }
+                    var text = mapsByGrid.TryGetValue(g, out var map) ? map.ReadRitualModText() : null;
                     entries.Add(new
                     {
                         vec = vecName,

@@ -53,11 +53,11 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
         private static readonly int[] RightPanelCoopPath = { 23 };
         private static readonly int[] TempleConsoleChildPath = { 64, 0 };
         private const int AtlasMapCacheRefreshFrames = 20;
-        private const int AtlasNodeBiomeIdOffset = 0x2CE;
-        private const int AtlasNodeStatusByteOffset = 0x2CF;
-        // Map data stays at +0x290; the new WorldAreas reference occupies +0x2A0.
-        private const int AtlasNodeMapDataOffset = 0x290;
-        private const int AtlasNodeGridPositionOffset = 0x320;
+        private const int AtlasNodeBiomeIdOffset = 0x2F6;
+        private const int AtlasNodeStatusByteOffset = 0x2F7;
+        // The 1.0 node adds a wstring before map data and an aligned integer before the atlas row.
+        private const int AtlasNodeMapDataOffset = 0x2B0;
+        private const int AtlasNodeGridPositionOffset = 0x348;
 
         // Atlas layout notes and offsets in this block are adapted from yokkenUA's Atlas plugin
         // reverse engineering (dfb52db through afecda4), based on live-memory inspection and
@@ -66,17 +66,17 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
         private const int AtlasNodeConnectionsVectorOffset = 0x590;
         private const int AtlasNodeContentNameOffset = 0x278;
 
-        // +0x360 is the separate vector<u32> content-token store. It contains alternating
+        // +0x388 is the separate vector<u32> content-token store. It contains alternating
         // {stat-row id, value} entries; expose them in the legacy packed form expected by
         // AtlasMapNode (value*64 in the high word, stat id in the low word).
-        private const int AtlasNodeContentVecOffset = 0x360;
+        private const int AtlasNodeContentVecOffset = 0x388;
 
-        // Unlike culled UI badge children, +0x378/+0x380 is a persistent sorted vector<u8> of
+        // Unlike culled UI badge children, +0x3A0/+0x3A8 is a persistent sorted vector<u8> of
         // EndgameMapContent row indices. AtlasMapNodeWidget's constructor fills it from server
         // chunk cell-state, so it survives fog, off-screen culling, and sea nodes. The public id
-        // is row + 100. This vector does not contain the +0x360 token content.
-        private const int AtlasNodeBadgeVecBeginOffset = 0x378;
-        private const int AtlasNodeBadgeVecEndOffset = 0x380;
+        // is row + 100. This vector does not contain the +0x388 token content.
+        private const int AtlasNodeBadgeVecBeginOffset = 0x3A0;
+        private const int AtlasNodeBadgeVecEndOffset = 0x3A8;
         private const int AtlasNodeBadgeRowToContentId = 100;
         private const int AtlasNodeBadgeContentIdOffset = 0x170;
         private const byte AtlasNodeAccessibleBit = 0x01;
@@ -94,10 +94,10 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
         // Rows are 0=Breach, 1=Forest, 2=Ocean/ship, 3=Tower. Its grid coordinate identifies the
         // 16x16 chunk a logbook will reveal; those fogged nodes are already materialized and have
         // maps assigned, which is why Atlas2 can preview their nodes and leylines.
-        // PoE 0.5.5 shifted the EndgameRegionActionButton UiElement tail by -0x18.
-        private const int AtlasRegionButtonRowPtrOffset = 0x308;
-        private const int AtlasRegionButtonGridOffset = 0x318;
-        private const int AtlasRegionButtonRowIndexOffset = 0x320;
+        // The 1.0 region-button tail shift is inferred from its grid position.
+        private const int AtlasRegionButtonRowPtrOffset = 0x310;
+        private const int AtlasRegionButtonGridOffset = 0x320;
+        private const int AtlasRegionButtonRowIndexOffset = 0x328;
         private const int AtlasOceanRegionButtonRow = 2;
         private const int AtlasNodeMaxContentChildren = 64;
         private const int AtlasNodeMaxContentTokens = 64;
@@ -516,7 +516,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
                 this.UpdateWorldMapPanelAddresses();
                 this.LeftPanel.Address = ValidUiElementOrZero(data1.LeftPanelPtr);
                 this.RightPanel.Address = ValidUiElementOrZero(data1.RightPanelPtr);
-                this.ChatParent.Address = data1.ChatParentPtr;
+                this.ChatParent.Address = ValidUiElementOrZero(data1.ChatParentPtr);
                 this.passiveskilltreenodes.Address = ResolveChildAddress(this.Address, PassiveSkillTreeNodesChildPath);
                 this.updatePassiveSkillTreeData();
                 {
@@ -690,8 +690,8 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
             var reader = Core.Process.Handle;
             var nodeData = nodeAddr + AtlasNodeOffsets.DataOffset;
 
-            // +0x320 is the atlas-wide coordinate used by the panel's connection edges. The
-            // superficially similar pair at +0x330 is only local to the node's generated region.
+            // +0x348 is the atlas-wide coordinate used by the panel's connection edges. The
+            // superficially similar pair at +0x358 is only local to the node's generated region.
             if (!reader.TryReadMemory<StdTuple2D<int>>(nodeAddr + AtlasNodeGridPositionOffset, out var gridPosition) ||
                 !reader.TryReadMemory<byte>(nodeData + AtlasNodeBiomeIdOffset, out var biomeId) ||
                 !reader.TryReadMemory<byte>(nodeData + AtlasNodeStatusByteOffset, out var status))
@@ -745,17 +745,9 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
                               $"state={map.State} rawStatus=0x{map.RawStatus:X2}");
 
             var reader = Core.Process.Handle;
-            if (!reader.TryReadMemory<IntPtr>(map.Address + 0x10, out var nodeDataStorage) ||
-                nodeDataStorage == IntPtr.Zero ||
-                !reader.TryReadMemory<IntPtr>(nodeDataStorage + 0x20, out var nodeData) ||
-                nodeData == IntPtr.Zero)
-            {
-                result.AppendLine("nodeData=<unreadable>");
-                return result.ToString();
-            }
-
-            result.AppendLine($"nodeDataStorage=0x{nodeDataStorage.ToInt64():X} nodeData=0x{nodeData.ToInt64():X}");
-            AppendAtlasHexDump(result, "node", map.Address, 0x280, 0x110);
+            var nodeData = map.Address + AtlasNodeOffsets.DataOffset;
+            result.AppendLine($"nodeData=0x{nodeData.ToInt64():X}");
+            AppendAtlasHexDump(result, "node", map.Address, 0x280, 0x130);
             AppendAtlasHexDump(result, "nodeData", nodeData, 0x250, 0x100);
 
             if (reader.TryReadMemory<IntPtr>(nodeData + AtlasNodeMapDataOffset, out var mapDataWrapper) &&

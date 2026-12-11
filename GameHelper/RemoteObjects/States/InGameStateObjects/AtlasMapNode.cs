@@ -8,7 +8,9 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
     using System.Collections.Generic;
     using System.Collections.ObjectModel;
     using System.Linq;
+    using GameHelper.RemoteObjects.UiElement;
     using GameHelper.Utils;
+    using GameOffsets.Objects.UiElement;
     using GameOffsets.Natives;
 
     /// <summary>
@@ -57,6 +59,14 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
         ///     Gets the underlying Atlas node UiElement address.
         /// </summary>
         public IntPtr Address { get; }
+
+        /// <summary>Reads the localized Rite modifiers currently displayed for this node.</summary>
+        public string ReadRitualModText()
+        {
+            return Core.Process.Handle.TryReadMemory<IntPtr>(this.Address + AtlasNodeOffsets.RitualModsChildOffset, out var child)
+                ? UiElementBase.ReadLabelText(child)
+                : string.Empty;
+        }
 
         /// <summary>
         ///     Gets the internal map id/name read from the Atlas node metadata.
@@ -124,7 +134,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
 
         /// <summary>
         ///     Gets the raw per-node content tokens (class-1 content: the StdVector&lt;u32&gt; living
-        ///     on the Atlas node UiElement at element+0x360). Populated only for visible/rendered nodes.
+        ///     on the Atlas node UiElement at element+0x388). Populated only for visible/rendered nodes.
         ///     Resolution of a token to a content name is left to consumers.
         /// </summary>
         public IReadOnlyList<uint> ContentTokens { get; }

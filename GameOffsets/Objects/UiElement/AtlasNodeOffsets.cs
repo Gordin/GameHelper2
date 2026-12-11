@@ -13,9 +13,11 @@ namespace GameOffsets.Objects.UiElement
     public struct AtlasNodeOffsets
     {
         public const int DataOffset = 0x60;
-        [FieldOffset(0x320)] public StdTuple2D<int> GridPosition;
-        [FieldOffset(0x360)] public StdVector ContentVector;
-        [FieldOffset(0x378)] public AtlasBadgeRange BadgeVector;
+        // Inferred from the 1.0 node layout shift. Points to the localized Rite-mod text element.
+        public const int RitualModsChildOffset = 0x420;
+        [FieldOffset(0x348)] public StdTuple2D<int> GridPosition;
+        [FieldOffset(0x388)] public StdVector ContentVector;
+        [FieldOffset(0x3A0)] public AtlasBadgeRange BadgeVector;
     }
 
     /// <summary>Known begin/end portion of the persistent badge byte vector.</summary>
@@ -30,11 +32,11 @@ namespace GameOffsets.Objects.UiElement
     [StructLayout(LayoutKind.Explicit, Pack = 1)]
     public struct AtlasNodeDataOffsets
     {
-        [FieldOffset(0x290)] public IntPtr MapDataPtr;
-        [FieldOffset(0x2A0)] public IntPtr WorldAreasRowPtr;
-        [FieldOffset(0x2A8)] public IntPtr WorldAreasTablePtr;
-        [FieldOffset(0x2B0)] public IntPtr AtlasRowPtr;
-        [FieldOffset(0x2CE)] public byte BiomeId;
-        [FieldOffset(0x2CF)] public byte StatusBits;
+        [FieldOffset(0x2B0)] public IntPtr MapDataPtr;
+        [FieldOffset(0x2C0)] public IntPtr WorldAreasRowPtr;
+        [FieldOffset(0x2C8)] public IntPtr WorldAreasTablePtr;
+        [FieldOffset(0x2D8)] public IntPtr AtlasRowPtr;
+        [FieldOffset(0x2F6)] public byte BiomeId;
+        [FieldOffset(0x2F7)] public byte StatusBits;
     }
 }

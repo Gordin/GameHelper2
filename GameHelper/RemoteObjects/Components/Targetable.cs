@@ -41,6 +41,7 @@ namespace GameHelper.RemoteObjects.Components
             ImGui.Text($"HiddenfromPlayer: {this.cache.HiddenfromPlayer}");
             ImGui.Text($"NeedsTrue: {this.cache.NeedsTrue}");
             ImGui.Text($"MeetsQuestState: {this.cache.MeetsQuestState}");
+            ImGui.Text($"AdditionalTargetingCondition: {this.cache.AdditionalTargetingCondition}");
             ImGui.Text($"NeedsFalse: {this.cache.NeedsFalse}");
         }
 
@@ -52,7 +53,7 @@ namespace GameHelper.RemoteObjects.Components
             this.OwnerEntityAddress = data.Header.EntityPtr;
             this.cache = data;
             this.IsTargetable = data.IsTargetable && !data.HiddenfromPlayer &&
-                data.NeedsTrue && data.MeetsQuestState && !data.NeedsFalse;
+                data.NeedsTrue && data.MeetsQuestState && data.AdditionalTargetingCondition && !data.NeedsFalse;
         }
     }
 }

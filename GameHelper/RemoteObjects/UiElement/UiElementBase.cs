@@ -8,6 +8,7 @@ namespace GameHelper.RemoteObjects.UiElement
     using System.Diagnostics.CodeAnalysis;
     using System.Numerics;
     using GameHelper.Cache;
+    using GameOffsets.Natives;
     using GameOffsets.Objects.UiElement;
     using ImGuiNET;
     using Ui;
@@ -59,6 +60,25 @@ namespace GameHelper.RemoteObjects.UiElement
         ///     Gets the scale factor of the UiElement (ratio of the current UiElement's height to the base UiElement's height).
         /// </summary>
         public float Scale => this.positionModifier.X;
+
+        /// <summary>Reads the current text of a game label, returning an empty string if unavailable.</summary>
+        public static string ReadLabelText(IntPtr labelAddress)
+        {
+            const int textOffset = 0x490;
+            var reader = Core.Process.Handle;
+            var headerAddress = labelAddress + textOffset;
+            if (labelAddress == IntPtr.Zero || !reader.TryReadMemory<StdWString>(headerAddress, out var header) ||
+                header.PAD_14 != 0 || header.PAD_1C != 0 || header.Length is <= 0 or > 2048 || header.Capacity < header.Length)
+            {
+                return string.Empty;
+            }
+
+            var buffer = header.Capacity < 8 ? headerAddress : header.Buffer;
+            var chars = reader.ReadMemoryArray<ushort>(buffer, header.Length);
+            var text = System.Runtime.InteropServices.MemoryMarshal.Cast<ushort, char>(chars.AsSpan());
+            var terminator = text.IndexOf('\0');
+            return new string(terminator < 0 ? text : text[..terminator]);
+        }
 
         /// <summary>
         ///     Gets the position of the Ui Element w.r.t the game UI.
