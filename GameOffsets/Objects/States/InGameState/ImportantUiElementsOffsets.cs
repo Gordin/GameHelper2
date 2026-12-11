@@ -9,12 +9,19 @@ namespace GameOffsets.Objects.States.InGameState
     [StructLayout(LayoutKind.Explicit, Pack = 1)]
     public struct ImportantUiElementsOffsets
     {
-        [FieldOffset(0x640)] public IntPtr ChatParentPtr;
+        [FieldOffset(0x668)] public IntPtr ChatParentPtr;
         [FieldOffset(0x710)] public IntPtr LeftPanelPtr;
         [FieldOffset(0x718)] public IntPtr RightPanelPtr;
-        [FieldOffset(0x730)] public IntPtr PassiveSkillTreePanel;
-        [FieldOffset(0x7C0)] public IntPtr MapParentPtr;
-        [FieldOffset(0x988)] public IntPtr WorldMapPanelPtr;
+        [FieldOffset(0x770)] public IntPtr PassiveSkillTreePanel;
+        [FieldOffset(0x7B0)] public IntPtr GemcuttingPanelPtr;
+        [FieldOffset(0x7B8)] public IntPtr SupportGemcuttingPanelPtr;
+        [FieldOffset(0x808)] public IntPtr MapParentPtr;
+        [FieldOffset(0x7C8)] public IntPtr WorldMapPanelPtr;
+        [FieldOffset(0x778)] public IntPtr AtlasSkillsPanelPtr;
+        [FieldOffset(0x9D8)] public IntPtr BrequelSkillTreeWindowPtr;
+        [FieldOffset(0x9E0)] public IntPtr BrequelExchangeWindowPtr;
+        [FieldOffset(0x9E8)] public IntPtr LoreweaveExchangeWindowPtr;
+        [FieldOffset(0x9F0)] public IntPtr VerisiumSmithingWindowPtr;
         [FieldOffset(0xB88)] public IntPtr ControllerModeMapParentPtr;
     }
 

@@ -1169,7 +1169,8 @@ namespace GameHelper.Ui
             var stride = name switch
             {
                 nameof(AreaInstanceOffsets.ContentTags) => 4,
-                nameof(AreaInstanceOffsets.MapMods) => 8,
+                nameof(AreaInstanceOffsets.AreaStats) or nameof(AreaInstanceOffsets.MapMods) => 8,
+                nameof(AreaInstanceOffsets.GraphRegions) => 0x98,
                 nameof(AreaInstanceOffsets.Environments) => Marshal.SizeOf<EnvironmentStruct>(),
                 nameof(AtlasNodeOffsets.ContentVector) => 8, // stat id/value pairs
                 _ => 0,

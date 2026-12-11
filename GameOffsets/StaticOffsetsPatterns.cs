@@ -2,6 +2,8 @@
 {
     public struct StaticOffsetsPatterns
     {
+        public static readonly Pattern GameCullSizeFallback = new("GameCullSize", "48 8D 55 7F 2B 05 ^ ?? ?? ?? ??");
+
         /// <summary>
         /// To find these patterns in Ghidra press S.
         /// </summary>
@@ -63,7 +65,7 @@
             // </HowToFindIt>
             new(
                 "AreaChangeCounter",
-                "FF 05 ^ ?? ?? ?? ?? 49 8B 14 24 44 0F B6"
+                "FF 05 ^ ?? ?? ?? ?? 49 8B 14 24 44 0F B6 8A"
             ),
 
             // <HowToFindIt>

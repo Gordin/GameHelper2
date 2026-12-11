@@ -1119,7 +1119,7 @@ namespace GameHelper.Ui
             Latch("Sekhemas trial map", ui.SekhemasTrialMapPanel.Address != IntPtr.Zero, ui.SekhemasTrialMapPanel.IsVisible);
             Latch("Gemcutting panel", ui.GemcuttingPanel.Address != IntPtr.Zero, ui.GemcuttingPanel.IsVisible);
             Latch("Support Gemcutting panel", ui.SupportGemcuttingPanel.Address != IntPtr.Zero, ui.SupportGemcuttingPanel.IsVisible);
-            Latch("Chat", ui.ChatParent.Address != IntPtr.Zero, ui.ChatParent.IsVisible);
+            Latch("Chat", ui.ChatParent.Address != IntPtr.Zero, ui.ChatParent.IsChatActive);
         }
 
         private static readonly (string Name, string Hint)[] InteractHints =

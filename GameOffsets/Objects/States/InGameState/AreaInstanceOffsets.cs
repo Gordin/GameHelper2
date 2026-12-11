@@ -11,9 +11,12 @@ namespace GameOffsets.Objects.States.InGameState
         public const int MapModsOffset = 0x168;
 
         [FieldOffset(ContentTagsOffset)] public StdVector ContentTags; // int32 tags
+        [FieldOffset(0x148)] public StdVector AreaStats; // int32 stat id/value pairs
         [FieldOffset(MapModsOffset)] public StdVector MapMods; // int32 stat id/value pairs
         [FieldOffset(0x0CC)] public byte CurrentAreaLevel;
         [FieldOffset(0x12C)] public uint CurrentAreaHash;
+        [FieldOffset(0x4CC)] public uint GenerationSeed;
+        [FieldOffset(0x4D8)] public StdVector GraphRegions; // 0x98-byte region records
         // Env which are activated. Keys can be found in Environments.dat file.
         [FieldOffset(0x508)] public StdVector Environments; // EnvironmentStruct
         [FieldOffset(0x5C8)] public LocalPlayerStruct PlayerInfo;
