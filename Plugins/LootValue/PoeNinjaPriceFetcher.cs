@@ -121,7 +121,7 @@ namespace LootValue
         private static DateTime lastFetchTime = DateTime.MinValue;
         private static int configuredSource = SourcePoe2Scout;
         private static int activeSource = SourcePoe2Scout;
-        private static string configuredLeague = "Forbidden Rites";
+        private static string configuredLeague = LootValueSettings.DefaultLeague;
         private static int configuredRefreshMinutes = 5;
         private static double chaosPerDivine = 12.0;
         private static double chaosPerExalted = 0.1;
@@ -147,6 +147,30 @@ namespace LootValue
 
         private static async Task<string?> TryGetStringAsync(string url, ProviderFetchState health)
         {
+            if (new Uri(url).Host == "poe.ninja")
+            {
+                using var timeout = new CancellationTokenSource(RequestTimeout);
+                using var reply = await GameHelper.Utils.PoeNinjaRequests.GetAsync(Http, url, timeout.Token).ConfigureAwait(false);
+                if (reply == null)
+                {
+                    health.RecordRateLimit();
+                    return null;
+                }
+                if (!reply.IsSuccessStatusCode)
+                {
+                    health.RecordFailure();
+                    return null;
+                }
+                var json = await reply.Content.ReadAsStringAsync().ConfigureAwait(false);
+                if (!LooksLikeJson(json))
+                {
+                    health.RecordFailure();
+                    return null;
+                }
+                health.RecordSuccess();
+                return json;
+            }
+
             using var requestCancellation = new CancellationTokenSource();
             var request = Http.GetStringAsync(url, requestCancellation.Token);
             var safeRequest = request.ContinueWith(
@@ -213,7 +237,7 @@ namespace LootValue
         public static void Configure(int priceSource, string league, int refreshIntervalMinutes)
         {
             var normalizedSource = priceSource == SourcePoeNinja ? SourcePoeNinja : SourcePoe2Scout;
-            var normalizedLeague = string.IsNullOrWhiteSpace(league) ? "Forbidden Rites" : league.Trim();
+            var normalizedLeague = string.IsNullOrWhiteSpace(league) ? LootValueSettings.DefaultLeague : league.Trim();
             if (normalizedSource != configuredSource ||
                 !string.Equals(normalizedLeague, configuredLeague, StringComparison.OrdinalIgnoreCase))
             {
@@ -961,6 +985,8 @@ namespace LootValue
                 this.SuccessfulRequests++;
                 this.ConsecutiveFailures = 0;
             }
+
+            public void RecordRateLimit() => this.ConsecutiveFailures = FailureThreshold;
 
             public void RecordFailure() => this.ConsecutiveFailures++;
         }

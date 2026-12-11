@@ -44,7 +44,8 @@ namespace LootValue
         public int PriceSource = PoeNinjaPriceFetcher.SourcePoe2Scout;
 
         /// <summary>PoE2 league name for price lookups.</summary>
-        public string League = "Forbidden Rites";
+        internal const string DefaultLeague = "Conquerors of Wraeclast";
+        public string League = DefaultLeague;
 
         /// <summary>Version marker for one-time default-league migrations.</summary>
         public int? LeagueMigrationVersion;
