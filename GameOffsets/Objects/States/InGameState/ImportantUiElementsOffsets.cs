@@ -18,6 +18,7 @@ namespace GameOffsets.Objects.States.InGameState
         [FieldOffset(0x808)] public IntPtr MapParentPtr;
         [FieldOffset(0x7C8)] public IntPtr WorldMapPanelPtr;
         [FieldOffset(0x778)] public IntPtr AtlasSkillsPanelPtr;
+        [FieldOffset(0x988)] public IntPtr SekhemasTrialMapParentPtr;
         [FieldOffset(0x9D8)] public IntPtr BrequelSkillTreeWindowPtr;
         [FieldOffset(0x9E0)] public IntPtr BrequelExchangeWindowPtr;
         [FieldOffset(0x9E8)] public IntPtr LoreweaveExchangeWindowPtr;

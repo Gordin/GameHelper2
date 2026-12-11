@@ -71,13 +71,15 @@ namespace GameHelper.RemoteObjects.Components
                 this.Id = entity.Id;
             }
 
-            this.ModelPath = this.ReadModelPath(reader, data.ModelFileRecordPtr);
+            this.ModelPath = this.ReadModelPath(reader, data.ModelPtr);
         }
 
-        private string ReadModelPath(Utils.SafeMemoryHandle reader, IntPtr modelFileRecordPtr)
+        private string ReadModelPath(Utils.SafeMemoryHandle reader, IntPtr modelPtr)
         {
-            if (modelFileRecordPtr == IntPtr.Zero ||
-                !reader.TryReadMemory<FileInfoValueStruct>(modelFileRecordPtr, out var fileRec))
+            if (modelPtr == IntPtr.Zero ||
+                !reader.TryReadMemory<AnimatedModelOffsets>(modelPtr, out var model) ||
+                model.FileRecordPtr == IntPtr.Zero ||
+                !reader.TryReadMemory<FileInfoValueStruct>(model.FileRecordPtr, out var fileRec))
             {
                 return string.Empty;
             }

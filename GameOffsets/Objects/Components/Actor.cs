@@ -8,11 +8,11 @@ namespace GameOffsets.Objects.Components
     public struct ActorOffset
     {
         [FieldOffset(0x000)] public ComponentHeader Header;
-        [FieldOffset(0x8B0)] public int AnimationId;
+        [FieldOffset(0x8D0)] public int AnimationId;
         [FieldOffset(0xB28)] public StdVector ActiveSkillsPtr; // ActiveSkillStructure // take and remove skill gem.
         [FieldOffset(0xB40)] public StdVector CooldownsPtr;
         // [FieldOffset(0xA70)] public StdVector VaalSoulsPtr;
-        [FieldOffset(0xC28)] public StdVector DeployedEntityArray; // DeployedEntityStructure
+        [FieldOffset(0xC48)] public StdVector DeployedEntityArray; // DeployedEntityStructure
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 1)]

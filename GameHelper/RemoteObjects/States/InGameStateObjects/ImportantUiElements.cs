@@ -38,7 +38,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
         private static readonly int[] CurrencyExchangePanelChildPath = { 114, 20, 6, 1 };
         private static readonly int[] LeftPanelCoopPath = { 22 };
         private static readonly int[] RightPanelCoopPath = { 23 };
-        private static readonly int[] SekhemasTrialMapPanelChildPath = { 84, 0 };
+
         private static readonly int[] TempleConsoleChildPath = { 64, 0 };
         private const int AtlasMapCacheRefreshFrames = 20;
         private const int AtlasNodeBiomeIdOffset = 0x2F6;
@@ -114,7 +114,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
 
         /// <summary>
         ///     Sekhemas Trial Map panel.
-        ///     UiRoot MainChild -> child 1 -> child 84 -> child 0
+        ///     GameUi -> Sekhemas trial map parent -> child 0
         /// </summary>
         private UiElementBase sekhemasTrialMapPanel;
 
@@ -303,7 +303,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
         /// <summary>
         ///     Gets the Sekhemas Trial Map panel UiElement.
         ///     Visible only during Trial of the Sekhemas.
-        ///     UiRoot MainChild -> child 1 -> child 84 -> child 0.
+        ///     GameUi -> Sekhemas trial map parent -> child 0.
         /// </summary>
         public UiElementBase SekhemasTrialMapPanel => this.sekhemasTrialMapPanel;
 
@@ -505,7 +505,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
                 this.ChatParent.Address = ValidUiElementOrZero(data1.ChatParentPtr);
                 this.passiveskilltreenodes.Address = ResolveChildAddress(data1.PassiveSkillTreePanel, [2]);
                 this.updatePassiveSkillTreeData();
-                this.sekhemasTrialMapPanel.Address = ResolveChildAddress(this.Address, SekhemasTrialMapPanelChildPath);
+                this.sekhemasTrialMapPanel.Address = ResolveChildAddress(data1.SekhemasTrialMapParentPtr, [0]);
             }
 
             this.CurrencyExchangePanel.Address = ResolveChildAddress(this.Address, CurrencyExchangePanelChildPath);
