@@ -8,12 +8,25 @@ from your own plugins via `Core.*`.
 
 ## [3.0.0] - 2026-12-11
 
+**Tested plugins on PoE2 1.0.0:** Only Radar, Atlas2, AutoHotKeyTrigger, and HealthBars have been tested.
+
 ### Changed
 
 - Updated GameHelper for Path of Exile 2 1.0.0, including area and terrain
   data, entity components, actor skills and cooldowns, UI labels, and Atlas UI paths.
 - Radar now reads the zoom used by the game to draw the overlay map. The map
   aligns at the default Large Map Fix value of 1.
+- LootValue now defaults to Conquerors of Wraeclast and respects poe.ninja
+  rate limits when refreshing prices.
+- OffsetHelper checks the record sizes for area stats, graph regions, and
+  environments. The static-address scanner has a fallback for GameCullSize.
+
+### Fixed
+
+- Atlas2 can trace routes between map nodes again using the updated Atlas
+  connection data from core.
+- Core now tracks the Gemcutting and Support Gemcutting panels through stable
+  pointers. OffsetHelper recognizes when chat has focus.
 
 ## [2.9.0] - 2026-11-14
 
