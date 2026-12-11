@@ -51,7 +51,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
         // reverse engineering (dfb52db through afecda4), based on live-memory inspection and
         // Ghidra analysis. Keep the behavioral notes with the offsets when updating them.
         // The panel owns a flat vector of {unknown, source grid, target grid} connection edges.
-        private const int AtlasNodeConnectionsVectorOffset = 0x590;
+        private const int AtlasNodeConnectionsVectorOffset = 0x5E8;
         private const int AtlasNodeContentNameOffset = 0x278;
 
         // +0x388 is the separate vector<u32> content-token store. It contains alternating
