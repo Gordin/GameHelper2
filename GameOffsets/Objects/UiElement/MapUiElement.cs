@@ -9,6 +9,6 @@ namespace GameOffsets.Objects.UiElement
         [FieldOffset(0x000)] public UiElementBaseOffset UiElementBase;
         [FieldOffset(0x350)] public StdTuple2D<float> Shift;
         [FieldOffset(0x358)] public StdTuple2D<float> DefaultShift; // normally v2=(0, -20f) on the large map
-        [FieldOffset(0x390)] public float Zoom;
+        [FieldOffset(0x394)] public float Zoom;
     }
 }

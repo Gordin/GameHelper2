@@ -7,21 +7,25 @@ namespace GameOffsets.Objects.States.InGameState
     [StructLayout(LayoutKind.Explicit, Pack = 1)]
     public struct AreaInstanceOffsets
     {
-        [FieldOffset(0x100)] public StdVector ContentTags; // int32 tags
-        [FieldOffset(0x158)] public StdVector MapMods; // int32 stat id/value pairs
-        [FieldOffset(0x0C4)] public byte CurrentAreaLevel;
-        [FieldOffset(0x11C)] public uint CurrentAreaHash;
+        public const int ContentTagsOffset = 0x110;
+        public const int MapModsOffset = 0x168;
+
+        [FieldOffset(ContentTagsOffset)] public StdVector ContentTags; // int32 tags
+        [FieldOffset(MapModsOffset)] public StdVector MapMods; // int32 stat id/value pairs
+        [FieldOffset(0x0CC)] public byte CurrentAreaLevel;
+        [FieldOffset(0x12C)] public uint CurrentAreaHash;
         // Env which are activated. Keys can be found in Environments.dat file.
-        [FieldOffset(0x4C8)] public StdVector Environments; // EnvironmentStruct
-        [FieldOffset(0x5B8)] public LocalPlayerStruct PlayerInfo;
-        [FieldOffset(0x718)] public EntityListStruct Entities;
-        [FieldOffset(0x8F8)] public TerrainStruct TerrainMetadata;
+        [FieldOffset(0x508)] public StdVector Environments; // EnvironmentStruct
+        [FieldOffset(0x5C8)] public LocalPlayerStruct PlayerInfo;
+        [FieldOffset(0x750)] public EntityListStruct Entities;
+        [FieldOffset(0x940)] public TerrainStruct TerrainMetadata;
     }
 
-    [StructLayout(LayoutKind.Sequential, Pack = 1)]
+    // Each region stores its bounds followed by an Environments.dat row index.
+    [StructLayout(LayoutKind.Explicit, Pack = 1, Size = 0x14)]
     public struct EnvironmentStruct
     {
-        public int Key;
+        [FieldOffset(0x10)] public ushort Key;
     }
 
     public static class AreaInstanceConstants

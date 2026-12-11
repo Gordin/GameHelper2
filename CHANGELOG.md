@@ -6,6 +6,15 @@ Path of Exile 2; "0.5.x" references are the game patch the build targets.
 Sections marked **For plugin devs** describe newly exposed APIs you can read
 from your own plugins via `Core.*`.
 
+## [3.0.0] - 2026-12-11
+
+### Changed
+
+- Updated GameHelper for Path of Exile 2 1.0.0, including area and terrain
+  data, entity components, actor skills and cooldowns, UI labels, and Atlas UI paths.
+- Radar now reads the zoom used by the game to draw the overlay map. The map
+  aligns at the default Large Map Fix value of 1.
+
 ## [2.9.0] - 2026-11-14
 
 ### Changed

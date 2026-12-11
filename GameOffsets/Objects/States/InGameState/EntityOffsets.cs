@@ -45,7 +45,7 @@ namespace GameOffsets.Objects.States.InGameState
         [FieldOffset(0x00)] public IntPtr Unknown0;
         [FieldOffset(0x08)] public IntPtr Unknown1;
         [FieldOffset(0x10)] public StdVector Unknown2;
-        [FieldOffset(0x28)] public StdBucket ComponentsNameAndIndex;
+        [FieldOffset(0x28)] public StdVector ComponentsNameAndIndex;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 1)]

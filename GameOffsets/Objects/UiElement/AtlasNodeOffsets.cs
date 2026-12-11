@@ -13,7 +13,7 @@ namespace GameOffsets.Objects.UiElement
     public struct AtlasNodeOffsets
     {
         public const int DataOffset = 0x60;
-        // Inferred from the 1.0 node layout shift. Points to the localized Rite-mod text element.
+        // FUN_140cc0ab0 sets node flag bit 20 and stores the localized Rite-mod text child here.
         public const int RitualModsChildOffset = 0x420;
         [FieldOffset(0x348)] public StdTuple2D<int> GridPosition;
         [FieldOffset(0x388)] public StdVector ContentVector;

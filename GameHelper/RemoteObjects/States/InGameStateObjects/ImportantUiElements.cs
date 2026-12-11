@@ -35,22 +35,23 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
     /// </summary>
     public class ImportantUiElements : RemoteObjectBase
     {
-        private static readonly int[] WorldMapPanelChildPath = { 21, 0 };
+        private static readonly int[] WorldMapPanelChildPath = { 23, 0 };
         private static readonly int[] LargeMapViewportChildPath = { 6, 0 };
         private static readonly int[] MiniMapViewportChildPath = { 6, 1 };
-        private static readonly int[] PassiveSkillTreeNodesChildPath = { 24, 2 };
-        private static readonly int[] Act1PanelChildPath = { 21, 0, 0 };
-        private static readonly int[] Act2PanelChildPath = { 21, 0, 1 };
-        private static readonly int[] Act3PanelChildPath = { 21, 0, 2 };
-        private static readonly int[] Act4PanelChildPath = { 21, 0, 3 };
-        private static readonly int[] InterludePanelChildPath = { 21, 0, 5 };
-        private static readonly int[] AtlasPanelChildPath = { 21, 0, 6 };
-        private static readonly int[] AtlasSkillsPanelChildPath = { 25, 0 };
+        private static readonly int[] PassiveSkillTreeNodesChildPath = { 25, 2 };
+        private static readonly int[] Act1PanelChildPath = { 23, 0, 0 };
+        private static readonly int[] Act2PanelChildPath = { 23, 0, 1 };
+        private static readonly int[] Act3PanelChildPath = { 23, 0, 2 };
+        private static readonly int[] Act4PanelChildPath = { 23, 0, 3 };
+        private static readonly int[] InterludePanelChildPath = { 23, 0, 5 };
+        private static readonly int[] AtlasPanelChildPath = { 23, 0, 6 };
+        private static readonly int[] AtlasSkillsPanelChildPath = { 26, 0 };
         private static readonly int[] CurrencyExchangePanelChildPath = { 114, 20, 6, 1 };
         private static readonly int[] GemcuttingPanelChildPath = { 53, 3 };
         private static readonly int[] SupportGemcuttingPanelChildPath = { 54, 3 };
         private static readonly int[] LeftPanelCoopPath = { 22 };
         private static readonly int[] RightPanelCoopPath = { 23 };
+        private static readonly int[] SekhemasTrialMapPanelChildPath = { 84, 0 };
         private static readonly int[] TempleConsoleChildPath = { 64, 0 };
         private const int AtlasMapCacheRefreshFrames = 20;
         private const int AtlasNodeBiomeIdOffset = 0x2F6;
@@ -94,10 +95,10 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
         // Rows are 0=Breach, 1=Forest, 2=Ocean/ship, 3=Tower. Its grid coordinate identifies the
         // 16x16 chunk a logbook will reveal; those fogged nodes are already materialized and have
         // maps assigned, which is why Atlas2 can preview their nodes and leylines.
-        // The 1.0 region-button tail shift is inferred from its grid position.
+        // The 1.0 constructor FUN_140d0c730 stores the row index before the dat reference and grid.
         private const int AtlasRegionButtonRowPtrOffset = 0x310;
         private const int AtlasRegionButtonGridOffset = 0x320;
-        private const int AtlasRegionButtonRowIndexOffset = 0x328;
+        private const int AtlasRegionButtonRowIndexOffset = 0x308;
         private const int AtlasOceanRegionButtonRow = 2;
         private const int AtlasNodeMaxContentChildren = 64;
         private const int AtlasNodeMaxContentTokens = 64;
@@ -120,7 +121,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
 
         /// <summary>
         ///     Passive skill tree node Parent UI element.
-        ///     GameUi -> child 24 -> child 2.
+        ///     GameUi -> child 25 -> child 2.
         /// </summary>
         private UiElementBase passiveskilltreenodes;
 
@@ -228,7 +229,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
         /// <summary>
         ///     Gets the Atlas Skills panel UiElement.
         ///     It is only <see cref="UiElementBase.IsVisible" /> while that panel is open.
-        ///     GameUi -> child 25 -> child 0 (child 25 itself is always visible).
+        ///     GameUi -> child 26 -> child 0 (child 26 itself is always visible).
         /// </summary>
         public UiElementBase AtlasSkillsPanel { get; }
 
@@ -258,7 +259,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
         ///     Gets the currently-open left-side panel UiElement (character, skills, etc.).
         ///     It is only <see cref="UiElementBase.IsVisible" /> while such a panel is open;
         ///     the backing pointer is null when no left panel is open.
-        ///     UiRoot manager -> 0x6D8.
+        ///     UiRoot manager -> 0x710.
         /// </summary>
         public UiElementBase LeftPanel { get; }
 
@@ -266,7 +267,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
         ///     Gets the currently-open right-side panel UiElement (inventory, vendor/shop, stash, etc.).
         ///     It is only <see cref="UiElementBase.IsVisible" /> while such a panel is open;
         ///     the backing pointer is null when no right panel is open.
-        ///     UiRoot manager -> 0x6E0.
+        ///     UiRoot manager -> 0x718.
         /// </summary>
         public UiElementBase RightPanel { get; }
 
@@ -308,7 +309,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
 
         /// <summary>
         ///     Gets a value indicating whether the passive skill tree is currently open.
-        ///     Gated on the effective visibility of the tree's node container (GameUi -> child 24 -> child 2),
+        ///     Gated on the effective visibility of the tree's node container (GameUi -> child 25 -> child 2),
         ///     not on <see cref="SkillTreeNodesUiElements" />: in v0.5.x the per-node SkillInfo pointer
         ///     reads null so that list never populates, but the container's visibility bit is reliable.
         /// </summary>
@@ -329,7 +330,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
 
         /// <summary>
         ///     Gets the skill tree nodes UI Elements.
-        ///     GameUi -> child 24 -> child 2 -> all children.
+        ///     GameUi -> child 25 -> child 2 -> all children.
         /// </summary>
         public List<SkillTreeNodeUiElement> SkillTreeNodesUiElements { get; }
 
@@ -519,13 +520,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
                 this.ChatParent.Address = ValidUiElementOrZero(data1.ChatParentPtr);
                 this.passiveskilltreenodes.Address = ResolveChildAddress(this.Address, PassiveSkillTreeNodesChildPath);
                 this.updatePassiveSkillTreeData();
-                {
-                    var mgrOff = reader.ReadMemory<UiElementBaseOffset>(this.Address);
-                    var parentAddr = reader.ReadMemory<IntPtr>(mgrOff.ChildrensPtr.First + (84 * IntPtr.Size));
-                    var parentOff = reader.ReadMemory<UiElementBaseOffset>(parentAddr);
-                    this.sekhemasTrialMapPanel.Address =
-                      ValidUiElementOrZero(reader.ReadMemory<IntPtr>(parentOff.ChildrensPtr.First));
-                }
+                this.sekhemasTrialMapPanel.Address = ResolveChildAddress(this.Address, SekhemasTrialMapPanelChildPath);
             }
 
             this.CurrencyExchangePanel.Address = ResolveChildAddress(this.Address, CurrencyExchangePanelChildPath);

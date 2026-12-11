@@ -9,6 +9,7 @@ namespace GameHelper.RemoteObjects.States
     using Coroutine;
     using CoroutineEvents;
     using GameOffsets.Objects.States;
+    using GameOffsets.Objects.UiElement;
     using InGameStateObjects;
     using GameHelper.Utils;
 
@@ -81,14 +82,16 @@ namespace GameHelper.RemoteObjects.States
             this.CurrentAreaInstance.Address = data.AreaInstanceData;
             this.CurrentWorldInstance.Address = data.WorldData;
 
-            Core.GHSettings.EnableControllerMode = data.UiRootStructPtr == IntPtr.Zero;
-            var uiManagerPtr = Core.GHSettings.EnableControllerMode
-                ? data.GamepadUiRootStructPtr
-                : data.UiRootStructPtr;
+            if (data.InputStatePtr != IntPtr.Zero && reader.TryReadMemory<InputStateOffsets>(data.InputStatePtr, out var input))
+            {
+                Core.GHSettings.EnableControllerMode = input.Mode == 1;
+            }
 
-            var uiRootStruct = reader.ReadMemory<UiRootStruct>(uiManagerPtr);
-            this.uiRootAddress = uiRootStruct.UiRootPtr;
-            this.GameUi.Address = uiManagerPtr;
+            UiElementBaseOffset ui = default;
+            var validUi = data.GameUiPtr != IntPtr.Zero &&
+                reader.TryReadMemory<UiElementBaseOffset>(data.GameUiPtr, out ui) && ui.Self == data.GameUiPtr;
+            this.GameUi.Address = validUi ? data.GameUiPtr : IntPtr.Zero;
+            this.uiRootAddress = validUi ? ui.ParentPtr : IntPtr.Zero;
 
             this.MouseOverEntity.Address = this.ReadMouseOverEntityAddress(reader, data.MouseOverHostPtr);
         }

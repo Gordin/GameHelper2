@@ -90,6 +90,7 @@ namespace GameHelper.RemoteObjects.FilesStructures
             var data = reader.ReadMemory<WorldAreaDatOffsets>(this.Address);
             this.Id = reader.ReadUnicodeString(data.IdPtr);
             this.Name = reader.ReadUnicodeString(data.NamePtr);
+            this.Act = data.Act;
             this.IsTown = data.IsTown || this.Id == "HeistHub" || this.Id == "KalguuranSettlersLeague";
             this.HasWaypoint = data.HasWaypoint || this.Id == "HeistHub";
             this.IsHideout = this.Id.ToLower().Contains("hideout") && !this.Id.ToLower().Contains("map");

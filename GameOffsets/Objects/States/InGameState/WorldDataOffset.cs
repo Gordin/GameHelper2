@@ -18,7 +18,7 @@ namespace GameOffsets.Objects.States.InGameState
     [StructLayout(LayoutKind.Explicit, Pack = 1)]
     public struct WorldAreaDetailsStruct
     {
-        [FieldOffset(0xA0)] public IntPtr WorldAreaDetailsRowPtr; // WorldArea.dat Offsets
+        [FieldOffset(0xA8)] public IntPtr WorldAreaDetailsRowPtr; // WorldArea.dat Offsets
     }
 
     [StructLayout(LayoutKind.Explicit, Pack = 1)]
@@ -31,7 +31,7 @@ namespace GameOffsets.Objects.States.InGameState
         // First value is changing when we change the screen size (ratio)
         // 4 bytes before the matrix doesn't change
         // matrix is duplicated, meaning when first matrix finish, 2nd one start with exact same values.
-        [FieldOffset(0x108)] public Matrix4x4 WorldToScreenMatrix;
+        [FieldOffset(0xF8)] public Matrix4x4 WorldToScreenMatrix;
         // [FieldOffset(0xF0)] public Vector3 Position;
         // [FieldOffset(0x1C4)] public float ZFar;
     }

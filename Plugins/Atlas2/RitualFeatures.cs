@@ -483,8 +483,8 @@ namespace Atlas2
         // While drawing the ritual line the game shows a header with how many maps can still
         // be picked (the first pick — the start node — consumes one). Authoritative live value,
         // so it overrides the computed 5 + additional-maps stat when readable.
-        // GameUi → [21] → [2] → [0], leaf fp 0x502EE1, wstring at +0x490 (0.5.5).
-        private static readonly int[] RitualPickCounterPath = { 21, 2, 0 };
+        // GameUi → [23] → [2] → [0], label fingerprint 0x502EE1.
+        private static readonly int[] RitualPickCounterPath = { 23, 2, 0 };
         private const uint RitualPickCounterFp = 0x502EE1;
 
         // Reads the counter as the first integer in the label text (locale-independent).
