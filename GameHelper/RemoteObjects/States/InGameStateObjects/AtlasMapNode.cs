@@ -163,8 +163,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
         //   * A content TOKEN (see ContentTokens) is one effect line. Its low 16 bits are the effect id
         //     and its high 16 bits normally encode the magnitude as (magnitude × 64) — i.e. magnitude =
         //     high16/64 (1 for plain effects, the number in the text for "N additional"/"N% …", 100 for
-        //     binary "always"/"doubles" effects). Delirious tokens (0x685A on older builds,
-        //     0x685C currently) are an exception: their top
+        //     binary "always"/"doubles" effects). The packed fog-depth stat is an exception: its top
         //     two high-word bits are flags, so its magnitude is (high16 & 0x3FFF)/64. So the same
         //     effect at a different magnitude is a different full u32; we key on the low 16 bits and
         //     substitute the magnitude into a "{0}" template.
@@ -285,7 +284,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
             return template;
         }
 
-        private static bool IsDeliriousToken(uint token) => (token & 0xFFFFu) is 0x685Au or 0x685Cu;
+        internal static bool IsDeliriousToken(uint token) => (token & 0xFFFFu) == 0x67DEu;
 
         private static uint GetDeliriousPercent(uint token) => ((token >> 16) & 0x3FFFu) / 64u;
 

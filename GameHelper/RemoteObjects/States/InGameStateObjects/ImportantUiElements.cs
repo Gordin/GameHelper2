@@ -376,7 +376,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
                         var displayedDeliriousContent = false;
                         foreach (var token in map.ContentTokens)
                         {
-                            if ((token & 0xFFFFu) is 0x685Au or 0x685Cu)
+                            if (AtlasMapNode.IsDeliriousToken(token))
                             {
                                 if (!displayedDeliriousContent && deliriousContent != null)
                                 {
@@ -546,7 +546,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
             }
 
             var atlasCount = this.Atlas.TotalChildrens;
-            if (atlasCount <= 0 || atlasCount > 10000)
+            if (atlasCount <= 0 || atlasCount > 30000)
             {
                 this.atlasMaps.Clear();
                 this.atlasOceanButtons.Clear();

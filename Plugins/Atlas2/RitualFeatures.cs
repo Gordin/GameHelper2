@@ -30,17 +30,17 @@ namespace Atlas2
         // Ritual state lives on the atlas node-list container: line mode is page mode 6, line id
         // is TinyMT seed word 0, and the two vectors contain clicked-but-pending and committed
         // atlas grid coordinates respectively.
-        private const int PanelLineModeOffset = 0x61F;
+        private const int PanelLineModeOffset = 0x677;
         // Current client: ritualLineToggleNode loads this into the reward-roll seed argument.
-        private const int PanelLineIdOffset = 0x628;
-        private const int PanelPendingVecOffset = 0x630;
-        private const int PanelCommittedVecOffset = 0x648;
+        private const int PanelLineIdOffset = 0x680;
+        private const int PanelPendingVecOffset = 0x688;
+        private const int PanelCommittedVecOffset = 0x6A0;
 
         // The game binary-searches this precomputed candidate table. Each 0x44-byte entry is
         // 17 int32 values: node (x,y), followed by five (x,y,extra) candidate triples. candIdx is
         // the candidate's lexicographic rank after (0,0) sentinels and committed nodes are removed.
-        private const int PanelCandTableBeginOffset = 0x578;
-        private const int PanelCandTableEndOffset = 0x580;
+        private const int PanelCandTableBeginOffset = 0x5D0;
+        private const int PanelCandTableEndOffset = 0x5D8;
         private const int CandTableEntryStride = 0x44;
         private const int CandTableMaxCandidates = 5;
         private string RitualRollLogPathname => Path.Join(DllDirectory, "config", "ritual_roll_log.jsonl");
@@ -91,7 +91,7 @@ namespace Atlas2
                 return false;
 
             long c = bytes / stride;
-            if (c <= 0 || c > 10000)
+            if (c <= 0 || c > 100000)
                 return false;
 
             count = (int)c;
@@ -323,7 +323,7 @@ namespace Atlas2
         {
             public int Row { get; set; }
             public int W { get; set; }       // weighting
-            public int Cond { get; set; }    // ConditionStat FK (0 = none); binary id = Cond-1
+            public int Cond { get; set; }    // ConditionStat FK (0 = none); runtime id = Cond+1
             public int Stat { get; set; }    // granted Stat1 FK — 2nd-pick dup exclusion (0 = none)
             public string Text { get; set; }
         }
@@ -344,9 +344,9 @@ namespace Atlas2
         }
 
         // Read the panel's active atlas stats (id -> value, value!=0 only). Chain from
-        // ritualLineToggleNode: panel+X -> +0x1b0 -> +0x3aa0 -> vector [+0x408 begin, +0x410 end],
+        // ritualLineToggleNode: panel+X -> +0x1b0 -> +0x3ca8 -> vector [+0x418 begin, +0x420 end],
         // stride 0x28 (10 int32): stat id @ +0x00, value @ +0x08. Gates the reservoir pool and gives
-        // the line length (5 + map_ritual_rite_additional_maps, runtime stat id 0x670d).
+        // the line length (5 + map_ritual_rite_additional_maps, runtime stat id 0x6685).
         // The first hop is a UiElement field shifted from 0x320 to 0x308 in 0.5.5. Probe both
         // layouts and accept only a vector whose byte span is a whole number of 0x28 entries.
         private static readonly int[] RitualStatsBaseOffsets = { 0x308, 0x320 };
@@ -376,10 +376,10 @@ namespace Atlas2
             if (o1 == IntPtr.Zero) return stats;
             var o2 = Read<IntPtr>(IntPtr.Add(o1, 0x1b0));
             if (o2 == IntPtr.Zero) return stats;
-            var holder = Read<IntPtr>(IntPtr.Add(o2, 0x3aa0));
+            var holder = Read<IntPtr>(IntPtr.Add(o2, 0x3ca8));
             if (holder == IntPtr.Zero) return stats;
-            var begin = Read<IntPtr>(IntPtr.Add(holder, 0x408));
-            var end = Read<IntPtr>(IntPtr.Add(holder, 0x410));
+            var begin = Read<IntPtr>(IntPtr.Add(holder, 0x418));
+            var end = Read<IntPtr>(IntPtr.Add(holder, 0x420));
             if (begin == IntPtr.Zero || end == IntPtr.Zero) return stats;
             long bytes = end.ToInt64() - begin.ToInt64();
             if (bytes <= 0 || bytes % 0x28 != 0 || bytes > 0x28 * 8192L) return stats;
@@ -397,11 +397,11 @@ namespace Atlas2
             return stats;
         }
 
-        // Whether a line node ALSO gets a second Rite mod: rand(100) < chance stat 0x670E
+        // Whether a line node ALSO gets a second Rite mod: rand(100) < chance stat 0x6686
         // (map_ritual_rite_additional_modifier_chance_%), on a separate deterministic stream
         // seeded [lineId, committedCount, candIdx, salt] — the salt appears ONLY in this coin
         // flip, never in the mod-pick seed.
-        private const int StatSecondModChance = 0x670e;
+        private const int StatSecondModChance = 0x6686;
         private const uint SecondModCoinSalt = 0x91DA3AD9;
         private const string TwoModFilterOption = "[2 mods]";  // pseudo-entry in the reward dropdown
 
@@ -525,9 +525,8 @@ namespace Atlas2
             return true;
         }
 
-        // Runtime stat id for map_ritual_rite_additional_maps. The Stats.dat table shift in
-        // 0.5.5 moved it from 0x670b to 0x670d.
-        private const int StatAdditionalMaps = 0x670d;
+        // Runtime stat id for map_ritual_rite_additional_maps (Stats.dat row + 1).
+        private const int StatAdditionalMaps = 0x6685;
         private const int RitualBaseLineLength = 5;   // AtlasPanel_ritualLineToggleNode: stat + 5
         private const int RitualMaxLookaheadDepth = 16;
         private const int RitualMaxPredictNodes = 4000;
