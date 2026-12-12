@@ -338,6 +338,147 @@
     "Metadata/Terrain/Islands/Tiles/BloodFever/Features/Whare_fill_02.tdtx:0-y:0": "Rare chests",
     "Metadata/Terrain/Islands/Tiles/BloodFever/Features/ArenaCombined/ArenaCombined_01.tdtx:9-y:8": "Boss"
   },
+  "G5_1": {
+    "Metadata/Terrain/Oriath/Slums/HarbourFeatures/Warehouse_Landmark_01.tdtx:4-y:4": "Rare cannoneer",
+    "Metadata/Terrain/Oriath/Harbour/Features/Boss_Arena_01.tdtx:9-y:8": "Odyg, the Watch Sergeant",
+    "Metadata/Terrain/Oriath/Harbour/Features/Town_Exit_Lower_01.tdtx:10-y:10": "The Hideaway",
+    "Metadata/Terrain/Oriath/Harbour/Features/Town_Exit_Lower_02.tdtx:9-y:6": "The Hideaway"
+  },
+  "G5_2": {
+    "Metadata/Terrain/Oriath/Slums/Features/SlumEntrance.tdtx:3-y:4": "The Hideaway",
+    "Metadata/Terrain/Oriath/Slums/Features/Slums_Nun_Landmark_01.tdtx:2-y:2": "Nun encounter",
+    "Metadata/Terrain/Oriath/Slums/Features/Basement_room_01.tdtx:3-y:3": "Cellar",
+    "Metadata/Terrain/Oriath/Slums/Features/Basement_room_02.tdtx:4-y:4": "Cellar",
+    "Metadata/Terrain/Oriath/Slums/Features/Basement_room_03.tdtx:4-y:3": "Cellar",
+    "Metadata/Terrain/Oriath/Slums/Features/BossRoom_01.tdtx:7-y:4": "Ursea, Matron of the Slumborn",
+    "Metadata/Terrain/Oriath/Slums/Features/Slums_Cistern_Exit_02.tdtx:4-y:8": "The Cisterns"
+  },
+  "G5_3_1": {
+    "Metadata/Terrain/Oriath/Cistern/Features/Cistern_Entrance.tdtx:3-y:3": "Slums of Theopolis",
+    "Metadata/Terrain/Oriath/Cistern/Features/Waterfall_Hideaway_landmark_01.tdtx:1-y:4": "Waterfall chest",
+    "Metadata/Terrain/Oriath/Cistern/Features/Cockroach_Den_Landmark.tdtx:2-y:4": "Cockroach den",
+    "Metadata/Terrain/Oriath/Cistern/Features/waterwheel_landmark.tdtx:4-y:7": "Waterwheel",
+    "Metadata/Terrain/Oriath/Cistern/Features/Cistern_bossroom_01.tdtx:8-y:8": "The Vermin Lord",
+    "Metadata/Terrain/Oriath/Cistern/Features/Plaza_Exit_Transition.tdtx:4-y:7": "Plaza of Patrons"
+  },
+  "G5_4": {
+    "Metadata/Terrain/Oriath/DenOfPleasure/Features/Den_EntranceStairs_02.tdtx:1-y:1": "Fallen Estates",
+    "Metadata/Terrain/Oriath/DenOfPleasure/Features/Den_PleasureDaddy_02.tdtx:7-y:7": "Armando, the Showman",
+    "Metadata/Terrain/Oriath/DenOfPleasure/Features/Den_to_Tunnels_Exit_03.tdtx:1-y:0": "The Undercroft"
+  },
+  "G5_5": {
+    "Metadata/Terrain/Oriath/Plaza/Feature/PlazaCisternEntrance_03.tdtx:1-y:0": "The Cisterns",
+    "Metadata/Terrain/Oriath/Plaza/Feature/SculptorLandmark_01.tdtx:4-y:5": "Sculptor",
+    "Metadata/Terrain/Oriath/Plaza/Feature/PlazaMiniBossFountain_03.tdtx:9-y:10": "The Profane Colossus",
+    "Metadata/Terrain/Oriath/Plaza/Feature/PlazaArenaEntrance_01.tdtx:4-y:7": "The Grand Arena",
+    "Metadata/Terrain/Oriath/Plaza/Feature/Plaza_TempleEntrance_01.tdtx:4-y:1": "Eternal Pantheon"
+  },
+  "G5_6": {
+    "Metadata/Terrain/Oriath/Arena/Feature/ArenaLobby_03.tdtx:10-y:14": "Plaza of Patrons",
+    "Metadata/Terrain/Oriath/Arena/Feature/ArenaArena_01.tdtx:4-y:7": "Thrax, Cyclops of Trarthus"
+  },
+  "G5_7": {
+    "Metadata/Terrain/Oriath/Temples/TempleFeature/Temple_of_Innocence.tdtx:7-y:25": "Temple of Innocence",
+    "Metadata/Terrain/Oriath/Temples/TempleFeature/Boss_room_01.tdtx:7-y:7": "Phanos, Last Disciple of Auria",
+    "Metadata/Terrain/Oriath/Temples/Temples_Exit_01.tdtx:4-y:6": "The Hallowed Tombs"
+  },
+  "G5_8_1": {
+    "Metadata/Terrain/Oriath/Graveyard/Features/Graveyard_Entrance_01.tdtx:5-y:5": "Eternal Pantheon",
+    "Metadata/Terrain/Oriath/Graveyard/Features/cem_waypoint.tdtx:1-y:1": "Waypoint",
+    "Metadata/Terrain/Oriath/Graveyard/Features/GroundsKeeper_01.tdtx:4-y:2": "Caretaker",
+    "Metadata/Terrain/Oriath/Graveyard/Features/GraveyardArena.tdtx:4-y:3": "Graveyard tomb",
+    "Metadata/Terrain/Oriath/Graveyard/Features/Crypt_Transition_01.tdtx:4-y:8": "Blighted Crypt",
+    "Metadata/Terrain/Oriath/Graveyard/Features/GardenEntrance_01.tdtx:6-y:5": "Gardens of Cecilia"
+  },
+  "G5_8_2": {
+    "Metadata/Terrain/Oriath/Graveyard/Blighted_tiles/waypoint.tdtx:1-y:1": "Waypoint",
+    "Metadata/Terrain/Oriath/OriathCrypt/Feature/BlightFeature_01.tdtx:6-y:8": "Blighted nest",
+    "Metadata/Terrain/Oriath/OriathCrypt/Feature/BlightCore01.tdtx:2-y:1": "Heart of the Blight"
+  },
+  "G5_9": {
+    "Metadata/Terrain/Oriath/Gardens/Features/Garden_GraveyardEntrance.tdtx:6-y:5": "The Hallowed Tombs",
+    "Metadata/Terrain/Oriath/Gardens/Features/waypoint.tdtx:2-y:2": "Waypoint",
+    "Metadata/Terrain/Oriath/Gardens/Features/Garden_Shed_01.tdtx:7-y:4": "Greenhouse",
+    "Metadata/Terrain/Oriath/Gardens/Features/ChessFloor_NoDLP.tdtx:2-y:1": "Chess puzzle",
+    "Metadata/Terrain/Oriath/Gardens/Features/Gazebro_02.tdtx:4-y:4": "Rare encounter",
+    "Metadata/Terrain/Oriath/Gardens/Features/EstatesEntrance_01.tdtx:4-y:4": "Fallen Estates"
+  },
+  "G5_10": {
+    "Metadata/Terrain/Oriath/Estates/GardenEdge/GardenEntrance_03.tdtx:4-y:5": "Gardens of Cecilia",
+    "Metadata/Terrain/Oriath/Estates/waypoint.tdtx:1-y:0": "Waypoint",
+    "Metadata/Terrain/Oriath/Estates/MansionExterior/MansionAbyss_DenEntrance_01.tdtx:2-y:1": "Den of Pleasure",
+    "Metadata/Terrain/Oriath/Estates/MansionExterior/EstatesDominusEntrance_01.tdtx:7-y:2": "Estate of the High Templar"
+  },
+  "G5_11": {
+    "Metadata/Terrain/Oriath/Dominus/Feature/MapDevice.tdtx:1-y:1": "Map device chest",
+    "Metadata/Terrain/Oriath/Dominus/Feature/DiningArena.tdtx:3-y:3": "Siro, the Tortured Beast"
+  },
+  "G5_12": {
+    "Metadata/Terrain/Oriath/Tunnels/Feature/SecretPassage_01.tdtx:6-y:2": "Waypoint",
+    "Metadata/Terrain/Oriath/Tunnels/Feature/SpiderAmbush_01.tdtx:4-y:4": "Spider ambush",
+    "Metadata/Terrain/Oriath/Tunnels/Feature/Tunnels_PrisonCell_01.tdtx:1-y:3": "Prison",
+    "Metadata/Terrain/Oriath/Tunnels/Feature/Tunnel_to_Den_Transition_01.tdtx:2-y:1": "Den of Pleasure",
+    "Metadata/Terrain/Oriath/Tunnels/Feature/Tunnels_CradleTransition_02.tdtx:4-y:5": "Cradle of the Nine"
+  },
+  "G5_13": {
+    "Metadata/Terrain/Oriath/Cradle/Feature/Cradle_Entrance_01.tdtx:5-y:5": "Waypoint",
+    "Metadata/Terrain/Oriath/Cradle/Feature/Cradle_boss_upper_01.tdtx:6-y:8": "Boss entrance",
+    "Metadata/Terrain/Oriath/Cradle/Feature/Cradle_boss_lower_01.tdtx:7-y:3": "Paulius, Protector of the Nine",
+    "Metadata/Terrain/Oriath/Cradle/Feature/ThickWall_BossEntrance_01.tdtx:2-y:2": "The Procession Hall"
+  },
+  "G5_14": {
+    "Metadata/Terrain/Oriath/Procession/Feature/Procession_Entrance_Stairs_01.tdtx:1-y:1": "Cradle of the Nine",
+    "Metadata/Terrain/Oriath/Procession/Feature/AbyssWalkway_Boss_01.tdtx:6-y:4": "Nero, Pontifex of Utopia",
+    "Metadata/Terrain/Oriath/Procession/Feature/Procession_Exit_01.tdtx:4-y:7": "Noble Terraces"
+  },
+  "G5_15": {
+    "Metadata/Terrain/Oriath/Domes/Feature/Transition_StairsDown_01.tdtx:3-y:2": "The Procession Hall",
+    "Metadata/Terrain/Oriath/Domes/Feature/DomesLookoutTower_01.tdtx:4-y:4": "Magnus, Gavel of the Saviour / Square of the Saviour",
+    "Metadata/Terrain/Oriath/Domes/Harbour/HarbourGroundSplit/AltGT_DomesLookoutTower_01.tdtx:4-y:4": "Magnus, Gavel of the Saviour / Square of the Saviour"
+  },
+  "G5_16": {
+    "Metadata/Terrain/Oriath/Domes/OriathSquare/Features/Entrance_Tower_01.tdtx:3-y:2": "Noble Terraces",
+    "Metadata/Terrain/Oriath/Domes/OriathSquare/Features/Arena/OriathSquare_Arena.tdtx:16-y:10": "Lumerius, the Saviour"
+  },
+  "G6_1": {
+    "Metadata/Terrain/Nightmare/Path/Features/Transition_FromPath_01.tdtx:2-y:1": "All That Remains",
+    "Metadata/Terrain/Nightmare/Path/Features/Transition_FromTrailOfWorship_01.tdtx:7-y:16": "Asala's Dream",
+    "Metadata/Terrain/Nightmare/Path/Features/Transition_FromRedRealm_01.tdtx:8-y:16": "Doryani's Dream",
+    "Metadata/Terrain/Nightmare/Path/Features/Transition_FromJadePalace_01.tdtx:15-y:5": "Tavakai's Dream",
+    "Metadata/Terrain/Nightmare/Path/Features/CathedralHeart_01.tdtx:7-y:7": "Oriana's Dream"
+  },
+  "G6_2": {
+    "Metadata/Terrain/Nightmare/KethFort/Features/Transition_ToTrailOfWorship_03.tdtx:2-y:3": "Corrupted Expanse",
+    "Metadata/Terrain/Nightmare/KethFort/Features/ArenaShape_01.tdtx:11-y:5": "Underground ambush",
+    "Metadata/Terrain/Nightmare/KethFort/Features/Underwater_Feature.tdtx:10-y:16": "Waterfall room",
+    "Metadata/Terrain/Nightmare/KethFort/Features/Arena_01.tdtx:10-y:14": "Asala, the Divine Sekhema",
+    "Metadata/Terrain/Nightmare/KethFort/Features/MeatChamber_01.tdtx:7-y:7": "Return to Corrupted Expanse"
+  },
+  "G6_3": {
+    "Metadata/Terrain/Nightmare/DoryanisDream/Features/Transition_ToRedRealmStart_01.tdtx:1-y:1": "Corrupted Expanse",
+    "Metadata/Terrain/Nightmare/DoryanisDream/Features/RedRealm_Boss.tdtx:13-y:12": "Doryani, the Prodigium",
+    "Metadata/Terrain/Nightmare/DoryanisDream/Features/Area_End_Transition.tdtx:1-y:1": "Return to Corrupted Expanse"
+  },
+  "G6_4": {
+    "Metadata/Terrain/Nightmare/TavakaisDream/Features/TavakaisDream_EntrancePath_01.tdtx:1-y:1": "Corrupted Expanse",
+    "Metadata/Terrain/Nightmare/TavakaisDream/Features/TavakaisDream_SmallBoatBow_01.tdtx:4-y:3": "Rare encounter",
+    "Metadata/Terrain/Nightmare/TavakaisDream/Features/TavakaisDream_BossArenaInvisible_01.tdtx:8-y:4": "Tavakai, the Ngakuramakoi",
+    "Metadata/Terrain/Nightmare/TavakaisDream/Features/TavakaisDream_MeatChamber_01.tdtx:1-y:1": "Return to Corrupted Expanse"
+  },
+  "G6_5": {
+    "Metadata/Terrain/Nightmare/Countess/Feature/Transition_ToCountessDream_03.tdtx:10-y:4": "Waypoint",
+    "Metadata/Terrain/Nightmare/Countess/Feature/CountessTempleArena_03.tdtx:7-y:13": "Oriana, the Fractured",
+    "Metadata/Terrain/Nightmare/Countess/Feature/CountessTempleArenaExit_01.tdtx:4-y:5": "Domain of the Beast"
+  },
+  "G6_6_1": {
+    "Metadata/Terrain/Nightmare/Maelstrom/Feature/Transition_ToEdgeOfCorruptionEnd_01.tdtx:4-y:4": "Waypoint",
+    "Metadata/Terrain/Nightmare/Maelstrom/Feature/Maelstrom_Abyss_Exit_03.tdtx:4-y:9": "Nexus of Nightmare"
+  },
+  "G6_6_2": {
+    "Metadata/Terrain/Nightmare/Nexus/Feature/Nexus_Entrance_Ledge_01.tdtx:6-y:13": "Waypoint",
+    "Metadata/Terrain/Nightmare/Nexus/Feature/Nexus_GroundZeroArena_01.tdtx:11-y:17": "The Beast (Phase 1)",
+    "Metadata/Terrain/Nightmare/Nexus/Feature/Nexus_BeastArena_01.tdtx:12-y:8": "The Beast (Phase 2)"
+  },
   "P1_1": {
     "Metadata/Terrain/interlude/part1/p1_1/feature/forest_transition_01.tdtx:0-y:0": "Forest 1 of 2",
     "Metadata/Terrain/interlude/part1/p1_1/feature/monolith_transition_01.tdtx:0-y:0": "Stones of serle"
