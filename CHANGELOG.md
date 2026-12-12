@@ -26,6 +26,7 @@ from your own plugins via `Core.*`.
 
 ### Fixed
 
+- Radar now uses the Supplies Chest icon at column 5, row 85 by default.
 - OffsetHelper now checks all tracked UI roots in its layout sweep.
   Previously it skipped panels after the first six resolved roots.
 

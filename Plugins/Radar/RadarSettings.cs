@@ -759,7 +759,7 @@ namespace Radar
             this.AddDefaultRitualIcons(basicIconPathName);
             this.AddDefaultAbyssIcons(basicIconPathName);
             this.AddDefaultStrongboxIcons(basicIconPathName);
-            this.SuppliesIcons.TryAdd(SuppliesChestKey, new IconPicker(basicIconPathName, 6, 62, 50, IconSize, showPath: true));
+            this.SuppliesIcons.TryAdd(SuppliesChestKey, new IconPicker(basicIconPathName, 5, 85, 50, IconSize, showPath: true));
             this.AddDefaultSekhemasIcons(basicIconPathName);
             this.AddDefaultTempleIcons(basicIconPathName);
             this.AddDefaultBossIcons(basicIconPathName);
