@@ -1,10 +1,33 @@
 # Changelog
 
 All notable changes to GameHelper2 are documented here. This project tracks
-Path of Exile 2; "0.5.x" references are the game patch the build targets.
+Path of Exile 2. Game patch numbers in the entries refer to the targeted game version.
 
 Sections marked **For plugin devs** describe newly exposed APIs you can read
 from your own plugins via `Core.*`.
+
+## [3.0.2] - 2026-12-12
+
+### Added
+
+- Atlas2 now labels player hideout rewards and draws routes to them.
+- Radar adds 93 landmarks across Acts 5 and 6. These were identified from
+  game files and still need in-game verification.
+- Added 30 Atlas map IDs and three castle biomes to the Atlas defaults.
+
+### Fixed
+
+- Refreshed monster categories, area names, stat IDs and animation IDs for
+  PoE2 1.0.0. If your filters or trigger rules use numeric stat or animation
+  IDs, check them against the new values before relying on them.
+
+### For plugin devs
+
+- The core Atlas node API now exposes player hideout reward data.
+- Rebuild plugins that use `GameStats` or `Animation` constants. The compiler
+  embeds their numeric values in plugin DLLs.
+- Added an [offline exporter and patch guide](GameHelper/Data/README.md)
+  for refreshing game data from a local PoE2 installation.
 
 ## [3.0.1] - 2026-12-12
 
