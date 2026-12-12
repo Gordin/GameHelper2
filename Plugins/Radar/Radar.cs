@@ -23,10 +23,7 @@ namespace Radar
     using GameHelper.Utils;
     using ImGuiNET;
     using Newtonsoft.Json;
-    using SixLabors.ImageSharp;
-    using SixLabors.ImageSharp.PixelFormats;
-    using SixLabors.ImageSharp.Processing.Processors.Transforms;
-    using SixLabors.ImageSharp.Processing;
+    using SkiaSharp;
 
     /// <summary>
     /// <see cref="Radar"/> plugin.
@@ -631,7 +628,7 @@ namespace Radar
                 return;
             }
 
-            var rectf = new RectangleF(
+            var rectf = new System.Drawing.RectangleF(
                 -trackingPos.X,
                 -trackingPos.Y,
                 this.walkableMapDimension.X,
@@ -2613,11 +2610,12 @@ namespace Radar
                 return;
             }
 
-            var configuration = Configuration.Default.Clone();
-            configuration.PreferContiguousImageBuffers = true;
-            using Image<Rgba32> image = new(configuration, imageWidth, imageHeight);
+            using var image = new SKBitmap(imageWidth, imageHeight, SKColorType.Rgba8888, SKAlphaType.Unpremul);
+            image.Erase(SKColors.Transparent);
+            var color = ImGui.ColorConvertFloat4ToU32(this.Settings.WalkableMapColor);
             Parallel.For(0, gridHeightData.Length, y =>
             {
+                var pixels = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(image.GetPixelSpan());
                 for (var x = 1; x < gridHeightData[y].Length - 1; x++)
                 {
                     if (!mapEdgeDetector.IsBorder(x, y))
@@ -2631,36 +2629,27 @@ namespace Radar
 
                     if (mapEdgeDetector.IsInsideMapBoundary(imageX, imageY))
                     {
-                        image[imageX, imageY] = new Rgba32(this.Settings.WalkableMapColor);
+                        pixels[(imageY * imageWidth) + imageX] = color;
                     }
                 }
             });
 #if DEBUG
-            image.Save(this.DllDirectory +
-                       @$"/current_map_{Core.States.InGameStateObject.CurrentAreaInstance.AreaHash}.jpeg");
-#endif
-            this.walkableMapDimension = new Vector2(image.Width, image.Height);
-            if (Math.Max(image.Width, image.Height) > 8192)
+            using (var file = File.Create(Path.Combine(this.DllDirectory,
+                       $"current_map_{Core.States.InGameStateObject.CurrentAreaInstance.AreaHash}.jpeg")))
             {
-                var (newWidth, newHeight) = (image.Width, image.Height);
-                if (image.Height > image.Width)
-                {
-                    newWidth = newWidth * 8192 / newHeight;
-                    newHeight = 8192;
-                }
-                else
-                {
-                    newHeight = newHeight * 8192 / newWidth;
-                    newWidth = 8192;
-                }
-
-                var targetSize = new Size(newWidth, newHeight);
-                var resizer = new ResizeProcessor(new ResizeOptions { Size = targetSize }, image.Size)
-                    .CreatePixelSpecificCloningProcessor(configuration, image, image.Bounds);
-                resizer.Execute();
+                image.Encode(file, SKEncodedImageFormat.Jpeg, 90);
             }
-
-            Core.Overlay.AddOrGetImagePointer("walkable_map", image, false, out var t);
+#endif
+            this.walkableMapDimension = new Vector2(imageWidth, imageHeight);
+            var longestSide = Math.Max(imageWidth, imageHeight);
+            using var resized = longestSide > 8192
+                ? image.Resize(
+                    new SKSizeI(Math.Max(1, (int)(imageWidth * 8192L / longestSide)),
+                                Math.Max(1, (int)(imageHeight * 8192L / longestSide))),
+                    new SKSamplingOptions(SKFilterMode.Linear))
+                    ?? throw new InvalidOperationException("Failed to resize the walkable map.")
+                : null;
+            Core.Overlay.AddOrGetImagePointer("walkable_map", resized ?? image, false, out var t);
             this.walkableMapTexture = t;
         }
 

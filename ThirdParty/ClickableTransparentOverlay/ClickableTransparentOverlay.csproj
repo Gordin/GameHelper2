@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Nullable>annotations</Nullable>
+    <Version>11.1.0</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="ImGui.NET" Version="1.91.6.1" />
+    <PackageReference Include="SkiaSharp" Version="4.159.0" GeneratePathProperty="true" />
+    <PackageReference Include="Vortice.D3DCompiler" Version="3.5.0" />
+    <PackageReference Include="Vortice.Direct3D11" Version="3.5.0" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="4.159.0" GeneratePathProperty="true" />
+    <None Include="$(PkgSkiaSharp)/LICENSE.txt" CopyToOutputDirectory="PreserveNewest" TargetPath="licenses/SkiaSharp.txt" />
+    <None Include="$(PkgSkiaSharp_NativeAssets_Win32)/THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" TargetPath="licenses/SkiaSharp-ThirdParty.txt" />
+    <None Update="LICENSE" CopyToOutputDirectory="PreserveNewest" TargetPath="licenses/ClickableTransparentOverlay.txt" />
+  </ItemGroup>
+</Project>
