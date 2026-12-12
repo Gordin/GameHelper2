@@ -6,6 +6,28 @@ Path of Exile 2; "0.5.x" references are the game patch the build targets.
 Sections marked **For plugin devs** describe newly exposed APIs you can read
 from your own plugins via `Core.*`.
 
+## [3.0.1] - 2026-12-12
+
+### Added
+
+- Radar marks unopened Conquerors supplies chests and shows paths to them.
+  The markers and paths disappear when you open the chests. Customize them
+  under Supplies in Radar settings.
+
+### Fixed
+
+- Fixed area change detection and reads for actor animations, deployed
+  entities, model paths, and the Trial of the Sekhemas map panel in PoE2 1.0.0.
+- Updated Atlas map content and badge detection, including Delirious maps.
+- Updated Atlas2's Ritual modifier data and fixed how it reads Rite paths,
+  additional maps, and the chance for a second modifier.
+
+### Changed
+
+- GameHelper now uses SkiaSharp for icons and Radar map textures. This
+  removes the vulnerable ImageSharp dependency and the Six Labors license
+  requirement for Release builds.
+
 ## [3.0.0] - 2026-12-11
 
 **Tested plugins on PoE2 1.0.0:** Only Radar, Atlas2, AutoHotKeyTrigger, and HealthBars have been tested.
