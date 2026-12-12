@@ -6,6 +6,36 @@ Path of Exile 2. Game patch numbers in the entries refer to the targeted game ve
 Sections marked **For plugin devs** describe newly exposed APIs you can read
 from your own plugins via `Core.*`.
 
+## [3.0.3] - 2026-12-12
+
+### Added
+
+- Radar's default POIs now cover 20 encounters across Acts 1–4, including
+  Werewolf Arena and Entombed Acolyte. The Colossus of Corruption shares
+  the Corruption Altar marker.
+- Nine of these encounters use entities or minimap icons for labels and
+  routes. They appear once Radar locates the object in the area. In-game
+  verification is still pending for most of the new markers, especially
+  Parasite's Lair and Bloated Whale Carcass.
+
+### Changed
+
+- Radar's icon picker now uses the PoE2 1.0.0 minimap sheet, with 197
+  additional occupied icon slots. Existing selections keep their coordinates.
+- Performance Stats is off by default. Saved preferences are preserved.
+
+### Fixed
+
+- OffsetHelper now checks all tracked UI roots in its layout sweep.
+  Previously it skipped panels after the first six resolved roots.
+
+### For plugin devs
+
+- Added `Core.States.InGameStateObject.GameUi.GenericItemContainer` for the
+  mouse and keyboard UI. Its address is zero in controller mode.
+- Added a [Radar icon exporter](GameHelper/Data/README.md#radar-minimap-icons)
+  that converts the installed game's minimap texture to PNG.
+
 ## [3.0.2] - 2026-12-12
 
 ### Added
