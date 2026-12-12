@@ -130,6 +130,10 @@ A full solution build is required because several projects have Visual Studio/MS
 
 If you build only `GameHelper`, the application may start without the launcher, plugin DLLs, or plugin assets.
 
+## Refreshing Game Data
+
+After a PoE2 patch, follow the [game data export guide](GameHelper/Data/README.md) to refresh area names, monster categories, stats and animations from the installed game and review Atlas changes.
+
 ## Creating A Release
 
 When asked to "create a new release with version vX.Y.Z", use this procedure:

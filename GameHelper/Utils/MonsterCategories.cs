@@ -18,7 +18,7 @@ namespace GameHelper.Utils
     ///     <para>
     ///     The mapping is loaded once from the embedded <c>Data/MonsterCategories.tsv</c> resource,
     ///     generated from the game's <c>MonsterVarieties</c> Tags column. To refresh it after a game
-    ///     patch, regenerate that file and rebuild (see the <c>beast-detection</c> Claude memory).
+    ///     patch, run <c>tools/export_game_data.py</c> and rebuild (see <c>GameHelper/Data/README.md</c>).
     ///     </para>
     /// </summary>
     public static class MonsterCategories
