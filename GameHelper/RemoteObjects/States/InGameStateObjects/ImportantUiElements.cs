@@ -147,6 +147,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
             this.CurrencyExchangePanel = new(IntPtr.Zero, this.rootCache);
             this.GemcuttingPanel = new(IntPtr.Zero, this.rootCache);
             this.SupportGemcuttingPanel = new(IntPtr.Zero, this.rootCache);
+            this.GenericItemContainer = new(IntPtr.Zero, this.rootCache);
             this.LeftPanel = new(IntPtr.Zero, this.rootCache);
             this.RightPanel = new(IntPtr.Zero, this.rootCache);
             this.ChatParent = new(IntPtr.Zero, this.rootCache);
@@ -274,6 +275,11 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
         ///     Gets the Support Gemcutting panel visibility gate.
         /// </summary>
         public UiElementBase SupportGemcuttingPanel { get; }
+
+        /// <summary>
+        ///     Gets the generic item container on the mouse and keyboard UI.
+        /// </summary>
+        public UiElementBase GenericItemContainer { get; }
 
         /// <summary>
         ///     Gets a value indicating whether any large blocking panel is currently open
@@ -468,6 +474,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
             this.CurrencyExchangePanel.Address = IntPtr.Zero;
             this.GemcuttingPanel.Address = IntPtr.Zero;
             this.SupportGemcuttingPanel.Address = IntPtr.Zero;
+            this.GenericItemContainer.Address = IntPtr.Zero;
             this.LeftPanel.Address = IntPtr.Zero;
             this.RightPanel.Address = IntPtr.Zero;
             this.ChatParent.Address = IntPtr.Zero;
@@ -498,6 +505,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
                     this.RightPanel.Address = IntPtr.Zero;
                 }
                 this.ChatParent.Address = IntPtr.Zero;
+                this.GenericItemContainer.Address = IntPtr.Zero;
                 this.passiveskilltreenodes.Address = IntPtr.Zero;
                 this.sekhemasTrialMapPanel.Address = IntPtr.Zero;
             }
@@ -508,6 +516,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
                 this.LeftPanel.Address = ValidUiElementOrZero(data1.LeftPanelPtr);
                 this.RightPanel.Address = ValidUiElementOrZero(data1.RightPanelPtr);
                 this.ChatParent.Address = ValidUiElementOrZero(data1.ChatParentPtr);
+                this.GenericItemContainer.Address = ValidUiElementOrZero(data1.GenericItemContainerPtr);
                 this.passiveskilltreenodes.Address = ResolveChildAddress(data1.PassiveSkillTreePanel, [2]);
                 this.updatePassiveSkillTreeData();
                 this.sekhemasTrialMapPanel.Address = ResolveChildAddress(data1.SekhemasTrialMapParentPtr, [0]);

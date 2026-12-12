@@ -534,7 +534,7 @@ namespace GameHelper.Ui
 
             void Add(string name, IntPtr addr)
             {
-                if (addr != IntPtr.Zero && roots.Count < MaxRootsPerType)
+                if (addr != IntPtr.Zero)
                 {
                     roots.Add(new Root(name, addr, addr));
                 }
@@ -549,6 +549,7 @@ namespace GameHelper.Ui
             Add("LeftPanel", ui.LeftPanel.Address);
             Add("RightPanel", ui.RightPanel.Address);
             Add("ChatParent", ui.ChatParent.Address);
+            Add("GenericItemContainer", ui.GenericItemContainer.Address);
             return roots;
         }
 
@@ -579,7 +580,8 @@ namespace GameHelper.Ui
             // Unmapped markers have no layout — we can still confirm the component header
             // back-points to the owner, which proves the component pointer itself is real.
             var probeType = structType ?? typeof(ComponentHeader);
-            var take = Math.Min(roots.Count, MaxRootsPerType);
+            // UI roots are a short, explicit list. Sampling only the first six skips later panels.
+            var take = probeType == typeof(UiElementBaseOffset) ? roots.Count : Math.Min(roots.Count, MaxRootsPerType);
             for (var i = 0; i < take; i++)
             {
                 res.Roots.Add(VerifyRoot(probeType, roots[i].Label, roots[i].Address, roots[i].Owner, ownerAnchorField, hints));
