@@ -57,6 +57,7 @@ namespace Radar
         private string observedAreaHash = string.Empty;
 
         private string currentAreaName = string.Empty;
+        private EntityPois entityPois = new(null);
         private string tmpTileName = string.Empty;
         private string tmpDisplayName = string.Empty;
         private int tmpTgtSelectionCounter = 0;
@@ -424,10 +425,16 @@ namespace Radar
             var trackingHeight = playerRender.TerrainHeight;
 
             // Remember supplies before path collection, even when neither map is visible.
+            var findPois = this.Settings.ShowImportantPOI && this.entityPois.HasMissing;
             Entity? playerOther = null;
             foreach (var entry in currentAreaInstance.AwakeEntities)
             {
                 var entity = entry.Value;
+                if (findPois)
+                {
+                    this.entityPois.Observe(entity);
+                }
+
                 if (entity.EntitySubtype == EntitySubtypes.PlayerOther)
                 {
                     playerOther ??= entity;
@@ -747,7 +754,8 @@ namespace Radar
                 {
                     foreach (var tile in importantTgtsOfCurrentArea)
                     {
-                        if (currentAreaInstance.TgtTilesLocations.TryGetValue(tile.Key, out var locations))
+                        if (currentAreaInstance.TgtTilesLocations.TryGetValue(tile.Key, out var locations) ||
+                            this.entityPois.Locations.TryGetValue(tile.Key, out locations))
                         {
                             var strSize = this.GetTextHalfSize(tile.Value);
                             for (var i = 0; i < locations.Count; i++)
@@ -844,7 +852,8 @@ namespace Radar
             {
                 foreach (var tile in tileDict)
                 {
-                    if (currentAreaInstance.TgtTilesLocations.TryGetValue(tile.Key, out var locations))
+                    if (currentAreaInstance.TgtTilesLocations.TryGetValue(tile.Key, out var locations) ||
+                        this.entityPois.Locations.TryGetValue(tile.Key, out locations))
                     {
                         for (var i = 0; i < locations.Count; i++)
                         {
@@ -2247,13 +2256,16 @@ namespace Radar
 
         /// <summary>
         /// Throttled background scan of the game's SleepingEntities map for tracked static objects
-        /// only (Abyss nodes, specific strongboxes and supplies chests).
+        /// and campaign POIs.
         /// Found nodes are merged into the per-map cache so they're revealed at the larger
         /// sleeping-entity radius and persist once seen.
         /// </summary>
         private void RebuildTrackedNodes()
         {
+            var pois = this.entityPois;
+            var findPois = this.Settings.ShowImportantPOI && pois.HasMissing;
             var anyEnabled =
+                findPois ||
                 (this.Settings.AbyssIcons.TryGetValue("Abyss Crack", out var crackIcon) && crackIcon.Draw) ||
                 (this.Settings.AbyssIcons.TryGetValue("Abyss Pit", out var pitIcon) && pitIcon.Draw) ||
                 this.Settings.StrongboxIcons.Values.Any(i => i.Draw) ||
@@ -2281,16 +2293,21 @@ namespace Radar
             this.pendingTrackedScanTask = Task.Run(() =>
             {
                 areaInstance.ScanSleepingEntities(
-                    p => ClassifyTrackedPath(p) != null,
+                    p => ClassifyTrackedPath(p) != null || (findPois && pois.MayMatch(p)),
                     (key, entity) =>
                     {
-                        if (!entity.TryGetComponent<Render>(out var r))
+                        if (findPois)
                         {
-                            return;
+                            pois.Observe(entity);
                         }
 
                         var classified = ClassifyTrackedPath(entity.Path);
                         if (classified == null)
+                        {
+                            return;
+                        }
+
+                        if (!entity.TryGetComponent<Render>(out var r))
                         {
                             return;
                         }
@@ -2476,6 +2493,8 @@ namespace Radar
             this.observedAreaInstanceAddress = instance.Address;
             this.observedAreaHash = instance.AreaHash;
             this.currentAreaName = Core.States.InGameStateObject.CurrentWorldInstance.AreaDetails.Id;
+            this.Settings.ImportantTgts.TryGetValue(this.currentAreaName, out var defaults);
+            this.entityPois = new(defaults);
             this.SwitchReachedPathsToCurrentArea();
             this.GenerateMapTexture();
             this.LogBossArenaTgtMatches();
@@ -2823,6 +2842,7 @@ namespace Radar
             this.tileIconPathSnapshot.Clear();
             this.RemoveMapTexture();
             this.currentAreaName = string.Empty;
+            this.entityPois = new(null);
             this.observedAreaInstanceAddress = IntPtr.Zero;
             this.observedAreaHash = string.Empty;
         }

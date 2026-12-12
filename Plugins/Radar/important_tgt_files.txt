@@ -22,10 +22,12 @@
     "Metadata/Terrain/Woods/OldForestWoods/Feature/BurnTheWitch_01.tdtx:0-y:4": "Areagne's Hut (Support Gem Level 1 and Flasks)",
     "Metadata/Terrain/Woods/AreaTransitions/OldForestToGrimTangle_02_metatile.tdtx:6-y:2": "The Grim Tangle",
     "Metadata/Terrain/Woods/AreaTransitions/redvale_transition_02_oldforest.tdtx:2-y:4": "The Red Vale",
-    "Metadata/Terrain/Woods/AreaTransitions/OldForest_Clearfell_transition_01.tdtx:4-y:3": "Clearfell"
+    "Metadata/Terrain/Woods/AreaTransitions/OldForest_Clearfell_transition_01.tdtx:4-y:3": "Clearfell",
+    "entity:Metadata/Terrain/Gallows/Act1/1_4/Objects/DeadMessengerChest": "Dead Courier"
   },
   "G1_5": {
-    "Metadata/Terrain/Woods/AreaTransitions/redvale_transition_02_redvale.tdtx:1-y:1": "The Grelwood"
+    "Metadata/Terrain/Woods/AreaTransitions/redvale_transition_02_redvale.tdtx:1-y:1": "The Grelwood",
+    "entity:Metadata/Terrain/Gallows/Act1/1_5/Objects/CampMinimapIcon|Metadata/Terrain/Leagues/Conquerors/Encounters/Act1/G1_5SkeletonCountGuardCamp": "Tarnished Skeletons"
   },
   "G1_6": {
     "Metadata/Terrain/Woods/GrimTangle/feature/BossArena_01.tdtx:5-y:7": "Den of the Druid (Support Gem Level 1)",
@@ -37,13 +39,15 @@
     "Metadata/Terrain/Woods/Graveyard/Feature/tomb_02.tdtx:0-y:0": "Tomb of the Consort",
     "Metadata/Terrain/Woods/Graveyard/Feature/tomb_01.tdtx:0-y:0": "Tomb of the Consort",
     "Metadata/Terrain/Woods/Graveyard/Feature/GraveyardArena.tdtx:3-y:10": "Arena / Hunting Grounds",
-    "Metadata/Terrain/Woods/Graveyard/Feature/GraveyardToGrimTangle_transition_01.tdtx:2-y:0": "The Grim Tangle"
+    "Metadata/Terrain/Woods/Graveyard/Feature/GraveyardToGrimTangle_transition_01.tdtx:2-y:0": "The Grim Tangle",
+    "Metadata/Terrain/Woods/Graveyard/Feature/AccessibleFence_KnightGrave_01.tdtx:1-y:1": "Knight's Grave"
   },
   "G1_8": {
     "Metadata/Terrain/Woods/GraveyardDungeons/Transitions/Transition_Mausoleum_to_Graveyard_02.tdtx:0-y:2": "Cemetery of the Eternals",
     "Metadata/Terrain/Woods/GraveyardDungeons/Transitions/Mausoleum_SecretEntrance_01.tdtx:1-y:0": "Forgotten Riches",
     "Metadata/Terrain/Woods/GraveyardDungeons/Feature/MausoleumBoss_ArenaFloor.tdtx:0-y:0": "MausoleumBoss_ArenaFloor",
-    "Metadata/Terrain/Woods/GraveyardDungeons/Transitions/Transition_Tomb_to_Graveyard_01.tdtx:0-y:0": "Unknown 2"
+    "Metadata/Terrain/Woods/GraveyardDungeons/Transitions/Transition_Tomb_to_Graveyard_01.tdtx:0-y:0": "Unknown 2",
+    "Metadata/Terrain/Woods/GraveyardDungeons/Feature/ConquerorsLandmark_01.tdtx:1-y:1": "Rite of Blood"
   },
   "G1_9": {
     "Metadata/Terrain/Woods/GraveyardDungeons/Feature/TombBoss_ArenaFloor.tdtx:2-y:2": "Asinia",
@@ -65,12 +69,14 @@
   "G1_13_1": {
     "Metadata/Terrain/Woods/Village/RoadFields/Feature/YurtUna_01.tdtx:3-y:3": "Una's Lute (+2 Passive)",
     "Metadata/Terrain/Woods/Village/RoadFields/Bosstile_01.tdtx:5-y:5": "Crop Circle (Skill Gem Level 4)",
-    "Metadata/Terrain/Woods/Village/RoadFields/Feature/RoadVillage_Areatransition.tdtx:8-y:3": "Ogham Village"
+    "Metadata/Terrain/Woods/Village/RoadFields/Feature/RoadVillage_Areatransition.tdtx:8-y:3": "Ogham Village",
+    "Metadata/Terrain/Woods/Village/RoadFields/Feature/WerewolfArena_01.tdtx:4-y:4": "Werewolf Arena"
   },
   "G1_13_2": {
     "Metadata/Terrain/Woods/Village/Huts/VillageArena_02.tdtx:6-y:7": "Executioner's Block",
     "Metadata/Terrain/Woods/Village/Blacksmith_Large.tdtx:7-y:9": "Renly's Tools (Salvaging Bench)",
-    "Metadata/Terrain/Woods/Village/RoadFields/Feature/RoadVillage_Areatransition_village_side.tdtx:7-y:2": "Ogham Farmlands"
+    "Metadata/Terrain/Woods/Village/RoadFields/Feature/RoadVillage_Areatransition_village_side.tdtx:7-y:2": "Ogham Farmlands",
+    "Metadata/Terrain/Woods/Village/Huts/Yurts_Burned/Market_02.tdtx:4-y:4": "Wraith's Balefire (Yseld)"
   },
   "G1_14": {
     "Metadata/Terrain/Woods/Manor/CourtyardFeatures/Manor_GrandEntrance_Transition_01.tdtx:2-y:4": "Oghams Manor",
@@ -102,7 +108,8 @@
     "Metadata/Terrain/Desert/BuriedCity/Features/Keth_Stairs_RuinEntrance.tdtx:4-y:2": "The Lost City",
     "Metadata/Terrain/Desert/BuriedCity/Features/Keth_SinkholeTransition_01.tdtx:1-y:0": "Looted Vault",
     "Metadata/Terrain/Desert/BuriedCity/Features/Keth_Stairs_RuinEntrance.tdtx:1-y:0": "Looted Vault",
-    "Metadata/Terrain/Desert/BuriedCity/Features/Cityroof_Entrance.tdtx:6-y:2": "The Ardura Caravan"
+    "Metadata/Terrain/Desert/BuriedCity/Features/Cityroof_Entrance.tdtx:6-y:2": "The Ardura Caravan",
+    "entity:Metadata/Terrain/Gallows/Act2/2_4/Objects/MerchantRescueMinimapIcon|Metadata/NPC/Four_Interlude/Part2/TrappedInCartVendor": "Imperilled Merchant"
   },
   "G2_4_2": {
     "Metadata/Terrain/Desert/Maraketh/Features/Thickwall_StairsDown_01.tdtx:2-y:2": "Buried Shrines",
@@ -120,7 +127,8 @@
     "Metadata/Terrain/Desert/Badlands/Features/AreaTransition_BadlandsToPits_01.tdtx:3-y:3": "The Bone Pits",
     "Metadata/Terrain/Desert/Badlands/Features/Badlands_Entrance_01.tdtx:14-y:4": "The Ardura Caravan",
     "Metadata/Terrain/Desert/Badlands/Features/Landmark_feature_02.tdtx:4-y:7": "Fossilised Memorial (Support Gem Level 1)",
-    "Metadata/Terrain/Desert/Badlands/Features/AbyssHole.tdtx:0-y:0": "Lightless Passage"
+    "Metadata/Terrain/Desert/Badlands/Features/AbyssHole.tdtx:0-y:0": "Lightless Passage",
+    "Metadata/Terrain/Desert/Badlands/Features/OgArena_01.tdtx:4-y:7": "Mangling Grounds (Og)"
   },
   "Abyss_Intro": {
     "Metadata/Terrain/Gallows/Leagues/Abyss/AbyssHub/Tiles/AbyssPitFeature_01.tdtx:0-y:0": "Rare Fight"
@@ -154,15 +162,18 @@
   "G2_9_2": {
     "Metadata/Terrain/Desert/Pillars/Tops/PillarArena.tdtx:5-y:4": "Arena",
     "Metadata/Terrain/Desert/Pillars/Tall/PillarTall_StairsDown_01.tdtx:1-y:2": "Path of Mourning",
-    "Metadata/Terrain/Desert/Pillars/Tops/PillarTopWide_Shrine_01.tdtx:1-y:2": "Sisters of Garukhan (10% Lightning Res)"
+    "Metadata/Terrain/Desert/Pillars/Tops/PillarTopWide_Shrine_01.tdtx:1-y:2": "Sisters of Garukhan (10% Lightning Res)",
+    "Metadata/Terrain/Desert/Pillars/Tops/PillarTopMed_Hole_LocustMaster_01.tdtx:1-y:1": "Corpse Pit (Locust Master)"
   },
   "G2_10_1": {
     "Metadata/Terrain/Desert/Quarry/Features/MiningShaftCrane.tdtx:2-y:2": "Mawdun Mine",
-    "Metadata/Terrain/Desert/Quarry/Features/Maraketh_Entrance_01.tdtx:5-y:2": "The Ardura Caravan"
+    "Metadata/Terrain/Desert/Quarry/Features/Maraketh_Entrance_01.tdtx:5-y:2": "The Ardura Caravan",
+    "entity:Metadata/Terrain/Gallows/Act2/2_10_1/Objects/RashidaMinimapIcon|Metadata/Monsters/BoneCultists/BoneCultists_Savage/BoneCultistSavageLANDMARK": "Trained Beasts (Rashida)"
   },
   "G2_10_2": {
     "Metadata/Terrain/Desert/Foundry/Features/Foundry_Bossroom_01.tdtx:4-y:4": "Munitions Bunker",
-    "Metadata/Terrain/Desert/Quarry/Features/MiningShaftFloor.tdtx:1-y:1": "Mawdun Quarry"
+    "Metadata/Terrain/Desert/Quarry/Features/MiningShaftFloor.tdtx:1-y:1": "Mawdun Quarry",
+    "Metadata/Terrain/Desert/Foundry/Features/VampChamber_01.tdtx:4-y:4": "Entombed Acolyte"
   },
   "G2_12_1": {
     "Metadata/Terrain/Desert/FarudinCarts/cart_walkway_02.tdtx:0-y:0": "Dreadnought Vanguard"
@@ -187,7 +198,8 @@
     "Metadata/Terrain/Jungle/JungleExterior/Bog/AreaTransition/EntranceBog_02.tdtx:3-y:6": "The Azak Bog",
     "Metadata/Terrain/Jungle/AntHill/AntHollow/hollow_StSW_01.tdtx:0-y:0": "Larva Hollow",
     "Metadata/Terrain/Jungle/AntHill/AntJungle_Edge/AntEdge_Landmark_Feature_01.tdtx:0-y:0": "Troubled Camp (WEAPONS vendor)",
-    "Metadata/Terrain/Jungle/JungleExterior/Waterway/Jungle_Waterway_Ramp_01.tdtx:0-y:0": "The Matlan Waterways"
+    "Metadata/Terrain/Jungle/JungleExterior/Waterway/Jungle_Waterway_Ramp_01.tdtx:0-y:0": "The Matlan Waterways",
+    "entity:Metadata/Terrain/Gallows/Act3/3_2_1/Objects/AntRareMinimapIcon|Metadata/Monsters/AntCarrierMonster/AntCarrierLANDMARK__": "Ant's Nest"
   },
   "G3_2_2": {
     "Metadata/Terrain/Jungle/JungleExterior/CvWW_01.tdtx:0-y:1": "Narag's Hut",
@@ -207,7 +219,8 @@
   "G3_5": {
     "Metadata/Terrain/Jungle/JungleExterior/AreaTransitions/Observatory_Entrance_01.tdtx:8-y:0": "Deadly Nest",
     "Metadata/Terrain/Jungle/JungleExterior/AreaTransitions/ChimeralJungle_to_ChaosTemple.tdtx:6-y:5": "The Temple of Chaos",
-    "Metadata/Terrain/Jungle/JungleExterior/AreaTransitions/ChimeralWetlands_to_JungleDepths.tdtx:3-y:1": "Infested Barrens"
+    "Metadata/Terrain/Jungle/JungleExterior/AreaTransitions/ChimeralWetlands_to_JungleDepths.tdtx:3-y:1": "Infested Barrens",
+    "Metadata/Terrain/Jungle/JungleExterior/Feature/Chimeral_RitualClearing_01.tdtx:4-y:4": "Ritual of the Lost"
   },
   "G3_6_1": {
     "Metadata/Terrain/Dungeon/NextFeatures/dungeon_door_thin_boss.tdtx:0-y:0": "The Oubliette (10% Fire Res)",
@@ -217,7 +230,7 @@
   },
   "G3_6_2": {
     "Metadata/Terrain/Jungle/VaalInterior/VaalGenerator/VaalGenerator.tdtx:3-y:3": "Generator",
-    "Metadata/Terrain/Dungeon/NextFeatures/VaalCorruptionAltar.tdtx:0-y:0": "Corruption Altar",
+    "Metadata/Terrain/Dungeon/NextFeatures/VaalCorruptionAltar.tdtx:0-y:0": "Corruption Altar / Colossus of Corruption",
     "Metadata/Terrain/Dungeon/Machinarium/BossWall01.tdtx:3-y:0": "Boss"
   },
   "G3_7": {
@@ -227,7 +240,8 @@
   "G3_8": {
     "Metadata/Terrain/Jungle/AreaTransitions/SunkenCityPresent/jungle_pyramid_entrance_atziri_03.tdtx:5-y:6": "Apex of Filth",
     "Metadata/Terrain/Jungle/AreaTransitions/SunkenCityPresent/jungle_pyramid_entrance_vault_01.tdtx:2-y:6": "The Molten Vault",
-    "Metadata/Terrain/Jungle/AreaTransitions/SunkenCityPresent/SunkenCityToTown_01.tdtx:1-y:1": "Ziggurat Encampment"
+    "Metadata/Terrain/Jungle/AreaTransitions/SunkenCityPresent/SunkenCityToTown_01.tdtx:1-y:1": "Ziggurat Encampment",
+    "minimap:G3_8_ParasiteRare": "Parasite's Lair"
   },
   "G3_9": {
     "Metadata/Terrain/Dungeon/TreasureVault/BossChannel_02.tdtx:0-y:5": "Mektul, The Forgemaster (Reforging Bench)",
@@ -237,7 +251,8 @@
     "Metadata/Terrain/Jungle/Aggorat/Features/AggoratArena_01.tdtx:4-y:4": "Queen of Filth",
     "Metadata/Terrain/Jungle/Aggorat/Outerwall/AggoratOuterArena_Present_02.tdtx:4-y:6": "Cauldron Keeper",
     "Metadata/Terrain/Jungle/Aggorat/Features/Present/AggoratToSunkenCity_Present_02.tdtx:4-y:5": "The Drowned City",
-    "Metadata/Terrain/Jungle/Aggorat/Features/Present/AggoratToSunkenCity_Present_01.tdtx:4-y:8": "Waypoint"
+    "Metadata/Terrain/Jungle/Aggorat/Features/Present/AggoratToSunkenCity_Present_01.tdtx:4-y:8": "Waypoint",
+    "entity:Metadata/Terrain/Gallows/Act3/3_11/Objects/VampireCoffinLandmark|Metadata/Terrain/Gallows/Act3/3_11/Objects/VampireSealedMinimapIcon": "Gnawing Alcove"
   },
   "G3_12": {
     "Metadata/Terrain/Dungeon/Ziggurat/ziggurat_outerwall_end_stairsdown_02.tdtx:0-y:0": "Stairs Down",
@@ -279,7 +294,8 @@
   "G4_2_1": {
     "Metadata/Terrain/Islands/Tiles/Island/KedgeBay/BossArena_01.tdtx:0-y:0": "Arena - Orb of Alchemy?",
     "Metadata/Terrain/Islands/Tiles/Island/Features/UnwalkableCliff_Transition_Up_01.tdtx:0-y:0": "Journey's end",
-    "Metadata/Terrain/Islands/Tiles/Island/UnwalkableCliff/KedgeBay/UnwalkableCliff_CaveEntrance_01.tdtx:0-y:0": "Quest - deadman chest"
+    "Metadata/Terrain/Islands/Tiles/Island/UnwalkableCliff/KedgeBay/UnwalkableCliff_CaveEntrance_01.tdtx:0-y:0": "Quest - deadman chest",
+    "entity:Metadata/Terrain/Gallows/Act4/4_2_1/Objects/BathysphereMinimapIcon|Metadata/Monsters/ParasiteMonsters/OctopusParasiteRareEncounter": "Marooned Bathysphere"
   },
   "G4_2_2": {
     "Metadata/Terrain/Islands/Tiles/Island/Features/UnwalkableCliff_Transition_Up_02.tdtx:0-y:0": "Kedge Bay",
@@ -290,7 +306,8 @@
     "Metadata/Terrain/Islands/Tiles/TropicalIsland/Features/Shark_Arena_02.tdtx:6-y:9": "Boss - Shark",
     "Metadata/Terrain/Islands/Tiles/TropicalIsland/TropicalCliff/TropicalCliff_Cv_Cove_01.tdtx:6-y:5": "Singing Caverns",
     "Metadata/Terrain/Islands/Tiles/TropicalIsland/Features/TropicalCoastCliff_CrabCave_02.tdtx:3-y:1": "Crab Rare",
-    "Metadata/Terrain/Islands/Tiles/TropicalIsland/Features/TropicalCoastCliff_CrabCave_01.tdtx:0-y:0": "Singing Caverns"
+    "Metadata/Terrain/Islands/Tiles/TropicalIsland/Features/TropicalCoastCliff_CrabCave_01.tdtx:0-y:0": "Singing Caverns",
+    "minimap:G4_3_1_WhaleCarcass": "Bloated Whale Carcass"
   },
   "G4_3_2": {
     "Metadata/Terrain/Islands/Tiles/CoralDungeon/Features/SirenDonut_01.tdtx:7-y:11": "Boss - Siren",
@@ -313,12 +330,14 @@
   "G4_5_1": {
     "Metadata/Terrain/Islands/Tiles/Prison/Features/dungeon_prison_entrance_down_v01_01.tdtx:0-y:0": "Dungeon entrance down",
     "Metadata/Terrain/Islands/Tiles/Prison/Features/prison_armoury_01.tdtx:0-y:0": "Armoury",
-    "Metadata/Terrain/Islands/Tiles/Prison/Features/dungeon_prison_chapel_01.tdtx:0-y:0": "Flask buff - Need key"
+    "Metadata/Terrain/Islands/Tiles/Prison/Features/dungeon_prison_chapel_01.tdtx:0-y:0": "Flask buff - Need key",
+    "Metadata/Terrain/Islands/Tiles/Prison/Cellblock/CellBlockWall_St_05.tdtx:1-y:1": "Torture Chamber (Veron)"
   },
   "G4_5_2": {
     "Metadata/Terrain/Islands/Tiles/Prison/Features/LowerPrison/Maximumprison.tdtx:0-y:0": "Boss",
     "Metadata/Terrain/Islands/Tiles/Prison/Features/dungeon_prison_chapel_01.tdtx:0-y:0": "Flask buff - Need key",
-    "Metadata/Terrain/Islands/Tiles/Prison/Features/LowerPrison/Warden_Office.tdtx:2-y:3": "Warden office"
+    "Metadata/Terrain/Islands/Tiles/Prison/Features/LowerPrison/Warden_Office.tdtx:2-y:3": "Warden office",
+    "Metadata/Terrain/Islands/Tiles/Prison/Features/LowerPrison/VampireCavern_01.tdtx:4-y:6": "Ichor of Isolation"
   },
   "G4_8b": {
     "Metadata/Terrain/Islands/Tiles/TwilightIsland/Feature/TwilightArena.tdtx:4-y:5": "Boss",
