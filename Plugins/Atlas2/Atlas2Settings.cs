@@ -74,6 +74,8 @@ namespace Atlas2
         public bool ShowRitualPrediction = false;
         public bool LogRitualRolls = false;
         public bool ShowRitualPlanner = true;
+        public bool ShowHideoutRewardsWindow;
+        public bool ShowHideoutRewardLabels = true;
         public string RitualRewardFilter = string.Empty;
         public float RitualPlannerFontScale = 1f;
         // Nullable so a config written before market defaults existed can be migrated once,

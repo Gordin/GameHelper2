@@ -1,0 +1,13 @@
+{
+  "atlas.hideouts": "Убежища игроков",
+  "atlas.show_hideout_window": "Окно наград убежищ",
+  "atlas.show_hideout_window_hint": "Список чужих убежищ в загруженной области атласа, сгруппированный по наградам, с расстоянием в картах. Клик по убежищу рисует маршрут к нему. Известны только убежища, которые клиент подгрузил.",
+  "atlas.show_hideout_labels": "Подписи наград над убежищами",
+  "atlas.hideout_title": "Награды убежищ",
+  "atlas.hideout_filter": "фильтр по награде / владельцу…",
+  "atlas.hideout_clear_route": "Сбросить маршрут",
+  "atlas.hideout_count": "{0} убежищ в загруженной области атласа",
+  "atlas.hideout_col_reward": "Награда",
+  "atlas.hideout_col_count": "Убежищ",
+  "atlas.hideout_col_away": "Карт до"
+}

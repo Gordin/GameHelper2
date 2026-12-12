@@ -260,6 +260,11 @@
                 ImGui.TreePop();
             }
 
+            ImGui.SeparatorText(L("atlas.hideouts", "Player hideouts"));
+            ImGui.Checkbox(Loc.Label("atlas.show_hideout_window", "Show hideout rewards window", "Atlas2HideoutWindow"), ref Settings.ShowHideoutRewardsWindow);
+            ImGuiHelper.ToolTip(L("atlas.show_hideout_window_hint", "Groups loaded player hideouts by reward. Select a hideout to draw a route from the nearest accessible map."));
+            ImGui.Checkbox(Loc.Label("atlas.show_hideout_labels", "Show reward labels on hideouts", "Atlas2HideoutLabels"), ref Settings.ShowHideoutRewardLabels);
+
             if (ImGui.TreeNode("Ritual Atlas Line"))
             {
                 ImGui.Checkbox("Predict Ritual mods", ref Settings.ShowRitualPrediction);
@@ -370,7 +375,7 @@
                 return;
 
             var player = Core.States.InGameStateObject.CurrentAreaInstance.Player;
-            if (!player.TryGetComponent<Render>(out _))
+            if (!player.TryGetComponent<Render>(out var playerRender))
                 return;
 
             var drawList = ImGui.GetBackgroundDrawList();
@@ -739,7 +744,18 @@
                 if (ritualLineMode && Settings.ShowRitualPlanner)
                     DrawPlannerOverlay(drawList, ImGui.GetIO().DisplaySize * 0.5f, uiScale);
 
+                if (hideouts.Count > 0)
+                {
+                    if (Settings.ShowHideoutRewardLabels)
+                        DrawHideoutLabels(drawList, atlasUi, allCenters, panelRect, uiScale);
+                    if (Settings.ShowHideoutRewardsWindow && selectedHideout.HasValue)
+                        DrawHideoutRoute(drawList, shiftedCenters, screenBounds, uiScale,
+                            Core.States.InGameStateObject.CurrentWorldInstance.WorldToScreen(playerRender.WorldPosition));
+                }
+
                 drawList.ChannelsMerge();
+                if (Settings.ShowHideoutRewardsWindow)
+                    DrawHideoutWindow();
                 if (ritualLineMode && Settings.ShowRitualPlanner)
                     DrawPlannerWindow();
             }
@@ -751,10 +767,14 @@
         private void RefreshNodeCache(UiElementBase atlasUi, int atlasCount)
         {
             nodeCache.Clear();
+            hideouts.Clear();
             foreach (var map in Core.States.InGameStateObject.GameUi.AtlasMaps)
             {
                 if (map.Index < 0 || map.Index >= atlasCount)
                     continue;
+
+                if (map.PlayerHideout is { } hideout)
+                    hideouts.Add(new HideoutEntry(map.Index, map.GridPosition, hideout));
 
                 var mapName = NormalizeName(map.DisplayName);
                 var hasGraphIdentity = map.ConnectedGridPositions.Count > 0;
@@ -806,6 +826,8 @@
                     cachedAccessible.Add(nd.GridPosition);
             }
             cachedBfsTree = MultiSourceBfs(cachedRouteGraph, cachedAccessible, new HashSet<StdTuple2D<int>>(), routingExcluded);
+            foreach (var hideout in hideouts)
+                hideout.Path = PathFromAccessible(hideout.Grid, cachedBfsTree, cachedAccessible);
         }
 
         private static AtlasNodeState ToAtlasNodeState(AtlasMapNodeState state)

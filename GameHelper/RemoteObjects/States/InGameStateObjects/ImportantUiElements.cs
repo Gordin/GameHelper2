@@ -343,6 +343,11 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
                         }
 
                         ImGui.Text($"Type: {map.Type}");
+                        if (map.PlayerHideout is { } hideout)
+                        {
+                            ImGui.TextUnformatted($"Hideout owner: {hideout.Owner}");
+                            ImGui.TextUnformatted($"Reward: {hideout.RewardName} ({hideout.RewardKey})");
+                        }
                         ImGui.Text($"Tags: {string.Join(", ", map.Tags)}");
                         ImGui.Text($"Connected Nodes: {map.ConnectedGridPositions.Count}");
                         foreach (var connected in map.ConnectedGridPositions)
@@ -714,7 +719,37 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
                 badgeAddresses,
                 contentTokens,
                 badgeContentIds,
-                connections.TryGetValue(gridPosition, out var connected) ? connected : []);
+                connections.TryGetValue(gridPosition, out var connected) ? connected : [],
+                mapId == "PlayerAtlasHideout" ? ReadPlayerHideout(nodeAddr) : null);
+        }
+
+        private static AtlasPlayerHideout ReadPlayerHideout(IntPtr nodeAddr)
+        {
+            var reader = Core.Process.Handle;
+            if (!reader.TryReadMemory<AtlasPlayerHideoutOffsets>(nodeAddr + AtlasNodeOffsets.PlayerHideoutOffset, out var data))
+            {
+                return new(string.Empty, null, string.Empty);
+            }
+
+            var owner = reader.ReadStdWString(data.Owner);
+            if (data.RewardRow == IntPtr.Zero ||
+                !reader.TryReadMemory<AtlasHideoutRewardOffsets>(data.RewardRow, out var reward))
+            {
+                return new(owner, null, string.Empty);
+            }
+
+            var name = string.Empty;
+            if (reward.Name != IntPtr.Zero)
+            {
+                var chars = reader.ReadMemoryArray<ushort>(reward.Name, 96);
+                var length = Array.IndexOf(chars, (ushort)0);
+                if (length > 0)
+                {
+                    name = new string(MemoryMarshal.Cast<ushort, char>(chars.AsSpan(0, length)));
+                }
+            }
+
+            return new(owner, reward.Key, name);
         }
 
         private static string BuildAtlasNodeLayoutReport(AtlasMapNode map)

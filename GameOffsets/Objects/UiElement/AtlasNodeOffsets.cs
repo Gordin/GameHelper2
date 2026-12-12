@@ -13,11 +13,28 @@ namespace GameOffsets.Objects.UiElement
     public struct AtlasNodeOffsets
     {
         public const int DataOffset = 0x60;
+        public const int PlayerHideoutOffset = 0x3D8;
         // FUN_140cc0ab0 sets node flag bit 20 and stores the localized Rite-mod text child here.
         public const int RitualModsChildOffset = 0x420;
         [FieldOffset(0x348)] public StdTuple2D<int> GridPosition;
         [FieldOffset(0x388)] public StdVector ContentVector;
         [FieldOffset(0x3A0)] public AtlasBadgeRange BadgeVector;
+    }
+
+    /// <summary>PlayerAtlasHideout widget fields relative to PlayerHideoutOffset.</summary>
+    [StructLayout(LayoutKind.Explicit, Pack = 1)]
+    public struct AtlasPlayerHideoutOffsets
+    {
+        [FieldOffset(0x00)] public StdWString Owner;
+        [FieldOffset(0x20)] public IntPtr RewardRow;
+    }
+
+    /// <summary>EndgamePlayerHideoutRewards.dat row.</summary>
+    [StructLayout(LayoutKind.Explicit, Pack = 1)]
+    public struct AtlasHideoutRewardOffsets
+    {
+        [FieldOffset(0x08)] public short Key;
+        [FieldOffset(0x1E)] public IntPtr Name;
     }
 
     /// <summary>Known begin/end portion of the persistent badge byte vector.</summary>

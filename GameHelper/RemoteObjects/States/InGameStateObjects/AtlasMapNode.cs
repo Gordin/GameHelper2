@@ -13,6 +13,9 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
     using GameOffsets.Objects.UiElement;
     using GameOffsets.Natives;
 
+    /// <summary>Player hideout data. An unavailable reward has a null key and an empty name.</summary>
+    public sealed record AtlasPlayerHideout(string Owner, short? RewardKey, string RewardName);
+
     /// <summary>
     ///     Snapshot of one endgame Atlas map node exposed for plugins.
     /// </summary>
@@ -30,11 +33,13 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
             IReadOnlyList<IntPtr> badgeAddresses,
             IReadOnlyList<uint> contentTokens,
             IReadOnlyList<uint> badgeContentIds,
-            IReadOnlyList<StdTuple2D<int>> connectedGridPositions)
+            IReadOnlyList<StdTuple2D<int>> connectedGridPositions,
+            AtlasPlayerHideout? playerHideout)
         {
             this.Index = index;
             this.Address = address;
             this.MapId = mapId;
+            this.PlayerHideout = playerHideout;
             this.GridPosition = gridPosition;
             this.BiomeId = biomeId;
             this.RawStatus = rawStatus;
@@ -72,6 +77,9 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
         ///     Gets the internal map id/name read from the Atlas node metadata.
         /// </summary>
         public string MapId { get; }
+
+        /// <summary>Owner and reward for a player hideout, or null for other maps.</summary>
+        public AtlasPlayerHideout? PlayerHideout { get; }
 
         /// <summary>
         ///     Gets the internal map id/name read from the Atlas node metadata.

@@ -1,0 +1,13 @@
+{
+  "atlas.hideouts": "Player hideouts",
+  "atlas.show_hideout_window": "Show hideout rewards window",
+  "atlas.show_hideout_window_hint": "Groups loaded player hideouts by reward. Select a hideout to draw a route from the nearest accessible map.",
+  "atlas.show_hideout_labels": "Show reward labels on hideouts",
+  "atlas.hideout_title": "Hideout rewards",
+  "atlas.hideout_filter": "Filter by reward or owner…",
+  "atlas.hideout_clear_route": "Clear route",
+  "atlas.hideout_count": "Player hideouts in the loaded area ({0})",
+  "atlas.hideout_col_reward": "Reward",
+  "atlas.hideout_col_count": "Hideouts",
+  "atlas.hideout_col_away": "Maps away"
+}
