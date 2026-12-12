@@ -1,4 +1,10 @@
 {
+   "MapAcademy":{
+      "name":"Academy",
+      "type":"normal",
+      "group":"map",
+      "tags":[]
+   },
    "MapAlpineRidge":{
       "name":"Alpine Ridge",
       "type":"normal",
@@ -6,6 +12,18 @@
       "tags":[
          "tower"
       ]
+   },
+   "MapAmphitheatre":{
+      "name":"Amphitheatre",
+      "type":"normal",
+      "group":"map",
+      "tags":[]
+   },
+   "MapArchives":{
+      "name":"Archives",
+      "type":"normal",
+      "group":"map",
+      "tags":[]
    },
    "MapAridPlains":{
       "name":"Arid Plains",
@@ -20,6 +38,18 @@
       "group":"map",
       "tags":[
       ]
+   },
+   "MapAshlands":{
+      "name":"Ashlands",
+      "type":"normal",
+      "group":"map",
+      "tags":[]
+   },
+   "MapAsylum":{
+      "name":"Asylum",
+      "type":"normal",
+      "group":"map",
+      "tags":[]
    },
    "MapAugury":{
       "name":"Augury",
@@ -57,6 +87,12 @@
       "tags":[
       ]
    },
+   "MapBirdColony":{
+      "name":"Colony",
+      "type":"normal",
+      "group":"map",
+      "tags":[]
+   },
    "MapBloodwood":{
       "name":"Bloodwood",
       "type":"normal",
@@ -86,6 +122,12 @@
       "tags":[
       ]
    },
+   "MapCabaret":{
+      "name":"Seepage",
+      "type":"normal",
+      "group":"map",
+      "tags":[]
+   },
    "MapCaldera":{
       "name":"Caldera",
       "type":"normal",
@@ -99,6 +141,12 @@
       "group":"map",
       "tags":[
       ]
+   },
+   "MapCatacombs":{
+      "name":"Catacombs",
+      "type":"normal",
+      "group":"map",
+      "tags":[]
    },
    "MapCavernCity":{
       "name":"Sacred Reservoir",
@@ -129,12 +177,30 @@
       "tags":[
       ]
    },
+   "MapChateau":{
+      "name":"Chateau",
+      "type":"normal",
+      "group":"map",
+      "tags":[]
+   },
+   "MapCircuit":{
+      "name":"Circuit",
+      "type":"normal",
+      "group":"map",
+      "tags":[]
+   },
    "MapCliffside":{
       "name":"Cliffside",
       "type":"normal",
       "group":"map",
       "tags":[
       ]
+   },
+   "MapCloister":{
+      "name":"Hidden Grotto",
+      "type":"normal",
+      "group":"map",
+      "tags":[]
    },
    "MapCreek":{
       "name":"Creek",
@@ -149,6 +215,12 @@
       "group":"map",
       "tags":[
       ]
+   },
+   "MapCrossing":{
+      "name":"Crossing",
+      "type":"normal",
+      "group":"map",
+      "tags":[]
    },
    "MapCrypt":{
       "name":"Crypt",
@@ -185,6 +257,30 @@
       "group":"map",
       "tags":[
       ]
+   },
+   "MapDivineHeights":{
+      "name":"Divine Heights",
+      "type":"normal",
+      "group":"map",
+      "tags":[]
+   },
+   "MapDocks":{
+      "name":"Docks",
+      "type":"normal",
+      "group":"map",
+      "tags":[]
+   },
+   "MapDomes":{
+      "name":"Domes",
+      "type":"normal",
+      "group":"map",
+      "tags":[]
+   },
+   "MapDomicile":{
+      "name":"Bastille",
+      "type":"normal",
+      "group":"map",
+      "tags":[]
    },
    "MapEpitaph":{
       "name":"Epitaph",
@@ -235,6 +331,12 @@
       "tags":[
       ]
    },
+   "MapGhetto":{
+      "name":"Blooming Field",
+      "type":"normal",
+      "group":"map",
+      "tags":[]
+   },
    "MapGreenhouse":{
       "name":"Greenhouse",
       "type":"normal",
@@ -265,6 +367,14 @@
    },
    "MapHideoutCanal_Claimable":{
       "name":"Canal Hideout",
+      "type":"normal",
+      "group":"map",
+      "tags":[
+         "hideout"
+      ]
+   },
+   "MapHideoutEstate_Claimable":{
+      "name":"Estate Hideout",
       "type":"normal",
       "group":"map",
       "tags":[
@@ -347,6 +457,12 @@
       "tags":[
       ]
    },
+   "MapKingdomsEdge":{
+      "name":"Kingdom's Edge",
+      "type":"normal",
+      "group":"map",
+      "tags":[]
+   },
    "MapLeaguePortal":{
       "name":"The Realmgate",
       "type":"normal",
@@ -369,12 +485,24 @@
          "tower"
       ]
    },
+   "MapMarooned":{
+      "name":"Marooned",
+      "type":"normal",
+      "group":"map",
+      "tags":[]
+   },
    "MapMarrow":{
       "name":"Marrow",
       "type":"normal",
       "group":"map",
       "tags":[
       ]
+   },
+   "MapMausoleum":{
+      "name":"Steaming Springs",
+      "type":"normal",
+      "group":"map",
+      "tags":[]
    },
    "MapMesa":{
       "name":"Mesa",
@@ -385,7 +513,7 @@
       ]
    },
    "MapMezzanine":{
-      "name":"Mezzanine",
+      "name":"Decay",
       "type":"normal",
       "group":"map",
       "tags":[
@@ -493,6 +621,12 @@
       "tags":[
       ]
    },
+   "MapOverlook":{
+      "name":"Overlook",
+      "type":"normal",
+      "group":"map",
+      "tags":[]
+   },
    "MapPenitentiary":{
       "name":"Penitentiary",
       "type":"normal",
@@ -513,6 +647,12 @@
       "group":"map",
       "tags":[
       ]
+   },
+   "MapPlaza":{
+      "name":"Decay",
+      "type":"normal",
+      "group":"map",
+      "tags":[]
    },
    "MapPort":{
       "name":"Port",
@@ -667,6 +807,12 @@
       "tags":[
       ]
    },
+   "MapSeptic":{
+      "name":"Epitaph",
+      "type":"normal",
+      "group":"map",
+      "tags":[]
+   },
    "MapSevenWaters":{
       "name":"Confluence",
       "type":"normal",
@@ -744,6 +890,12 @@
       "tags":[
       ]
    },
+   "MapSuburb":{
+      "name":"Suburb",
+      "type":"normal",
+      "group":"map",
+      "tags":[]
+   },
    "MapSulphuricCaverns":{
       "name":"Sulphuric Caverns",
       "type":"normal",
@@ -786,6 +938,12 @@
       "group":"map",
       "tags":[
       ]
+   },
+   "MapTrail":{
+      "name":"Trail",
+      "type":"normal",
+      "group":"map",
+      "tags":[]
    },
    "MapTrenches":{
       "name":"Trenches",
@@ -988,6 +1146,18 @@
       "tags":[
       ]
    },
+   "MapUniqueMerchant05":{
+      "name":"Guidance on the Peaks",
+      "type":"unique",
+      "group":"map",
+      "tags":[]
+   },
+   "MapUniqueMerchant06":{
+      "name":"Hushed Sanctuary",
+      "type":"unique",
+      "group":"map",
+      "tags":[]
+   },
    "MapUniqueReactor_01":{
       "name":"Western Gateway",
       "type":"unique",
@@ -1043,6 +1213,12 @@
       "group":"map",
       "tags":[
       ]
+   },
+   "MapUrbanPark":{
+      "name":"Urban Park",
+      "type":"normal",
+      "group":"map",
+      "tags":[]
    },
    "MapVaalCity":{
       "name":"Vaal City",
@@ -1101,6 +1277,12 @@
       "group":"map",
       "tags":[
       ]
+   },
+   "MapWharf":{
+      "name":"Port",
+      "type":"normal",
+      "group":"map",
+      "tags":[]
    },
    "MapWillow":{
       "name":"Willow",

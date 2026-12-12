@@ -63,5 +63,20 @@
     "Label": "Oriath City",
     "BorderColor": [ 1.0, 1.0, 1.0, 0.9 ],
     "Show": true
+  },
+  "13": {
+    "Label": "Karui Castle",
+    "BorderColor": [ 1.0, 0.25, 0.2, 0.9 ],
+    "Show": true
+  },
+  "14": {
+    "Label": "Maraketh Castle",
+    "BorderColor": [ 1.0, 0.8, 0.2, 0.9 ],
+    "Show": true
+  },
+  "15": {
+    "Label": "Ezomyte Castle",
+    "BorderColor": [ 0.25, 0.55, 1.0, 0.9 ],
+    "Show": true
   }
 }
