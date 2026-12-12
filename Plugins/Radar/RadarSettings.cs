@@ -412,6 +412,13 @@ namespace Radar
         public Dictionary<string, IconPicker> StrongboxIcons = new();
 
         /// <summary>
+        /// Icons for supplies chests.
+        /// </summary>
+        public Dictionary<string, IconPicker> SuppliesIcons = new();
+
+        public const string SuppliesChestKey = "Supplies Chest";
+
+        /// <summary>
         /// Maps a Strongbox entity-path substring to its display-name key in <see cref="StrongboxIcons"/>.
         /// Add a new strongbox type here plus a default in AddDefaultStrongboxIcons.
         /// </summary>
@@ -752,6 +759,7 @@ namespace Radar
             this.AddDefaultRitualIcons(basicIconPathName);
             this.AddDefaultAbyssIcons(basicIconPathName);
             this.AddDefaultStrongboxIcons(basicIconPathName);
+            this.SuppliesIcons.TryAdd(SuppliesChestKey, new IconPicker(basicIconPathName, 6, 62, 50, IconSize, showPath: true));
             this.AddDefaultSekhemasIcons(basicIconPathName);
             this.AddDefaultTempleIcons(basicIconPathName);
             this.AddDefaultBossIcons(basicIconPathName);

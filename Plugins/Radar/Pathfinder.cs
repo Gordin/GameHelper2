@@ -48,6 +48,7 @@ namespace Radar
         /// <param name="start">Start position in grid coordinates.</param>
         /// <param name="end">Goal position in grid coordinates.</param>
         /// <param name="maxIterations">Search budget (nodes to expand).</param>
+        /// <param name="maxDistance">Maximum straight-line distance before skipping the search.</param>
         /// <returns>Grid-space path from start to end, or null.</returns>
         public static List<Vector2>? FindPath(
             byte[] walkableData,
@@ -55,7 +56,8 @@ namespace Radar
             Vector2 start,
             Vector2 end,
             HashSet<(int, int)>? doorOverrides = null,
-            int maxIterations = DefaultMaxIterations)
+            int maxIterations = DefaultMaxIterations,
+            float maxDistance = DefaultMaxDistance)
         {
             return FindPath(
                 walkableData,
@@ -65,7 +67,8 @@ namespace Radar
                 (int)Math.Round(end.X),
                 (int)Math.Round(end.Y),
                 doorOverrides,
-                maxIterations);
+                maxIterations,
+                maxDistance);
         }
 
         /// <summary>
@@ -79,7 +82,8 @@ namespace Radar
             int endX,
             int endY,
             HashSet<(int, int)>? doorOverrides = null,
-            int maxIterations = DefaultMaxIterations)
+            int maxIterations = DefaultMaxIterations,
+            float maxDistance = DefaultMaxDistance)
         {
             // If start is blocked (player near a wall), find the nearest walkable cell.
             if (!LineWalker.IsWalkable(walkableData, bytesPerRow, startX, startY, doorOverrides))
@@ -96,7 +100,7 @@ namespace Radar
             var straightLineDist = MathF.Sqrt(
                 ((endX - startX) * (endX - startX)) +
                 ((endY - startY) * (endY - startY)));
-            if (straightLineDist > DefaultMaxDistance)
+            if (straightLineDist > maxDistance)
             {
                 return null;
             }

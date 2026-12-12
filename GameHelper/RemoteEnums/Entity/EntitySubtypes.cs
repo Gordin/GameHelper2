@@ -78,5 +78,10 @@ namespace GameHelper.RemoteEnums.Entity
         ///      A <see cref="EntityTypes.Item"/> that is in the inventory.
         /// </summary>
         InventoryItem,
+
+        /// <summary>
+        ///     A Conquerors supplies chest.
+        /// </summary>
+        SuppliesChest,
     }
 }

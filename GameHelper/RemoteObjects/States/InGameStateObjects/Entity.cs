@@ -23,6 +23,8 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
     /// </summary>
     public class Entity : RemoteObjectBase
     {
+        public const string SuppliesChestPath = "Metadata/Chests/Conquerors/SuppliesChestCampaign";
+
         private static readonly int MaxComponentsInAnEntity = 50;
         private static readonly string DeliriumHiddenMonsterStarting =
             "Metadata/Monsters/LeagueDelirium/DoodadDaemons/DoodadDaemon";
@@ -683,7 +685,12 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
 
                 case EntityTypes.Chest:
                     this.TryGetComponent<Chest>(out var chestComp);
-                    if (this.Path.StartsWith("Metadata/Chests/LeaguesExpedition"))
+                    // Supplies have a MinimapIcon but still need the normal chest open-state check.
+                    if (this.Path == SuppliesChestPath)
+                    {
+                        this.EntitySubtype = EntitySubtypes.SuppliesChest;
+                    }
+                    else if (this.Path.StartsWith("Metadata/Chests/LeaguesExpedition"))
                     {
                         this.EntitySubtype = EntitySubtypes.ExpeditionChest;
                     }

@@ -19,6 +19,7 @@ namespace Radar
     using GameHelper.RemoteEnums;
     using GameHelper.RemoteEnums.Entity;
     using GameHelper.RemoteObjects.Components;
+    using Entity = GameHelper.RemoteObjects.States.InGameStateObjects.Entity;
     using GameHelper.Utils;
     using ImGuiNET;
     using Newtonsoft.Json;
@@ -97,12 +98,17 @@ namespace Radar
         private readonly Dictionary<string, HashSet<string>> reachedPathKeysByArea = new();
         private HashSet<string> reachedPathKeys = new();
 
-        // Static "tracked" map objects (Abyss cracks/pit, specific Strongboxes) remembered per map
+        // Static map objects (Abyss, strongboxes, supplies) remembered per map
         // instance. Fed by the awake-entity pass and a throttled scan of the game's larger-range
         // SleepingEntities map, so they appear well beyond the network bubble and persist once seen.
         private const int TrackedScanIntervalMs = 1000;
-        private readonly Dictionary<string, ConcurrentDictionary<string, (Vector2 gridPos, float height, string category, string iconKey)>> trackedNodesByArea = new();
-        private ConcurrentDictionary<string, (Vector2 gridPos, float height, string category, string iconKey)> trackedNodes = new();
+        private readonly record struct TrackedNode(Vector2 GridPos, float Height, string Category, string IconKey)
+        {
+            public bool IsOpened { get; init; }
+        }
+
+        private readonly Dictionary<string, ConcurrentDictionary<string, TrackedNode>> trackedNodesByArea = new();
+        private ConcurrentDictionary<string, TrackedNode> trackedNodes = new();
         private long nextTrackedScanTime;
         private Task? pendingTrackedScanTask;
 
@@ -331,6 +337,12 @@ namespace Radar
                     this.PluginText);
 
                 this.Settings.DrawIconsSettingToImGui(
+                    this.PluginText.T("icons.supplies", "Supplies"),
+                    this.Settings.SuppliesIcons,
+                    this.PluginText.T("icons.supplies.help", "Show supplies chests and their paths until opened."),
+                    this.PluginText);
+
+                this.Settings.DrawIconsSettingToImGui(
                     this.PluginText.T("icons.sekhemas", "Sekhemas"),
                     this.Settings.SekhemasIcons,
                     this.PluginText.T("icons.sekhemas.help", "Icons for Sanctum (Trial of the Sekhemas) objects."),
@@ -414,8 +426,22 @@ namespace Radar
             var trackingPos = new Vector2(playerRender.GridPosition.X, playerRender.GridPosition.Y);
             var trackingHeight = playerRender.TerrainHeight;
 
-            var playerOther = currentAreaInstance.AwakeEntities.Values
-                .FirstOrDefault(e => e.EntitySubtype == EntitySubtypes.PlayerOther);
+            // Remember supplies before path collection, even when neither map is visible.
+            Entity? playerOther = null;
+            foreach (var entry in currentAreaInstance.AwakeEntities)
+            {
+                var entity = entry.Value;
+                if (entity.EntitySubtype == EntitySubtypes.PlayerOther)
+                {
+                    playerOther ??= entity;
+                }
+                else if (entity.EntitySubtype == EntitySubtypes.SuppliesChest &&
+                         entity.TryGetComponent<Render>(out var suppliesRender))
+                {
+                    RecordSuppliesChest(this.trackedNodes, entity, suppliesRender);
+                }
+            }
+
             if (this.IsLocalCoopActive(playerRender, playerOther != null))
             {
                 if (playerOther != null && playerOther.TryGetComponent<Render>(out var pOtherRender))
@@ -1097,6 +1123,12 @@ namespace Radar
             foreach (var entity in currentAreaInstance.AwakeEntities)
             {
                 var entityValue = entity.Value;
+                if (entityValue.EntitySubtype == EntitySubtypes.SuppliesChest)
+                {
+                    // Draw once from the same cache as sleeping supplies.
+                    continue;
+                }
+
                 var isLoathsomeMire = entityValue.Path.StartsWith(LoathsomeMirePath, StringComparison.Ordinal);
                 var isDeliriumShardBoss = entityValue.Path.StartsWith(DeliriumShardBossPath, StringComparison.Ordinal);
                 var isAzmeriSpiritCandidate = entityValue.Path.StartsWith(
@@ -1489,13 +1521,13 @@ namespace Radar
                 }
             }
 
-            // Draw cached tracked nodes (Abyss cracks/pit, specific Strongboxes) — persisted per-map,
+            // Draw cached tracked nodes persisted per map,
             // fed by the awake pass above and the throttled sleeping-entity scan. Static objects, so
             // cached positions stay valid.
             foreach (var node in this.trackedNodes)
             {
-                var (gridPos, height, category, iconKey) = node.Value;
-                var icon = this.ResolveTrackedIcon(category, iconKey);
+                var (gridPos, height, category, _) = node.Value;
+                var icon = this.ResolveTrackedIcon(node.Value);
                 if (icon == null || !icon.Draw)
                 {
                     continue;
@@ -1614,9 +1646,8 @@ namespace Radar
                         break;
 
                     case EntityTypes.Chest:
-                        // Tracked strongboxes get their paths from the per-map cache pass below
-                        // (covers far, sleeping-only ones), so skip them here.
-                        if (RadarSettings.StrongboxKeyForPath(ev.Path) != null)
+                        // Static chests get a single path from the cache, even when asleep.
+                        if (ev.EntitySubtype == EntitySubtypes.SuppliesChest || RadarSettings.StrongboxKeyForPath(ev.Path) != null)
                         {
                             break;
                         }
@@ -1859,8 +1890,8 @@ namespace Radar
             // Reused through the tile-path machinery (computed + drawn the same way).
             foreach (var node in this.trackedNodes)
             {
-                var (gridPos, _, category, iconKey) = node.Value;
-                var icon = this.ResolveTrackedIcon(category, iconKey);
+                var (gridPos, _, category, _) = node.Value;
+                var icon = this.ResolveTrackedIcon(node.Value);
                 if (icon == null || !icon.ShowPath || !icon.Draw)
                 {
                     continue;
@@ -1873,7 +1904,12 @@ namespace Radar
                     continue;
                 }
 
-                this.MarkReachedIfClose(node.Key, pPos, gridPos);
+                // Supplies stay routable until opened, even if the player walks past.
+                if (category != "supplies")
+                {
+                    this.MarkReachedIfClose(node.Key, pPos, gridPos);
+                }
+
                 this.tileIconPathSnapshot.Add((node.Key, gridPos, icon.PathColor));
             }
         }
@@ -1958,7 +1994,10 @@ namespace Radar
                 foreach (var (key, pos, _) in tileSnap)
                 {
                     oldTileCache.TryGetValue(key, out var prev);
-                    newTileCache[key] = ComputePath(wd, bpr, pp, pos, doors, prev, segs);
+                    var maxDistance = key.StartsWith("supplies|", StringComparison.Ordinal)
+                        ? float.PositiveInfinity
+                        : Pathfinder.DefaultMaxDistance;
+                    newTileCache[key] = ComputePath(wd, bpr, pp, pos, doors, prev, segs, maxDistance);
                 }
 
                 Interlocked.Exchange(ref this.entityPathCache, newCache);
@@ -2101,7 +2140,7 @@ namespace Radar
             if (string.IsNullOrEmpty(areaHash))
             {
                 this.reachedPathKeys = new HashSet<string>();
-                this.trackedNodes = new ConcurrentDictionary<string, (Vector2, float, string, string)>();
+                this.trackedNodes = new();
                 return;
             }
 
@@ -2115,7 +2154,7 @@ namespace Radar
 
             if (!this.trackedNodesByArea.TryGetValue(areaHash, out var tracked))
             {
-                tracked = new ConcurrentDictionary<string, (Vector2, float, string, string)>();
+                tracked = new();
                 this.trackedNodesByArea[areaHash] = tracked;
             }
 
@@ -2123,14 +2162,41 @@ namespace Radar
         }
 
         /// <summary>
-        /// Records a static tracked node (Abyss crack/pit or a Strongbox) into the per-map cache
+        /// Records a static tracked node into the per-map cache
         /// so it stays drawn for the rest of the map. Keyed by category + icon key + rounded grid
         /// position (stable for static objects). Safe to call from any thread.
         /// </summary>
         private void RecordTrackedNode(string category, string iconKey, Vector2 gridPos, float height)
         {
             var key = $"{category}|{iconKey}|{(int)gridPos.X}|{(int)gridPos.Y}";
-            this.trackedNodes[key] = (gridPos, height, category, iconKey);
+            this.trackedNodes[key] = new TrackedNode(gridPos, height, category, iconKey);
+        }
+
+        private static void RecordSuppliesChest(ConcurrentDictionary<string, TrackedNode> target, Entity entity, Render render)
+        {
+            if (!entity.TryGetComponent<Chest>(out var chest))
+            {
+                return;
+            }
+
+            var grid = render.GridPosition;
+            var pos = new Vector2(grid.X, grid.Y);
+            var key = $"supplies|{RadarSettings.SuppliesChestKey}|{(int)pos.X}|{(int)pos.Y}";
+            if (target.TryGetValue(key, out var existing) && existing.IsOpened)
+            {
+                return;
+            }
+
+            var node = new TrackedNode(pos, render.TerrainHeight, "supplies", RadarSettings.SuppliesChestKey);
+            // Opening is permanent for this map. A late sleeping scan must not undo it.
+            if (chest.IsOpened)
+            {
+                target[key] = node with { IsOpened = true };
+            }
+            else
+            {
+                target.TryAdd(key, node);
+            }
         }
 
         /// <summary>
@@ -2139,6 +2205,11 @@ namespace Radar
         /// </summary>
         private static (string category, string iconKey)? ClassifyTrackedPath(string path)
         {
+            if (path == Entity.SuppliesChestPath)
+            {
+                return ("supplies", RadarSettings.SuppliesChestKey);
+            }
+
             if (path.Contains("AbyssCrack"))
             {
                 return ("abyss", "Abyss Crack");
@@ -2161,15 +2232,25 @@ namespace Radar
         /// <summary>
         /// Resolves the configured icon for a tracked node's category + key.
         /// </summary>
-        private IconPicker? ResolveTrackedIcon(string category, string iconKey)
+        private IconPicker? ResolveTrackedIcon(TrackedNode node)
         {
-            var dict = category == "strongbox" ? this.Settings.StrongboxIcons : this.Settings.AbyssIcons;
-            return dict.TryGetValue(iconKey, out var icon) ? icon : null;
+            if (node.IsOpened)
+            {
+                return null;
+            }
+
+            var dict = node.Category switch
+            {
+                "supplies" => this.Settings.SuppliesIcons,
+                "strongbox" => this.Settings.StrongboxIcons,
+                _ => this.Settings.AbyssIcons,
+            };
+            return dict.TryGetValue(node.IconKey, out var icon) ? icon : null;
         }
 
         /// <summary>
         /// Throttled background scan of the game's SleepingEntities map for tracked static objects
-        /// only (Abyss cracks/pit and specific Strongboxes — never monsters/other, which move).
+        /// only (Abyss nodes, specific strongboxes and supplies chests).
         /// Found nodes are merged into the per-map cache so they're revealed at the larger
         /// sleeping-entity radius and persist once seen.
         /// </summary>
@@ -2178,7 +2259,8 @@ namespace Radar
             var anyEnabled =
                 (this.Settings.AbyssIcons.TryGetValue("Abyss Crack", out var crackIcon) && crackIcon.Draw) ||
                 (this.Settings.AbyssIcons.TryGetValue("Abyss Pit", out var pitIcon) && pitIcon.Draw) ||
-                this.Settings.StrongboxIcons.Values.Any(i => i.Draw);
+                this.Settings.StrongboxIcons.Values.Any(i => i.Draw) ||
+                this.Settings.SuppliesIcons.Values.Any(i => i.Draw);
             if (!anyEnabled)
             {
                 return;
@@ -2217,9 +2299,15 @@ namespace Radar
                         }
 
                         var (category, iconKey) = classified.Value;
+                        if (category == "supplies")
+                        {
+                            RecordSuppliesChest(target, entity, r);
+                            return;
+                        }
+
                         var gridPos = new Vector2(r.GridPosition.X, r.GridPosition.Y);
                         var k = $"{category}|{iconKey}|{(int)gridPos.X}|{(int)gridPos.Y}";
-                        target[k] = (gridPos, r.TerrainHeight, category, iconKey);
+                        target[k] = new TrackedNode(gridPos, r.TerrainHeight, category, iconKey);
                     });
             });
         }
@@ -2317,7 +2405,8 @@ namespace Radar
             Vector2 targetPos,
             HashSet<(int, int)>? doorOverrides,
             List<Vector2>? previousPath,
-            int segments)
+            int segments,
+            float maxDistance = Pathfinder.DefaultMaxDistance)
         {
             // Full recompute if segments is 0, no previous path, or path is too short
             if (segments <= 0 || previousPath == null || previousPath.Count <= segments + 1)
@@ -2328,12 +2417,12 @@ namespace Radar
                     return new List<Vector2> { playerPos, targetPos };
                 }
 
-                return Pathfinder.FindPath(walkableData, bytesPerRow, playerPos, targetPos, doorOverrides);
+                return Pathfinder.FindPath(walkableData, bytesPerRow, playerPos, targetPos, doorOverrides, maxDistance: maxDistance);
             }
 
             // Partial recompute: path from player to old path point N, then splice
             var splicePoint = previousPath[segments];
-            var partialPath = Pathfinder.FindPath(walkableData, bytesPerRow, playerPos, splicePoint, doorOverrides);
+            var partialPath = Pathfinder.FindPath(walkableData, bytesPerRow, playerPos, splicePoint, doorOverrides, maxDistance: maxDistance);
 
             if (partialPath == null || partialPath.Count == 0)
             {
@@ -2344,7 +2433,7 @@ namespace Radar
                     return new List<Vector2> { playerPos, targetPos };
                 }
 
-                return Pathfinder.FindPath(walkableData, bytesPerRow, playerPos, targetPos, doorOverrides);
+                return Pathfinder.FindPath(walkableData, bytesPerRow, playerPos, targetPos, doorOverrides, maxDistance: maxDistance);
             }
 
             // Splice: partial path + tail of old path (skip the splice point to avoid duplicate)

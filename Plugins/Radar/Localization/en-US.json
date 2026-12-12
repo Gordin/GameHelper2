@@ -36,6 +36,8 @@
   "icons.sekhemas.help": "Icons for Sanctum (Trial of the Sekhemas) objects.",
   "icons.special_objects": "Special Objects Icons",
   "icons.strongboxes": "Strongboxes",
+  "icons.supplies": "Supplies",
+  "icons.supplies.help": "Show supplies chests and their paths until opened.",
   "icons.strongboxes.help": "Icons for specific Strongbox chests, matched by entity path.",
   "icons.temple": "Temple Icons",
   "icons.temple.help": "Icons for Incursion Waygate devices (Vaal Ruins).",
