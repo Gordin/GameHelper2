@@ -33,6 +33,25 @@ The original area TSV identified `extract_worldareas_dat.py` as its source. The 
 
 Counts are a comparison point for 1.0.0. Check additions, removals and changed IDs on each patch. For example, 1.0.0 has `is_dead = 2402`, `map_ritual_rite_additional_maps = 26245` and `DodgeRoll = 0x128`. When the game is available, compare Actor.AnimationId during a roll and a known stat in the GH data viewer.
 
+## Radar minimap icons
+
+The game stores the sheet as a BC7 texture in `Art/2DArt/Minimap/Player.dds`.
+Use the same `$game` directory and pyooz installation as above. The converter
+also needs Pillow with BC7 support. Run it before building the solution.
+
+```powershell
+python -m pip install Pillow==13.0.0
+python tools/export_radar_icons.py $game
+python tools/export_radar_icons.py $game --check
+```
+
+The converter saves the full-resolution RGBA image to `Plugins/Radar/icons.png`.
+The check compares decoded pixels, so PNG compression differences do not matter.
+PoE2 1.0.0 uses 14 columns and 90 rows of 64 × 64 pixels. Radar stores selections
+as zero-based column and row numbers. If icons move, review existing selections
+and defaults in `RadarSettings.cs`. The converter rejects a changed column count
+or a shorter sheet to avoid silently dropping saved selections.
+
 ## Manual review
 
 - [WorldAreaTags.json](WorldAreaTags.json) contains GH classifications. The script follows EndgameMaps column 0 to WorldAreas and reports missing or renamed `Map*` IDs. For new IDs it suggests JSON using WorldAreas.IsUniqueMapArea at byte 395 and the MapHideout prefix. Check type, group and feature tags before merging. Existing tags and legacy aliases stay intact. The game also references towns and league encounters in EndgameMaps.

@@ -56,7 +56,9 @@ def unpack_bundle(path, start=0, size=None):
         return result
 
 
-def tables(root):
+def read_files(root, paths):
+    """Read selected virtual files from the installed Bundles2 directory."""
+    root = root.resolve()
     index = unpack_bundle(root / "_.index.bin")
     bundles = []
     pos = 4
@@ -66,7 +68,7 @@ def tables(root):
         pos += length + 8
     count = struct.unpack_from("<I", index, pos)[0]
     entries = memoryview(index)[pos + 4:pos + 4 + 20 * count]
-    wanted = {path_hash(f"data/balance/{name}.datc64"): name for name in STRIDES}
+    wanted = {path_hash(path): path for path in paths}
     result = {}
     for key, bundle, offset, size in struct.iter_unpack("<QIII", entries):
         if key not in wanted:
@@ -75,16 +77,24 @@ def tables(root):
         path = (root / (bundles[bundle] + ".bundle.bin")).resolve()
         if not path.is_relative_to(root):
             raise ValueError(f"Invalid bundle path {path}")
-        raw = unpack_bundle(path, offset, size)
+        result[name] = unpack_bundle(path, offset, size)
+        if not wanted:
+            return result
+    raise ValueError(f"Missing files: {list(wanted.values())}")
+
+
+def tables(root):
+    files = read_files(root, [f"data/balance/{name}.datc64" for name in STRIDES])
+    result = {}
+    for filename, raw in files.items():
+        name = Path(filename).stem
         stride = STRIDES[name]
         rows = struct.unpack_from("<I", raw)[0]
         boundary = 4 + rows * stride
         if not rows or raw[boundary:boundary + 8] != b"\xbb" * 8:
             raise ValueError(f"Check {name} schema, expected {stride} bytes per row")
         result[name] = ([raw[i:i + stride] for i in range(4, boundary, stride)], raw[boundary:])
-        if not wanted:
-            return result
-    raise ValueError(f"Missing files: {list(wanted.values())}")
+    return result
 
 
 def string(row, data, column=0):
