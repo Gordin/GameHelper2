@@ -434,7 +434,9 @@ namespace AutoHotKeyTrigger
             var cgs = Core.States.GameCurrentState;
             if (cgs != GameStateTypes.InGameState)
             {
-                this.debugMessage = $"Current game state isn't InGameState, it's {cgs}.";
+                this.debugMessage = cgs == GameStateTypes.EscapeState
+                    ? this.PluginText.T("debug.pause_menu", "The pause menu is open.")
+                    : $"Current game state isn't InGameState, it's {cgs}.";
                 return false;
             }
 

@@ -25,6 +25,7 @@
   "condition.errors": "(Ошибки {0})",
   "condition.expression": "Выражение:",
   "condition.false": "(ЛОЖЬ)",
+  "condition.paused": "(Игра приостановлена)",
   "condition.true": "(истинный)",
   "condition.type": "Тип условия",
   "condition.yields_false": "Условие дает ложь. Счетчик ошибок: {0}",

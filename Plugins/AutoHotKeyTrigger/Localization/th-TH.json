@@ -25,6 +25,7 @@
   "condition.errors": "(ข้อผิดพลาด {0})",
   "condition.expression": "การแสดงออก:",
   "condition.false": "(เท็จ)",
+  "condition.paused": "(เกมหยุดชั่วคราว)",
   "condition.true": "(จริง)",
   "condition.type": "ประเภทเงื่อนไข",
   "condition.yields_false": "เงื่อนไขถือว่าเท็จ ตัวนับข้อผิดพลาดคือ {0}",

@@ -25,6 +25,7 @@
   "condition.errors": "（錯誤 {0}）",
   "condition.expression": "表達式：",
   "condition.false": "（false）",
+  "condition.paused": "（遊戲已暫停）",
   "condition.true": "（true）",
   "condition.type": "條件類型",
   "condition.yields_false": "條件結果為 false。錯誤計數為 {0}",

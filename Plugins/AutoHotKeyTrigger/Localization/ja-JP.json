@@ -25,6 +25,7 @@
   "condition.errors": "(エラー {0})",
   "condition.expression": "表現：",
   "condition.false": "（間違い）",
+  "condition.paused": "（ゲーム一時停止中）",
   "condition.true": "（真実）",
   "condition.type": "条件タイプ",
   "condition.yields_false": "条件は false を返します。エラーカウンターは{0}です",

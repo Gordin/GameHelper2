@@ -25,6 +25,7 @@
   "condition.errors": "（错误 {0}）",
   "condition.expression": "表达式：",
   "condition.false": "（false）",
+  "condition.paused": "（游戏已暂停）",
   "condition.true": "（true）",
   "condition.type": "条件类型",
   "condition.yields_false": "条件结果为 false。错误计数为 {0}",

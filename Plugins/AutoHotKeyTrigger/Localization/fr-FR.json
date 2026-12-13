@@ -25,6 +25,7 @@
   "condition.errors": "(Erreurs {0})",
   "condition.expression": "Expression:",
   "condition.false": "(FAUX)",
+  "condition.paused": "(Jeu en pause)",
   "condition.true": "(vrai)",
   "condition.type": "Type de condition",
   "condition.yields_false": "La condition donne faux. Le compteur d'erreurs est {0}",

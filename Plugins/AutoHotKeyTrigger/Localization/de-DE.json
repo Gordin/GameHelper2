@@ -25,6 +25,7 @@
   "condition.errors": "(Fehler {0})",
   "condition.expression": "Ausdruck:",
   "condition.false": "(FALSCH)",
+  "condition.paused": "(Spiel pausiert)",
   "condition.true": "(WAHR)",
   "condition.type": "Bedingungstyp",
   "condition.yields_false": "Die Bedingung ergibt „falsch“. Fehlerzähler ist {0}",

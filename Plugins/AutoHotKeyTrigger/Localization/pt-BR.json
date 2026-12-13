@@ -25,6 +25,7 @@
   "condition.errors": "(Erros {0})",
   "condition.expression": "Expressão:",
   "condition.false": "(falso)",
+  "condition.paused": "(Jogo pausado)",
   "condition.true": "(verdadeiro)",
   "condition.type": "Tipo de condição",
   "condition.yields_false": "A condição produz falso. O contador de erros é {0}",

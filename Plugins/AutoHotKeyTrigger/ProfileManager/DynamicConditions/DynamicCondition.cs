@@ -10,6 +10,7 @@ namespace AutoHotKeyTrigger.ProfileManager.DynamicConditions
     using AutoHotKeyTrigger;
     using AutoHotKeyTrigger.ProfileManager.Component;
     using GameHelper;
+    using GameHelper.RemoteEnums;
     using ImGuiNET;
     using Newtonsoft.Json;
 
@@ -215,9 +216,27 @@ namespace AutoHotKeyTrigger.ProfileManager.DynamicConditions
                 this.RebuildFunction();
             }
 
-            var result = this.EvaluateInternal();
             ImGui.PushTextWrapPos(ImGui.GetContentRegionAvail().X);
-            if (result == null)
+            this.DrawResult(expanded: true);
+            ImGui.PopTextWrapPos();
+        }
+
+        internal void DrawResult(bool expanded)
+        {
+            var paused = Core.States.GameCurrentState == GameStateTypes.EscapeState;
+            if (paused || !expanded)
+            {
+                var result = this.Evaluate();
+                var label = paused
+                    ? AhkText.T("condition.paused", "(Game paused)")
+                    : result ? AhkText.T("condition.true", "(true)") : AhkText.T("condition.false", "(false)");
+                ImGui.TextColored(result ? new Vector4(0, 1, 0, 1) : new Vector4(1, 0, 0, 1), label);
+                if (expanded && !string.IsNullOrEmpty(this.lastException))
+                {
+                    ImGui.TextColored(CodeCompileFailure, this.lastException);
+                }
+            }
+            else if (this.EvaluateInternal() == null)
             {
                 ImGui.TextColored(CodeCompileFailure, this.lastException);
             }
@@ -229,8 +248,6 @@ namespace AutoHotKeyTrigger.ProfileManager.DynamicConditions
             {
                 ImGui.TextColored(ConditionFailure, AhkText.F("condition.yields_false", "Condition yeilds false. Error Counter is {0}", this.exceptionCounter));
             }
-
-            ImGui.PopTextWrapPos();
         }
 
         /// <summary>

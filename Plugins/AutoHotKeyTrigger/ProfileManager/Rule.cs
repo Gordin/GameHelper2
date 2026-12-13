@@ -318,10 +318,7 @@ namespace AutoHotKeyTrigger.ProfileManager
                         }
 
                         ImGui.SameLine();
-                        var evaluationResult = this.conditions[i].Evaluate();
-                        ImGui.TextColored(
-                            evaluationResult ? new Vector4(0, 1, 0, 1) : new Vector4(1, 0, 0, 1),
-                            evaluationResult ? AhkText.T("condition.true", "(true)") : AhkText.T("condition.false", "(false)"));
+                        this.conditions[i].DrawResult(expanded: false);
                     }
 
                     ImGui.PopID();

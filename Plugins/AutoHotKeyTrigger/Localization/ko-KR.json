@@ -25,6 +25,7 @@
   "condition.errors": "(오류 {0})",
   "condition.expression": "표현:",
   "condition.false": "(거짓)",
+  "condition.paused": "(게임 일시 정지)",
   "condition.true": "(진실)",
   "condition.type": "조건 유형",
   "condition.yields_false": "조건이 거짓입니다. 오류 카운터는 {0}입니다.",
