@@ -6,6 +6,27 @@ Path of Exile 2. Game patch numbers in the entries refer to the targeted game ve
 Sections marked **For plugin devs** describe newly exposed APIs you can read
 from your own plugins via `Core.*`.
 
+## [3.0.4] - 2026-12-13
+
+### Fixed
+
+- GameHelper recognizes both the expanded and minimized Escape menu in PoE 2
+  1.0 when using a keyboard and mouse. AutoHotKeyTrigger stops sending keys
+  while paused, preventing repeated Escape presses when health stays low.
+- Radar marks nearby terrain POIs as reached on area entry, even before you
+  open the map. It measures distance to the nearest point on the tile, so it
+  no longer draws a route back to an entrance you're standing beside.
+
+### Changed
+
+- AutoHotKeyTrigger continues evaluating condition previews while paused.
+  The “(Game paused)” label is green for true and red for false.
+
+### For plugin devs
+
+- `Core.States.GameCurrentState` reports `EscapeState` for both pause menu
+  layouts. Plugins can also check `Core.States.InGameStateObject.GameUi.IsPauseMenuOpen`.
+
 ## [3.0.3] - 2026-12-12
 
 ### Added
