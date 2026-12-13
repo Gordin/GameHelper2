@@ -36,6 +36,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
     public class ImportantUiElements : RemoteObjectBase
     {
         private static readonly int[] CurrencyExchangePanelChildPath = { 114, 20, 6, 1 };
+        private static readonly int[] PauseMenuChildPath = { 103, 17 };
         private static readonly int[] LeftPanelCoopPath = { 22 };
         private static readonly int[] RightPanelCoopPath = { 23 };
 
@@ -145,6 +146,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
             this.AtlasSkillsPanel = new(IntPtr.Zero, this.rootCache);
             this.TempleConsole = new(IntPtr.Zero, this.rootCache);
             this.CurrencyExchangePanel = new(IntPtr.Zero, this.rootCache);
+            this.PauseMenu = new(IntPtr.Zero, this.rootCache);
             this.GemcuttingPanel = new(IntPtr.Zero, this.rootCache);
             this.SupportGemcuttingPanel = new(IntPtr.Zero, this.rootCache);
             this.GenericItemContainer = new(IntPtr.Zero, this.rootCache);
@@ -265,6 +267,17 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
         ///     GameUi -> child 114 -> 20 -> 6 -> 1.
         /// </summary>
         public UiElementBase CurrencyExchangePanel { get; }
+
+        /// <summary>
+        ///     Gets the shared parent of the expanded and minimized Esc menus.
+        ///     PoE2 1.0 keeps InGameState active while the menu is visible.
+        /// </summary>
+        public UiElementBase PauseMenu { get; }
+
+        /// <summary>
+        ///     Gets whether the keyboard and mouse pause menu is open in either layout.
+        /// </summary>
+        public bool IsPauseMenuOpen => this.PauseMenu.TotalChildrens == 3 && this.PauseMenu.IsVisible;
 
         /// <summary>
         ///     Gets the Gemcutting panel visibility gate.
@@ -472,6 +485,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
             this.AtlasSkillsPanel.Address = IntPtr.Zero;
             this.TempleConsole.Address = IntPtr.Zero;
             this.CurrencyExchangePanel.Address = IntPtr.Zero;
+            this.PauseMenu.Address = IntPtr.Zero;
             this.GemcuttingPanel.Address = IntPtr.Zero;
             this.SupportGemcuttingPanel.Address = IntPtr.Zero;
             this.GenericItemContainer.Address = IntPtr.Zero;
@@ -488,6 +502,10 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
         protected override void UpdateData(bool hasAddressChanged)
         {
             this.UpdateParentsCache();
+            // Children are the toggle, full menu and compact banner. Their labels are localized.
+            this.PauseMenu.Address = Core.GHSettings.EnableControllerMode
+                ? IntPtr.Zero
+                : ResolveChildAddress(this.Address, PauseMenuChildPath);
             var reader = Core.Process.Handle;
             var data1 = reader.ReadMemory<ImportantUiElementsOffsets>(Core.GHSettings.IsTaiwanClient ? this.Address - 0x08 : this.Address);
             if (Core.GHSettings.EnableControllerMode)

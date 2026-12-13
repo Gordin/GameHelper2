@@ -32,6 +32,7 @@ namespace GameHelper.RemoteObjects
             : base(address)
         {
             CoroutineHandler.Start(this.OnPerFrame(), priority: int.MaxValue);
+            CoroutineHandler.Start(this.OnPostPerFrame(), priority: int.MaxValue);
         }
 
         /// <summary>
@@ -50,7 +51,8 @@ namespace GameHelper.RemoteObjects
         public InGameState InGameStateObject { get; } = new(IntPtr.Zero);
 
         /// <summary>
-        ///     Gets the current state the game is in.
+        ///     Gets the state exposed to plugins. This includes EscapeState while the
+        ///     in-game pause menu is open, even when the native state stack is unchanged.
         /// </summary>
         public GameStateTypes GameCurrentState
         {
@@ -140,6 +142,35 @@ namespace GameHelper.RemoteObjects
                 this.AllStates.Clear();
                 this.AreaLoading.Address = IntPtr.Zero;
                 this.InGameStateObject.Address = IntPtr.Zero;
+            }
+        }
+
+        private IEnumerator<Wait> OnPostPerFrame()
+        {
+            // Read the menu after ImportantUiElements refreshes and before plugins run.
+            while (true)
+            {
+                yield return new Wait(GameHelperEvents.PostPerFrameDataUpdate);
+                try
+                {
+                    lock (this.gameStatesLock)
+                    {
+                        // PoE2 1.0 keeps InGameState on the stack for both pause layouts.
+                        // Leave native EscapeState, loading and other states alone.
+                        if (this.currentStateAddress != IntPtr.Zero &&
+                            this.AllStates.TryGetValue(this.currentStateAddress, out var nativeState) &&
+                            nativeState == GameStateTypes.InGameState)
+                        {
+                            this.GameCurrentState = this.InGameStateObject.GameUi.IsPauseMenuOpen
+                                ? GameStateTypes.EscapeState
+                                : GameStateTypes.InGameState;
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"[GameStates.OnPostPerFrame] {ex}");
+                }
             }
         }
 
