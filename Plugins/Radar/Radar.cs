@@ -21,6 +21,7 @@ namespace Radar
     using GameHelper.RemoteObjects.Components;
     using Entity = GameHelper.RemoteObjects.States.InGameStateObjects.Entity;
     using GameHelper.Utils;
+    using GameOffsets.Objects.States.InGameState;
     using ImGuiNET;
     using Newtonsoft.Json;
     using SkiaSharp;
@@ -78,6 +79,7 @@ namespace Radar
         private long nextPoiFullRecomputeTime = 0;
         private Dictionary<string, List<Vector2>?> poiPathCache = new();
         private Task? pendingPathTask = null;
+        private readonly List<(string cacheKey, Vector2 gridPos)> poiSnapshot = new();
 
         // Entity pathfinding: cache and throttle for entity-icon-based paths
         private long nextEntityRecomputeTime = 0;
@@ -392,6 +394,17 @@ namespace Radar
 
             this.RefreshAreaIfIdentityChanged();
 
+            var currentAreaInstance = Core.States.InGameStateObject.CurrentAreaInstance;
+            if (!currentAreaInstance.Player.TryGetComponent<Render>(out var playerRender))
+            {
+                return;
+            }
+
+            // Check the spawn position even if the UI or map is still hidden during entry.
+            var playerGrid = playerRender.GridPosition;
+            var trackingPos = new Vector2(playerGrid.X, playerGrid.Y);
+            this.CollectPoiPaths(currentAreaInstance.TgtTilesLocations, trackingPos);
+
             if (this.Settings.DrawWhenForeground && !Core.Process.Foreground)
             {
                 return;
@@ -415,13 +428,6 @@ namespace Radar
                 this.Settings.CullWindowSize.Y = Core.Process.WindowArea.Size.Height;
             }
 
-            var currentAreaInstance = Core.States.InGameStateObject.CurrentAreaInstance;
-            if (!currentAreaInstance.Player.TryGetComponent<Render>(out var playerRender))
-            {
-                return;
-            }
-
-            var trackingPos = new Vector2(playerRender.GridPosition.X, playerRender.GridPosition.Y);
             var trackingHeight = playerRender.TerrainHeight;
 
             // Remember supplies before path collection, even when neither map is visible.
@@ -783,6 +789,49 @@ namespace Radar
             }
         }
 
+        private void CollectPoiPaths(Dictionary<string, List<Vector2>> tiles, Vector2 playerPos)
+        {
+            this.poiSnapshot.Clear();
+            if (!this.Settings.ShowImportantPOI || (!this.Settings.ShowStraightLine && !this.Settings.ShowSmoothPath))
+            {
+                return;
+            }
+
+            void CollectFrom(Dictionary<string, string> tileDict, string prefix)
+            {
+                foreach (var tile in tileDict)
+                {
+                    var locations = tiles.GetValueOrDefault(tile.Key);
+                    var terrain = locations != null;
+                    if (locations != null || this.entityPois.Locations.TryGetValue(tile.Key, out locations))
+                    {
+                        for (var i = 0; i < locations.Count; i++)
+                        {
+                            var poiKey = $"{prefix}|{tile.Key}|{i}";
+                            // Terrain locations are the minimum grid corner of a tile. Entity
+                            // markers already have an exact position.
+                            var target = locations[i];
+                            var nearest = terrain
+                                ? Vector2.Clamp(playerPos, target, target + new Vector2(TileStructure.TileToGridConversion))
+                                : target;
+                            this.MarkReachedIfClose(poiKey, playerPos, nearest);
+                            this.poiSnapshot.Add((poiKey, target));
+                        }
+                    }
+                }
+            }
+
+            if (this.Settings.ImportantTgts.TryGetValue(this.currentAreaName, out var importantTgtsOfCurrentArea))
+            {
+                CollectFrom(importantTgtsOfCurrentArea, "area");
+            }
+
+            if (this.Settings.ImportantTgts.TryGetValue("common", out var importantTgtsOfAllAreas))
+            {
+                CollectFrom(importantTgtsOfAllAreas, "common");
+            }
+        }
+
         private void DrawDirectionLines(
             Vector2 mapCenter,
             Vector2 trackingPos,
@@ -845,37 +894,7 @@ namespace Radar
             };
             var poiColorIndex = 0;
 
-            // --- Collect POI snapshot ---
-            var poiSnapshot = new List<(string cacheKey, Vector2 gridPos)>();
-
-            void CollectFrom(Dictionary<string, string> tileDict, string prefix)
-            {
-                foreach (var tile in tileDict)
-                {
-                    if (currentAreaInstance.TgtTilesLocations.TryGetValue(tile.Key, out var locations) ||
-                        this.entityPois.Locations.TryGetValue(tile.Key, out locations))
-                    {
-                        for (var i = 0; i < locations.Count; i++)
-                        {
-                            var poiKey = $"{prefix}|{tile.Key}|{i}";
-                            this.MarkReachedIfClose(poiKey, pPos, locations[i]);
-                            poiSnapshot.Add((poiKey, locations[i]));
-                        }
-                    }
-                }
-            }
-
-            if (this.Settings.ImportantTgts.TryGetValue(this.currentAreaName, out var importantTgtsOfCurrentArea))
-            {
-                CollectFrom(importantTgtsOfCurrentArea, "area");
-            }
-
-            if (this.Settings.ImportantTgts.TryGetValue("common", out var importantTgtsOfAllAreas))
-            {
-                CollectFrom(importantTgtsOfAllAreas, "common");
-            }
-
-            if (poiSnapshot.Count == 0)
+            if (this.poiSnapshot.Count == 0)
             {
                 return;
             }
@@ -898,7 +917,7 @@ namespace Radar
                 {
                     // Skip reached POIs — see the note in RebuildEntityPaths. Safe because the
                     // previous task has completed and this is a private list for the new task.
-                    var snap = poiSnapshot.Where(p => !this.IsReached(p.cacheKey)).ToList();
+                    var snap = this.poiSnapshot.Where(p => !this.IsReached(p.cacheKey)).ToList();
                     var wd = walkableData;
                     var bpr = bytesPerRow;
                     var pp = pPos;
@@ -914,14 +933,14 @@ namespace Radar
                             newCache[key] = ComputePath(wd, bpr, pp, pos, doors, prev, segs);
                         }
 
-                        // Atomically swap the cache — render thread sees old or new, never torn
-                        Interlocked.Exchange(ref this.poiPathCache, newCache);
+                        // Discard results if an area change replaced the cache during this task.
+                        Interlocked.CompareExchange(ref this.poiPathCache, newCache, oldCache);
                     });
                 }
             }
 
             // --- Draw each POI from cache ---
-            foreach (var (cacheKey, gridPos) in poiSnapshot)
+            foreach (var (cacheKey, gridPos) in this.poiSnapshot)
             {
                 var paletteColor = poiPalette[poiColorIndex % poiPalette.Length];
                 poiColorIndex++;
@@ -2829,7 +2848,8 @@ namespace Radar
             this.delveChestCache.Clear();
             this.textHalfSizeCache.Clear();
             this.poiIndexHalfSizeCache.Clear();
-            this.poiPathCache.Clear();
+            this.poiSnapshot.Clear();
+            Interlocked.Exchange(ref this.poiPathCache, new());
             this.nextPoiRecomputeTime = 0;
             this.nextPoiFullRecomputeTime = 0;
             this.pendingPathTask = null;
