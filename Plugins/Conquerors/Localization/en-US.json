@@ -2,8 +2,8 @@
   "plugin.description": "Compare a Conquerors battle with your troops and see suggested placements on the army screen.",
   "settings.help": "Select a battle on the world map, then open your army. Lock the enemy to keep planning against it while browsing other missions.",
   "settings.cards": "Mark army and reserve cards",
-  "settings.ratings": "Show estimated matchup multipliers",
-  "settings.estimate": "1× means a stack adds its base power to the estimated team score. Ratings include allies, counters and placement. Combat timing and movement are estimates.",
+  "settings.ratings": "Show effective and base power",
+  "settings.estimate": "The top number estimates the stack's contribution, including bonuses to allies. Green means above base power, red below and white equal. Base power appears in gray underneath. Other reserves show their best slot.",
   "slot.empty": "Leave empty",
   "slot.siege": "Siege",
   "slot.unavailable": "Unavailable",
@@ -22,5 +22,5 @@
   "summary.required": "Required {0:N0}",
   "summary.suggested": "Suggested {0:N0}",
   "hint.roster": "Open your army to include reserve troops.",
-  "summary.best": "Estimated matchups · {0}"
+  "summary.best": "Top effective power · {0}"
 }

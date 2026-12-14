@@ -13,6 +13,7 @@ namespace Conquerors
         private static readonly Vector4 Green = new(0.47f, 1f, 0.59f, 1f);
         private static readonly Vector4 Red = new(1f, 0.53f, 0.46f, 1f);
         private static readonly Vector4 Neutral = new(0.88f, 0.9f, 0.95f, 1f);
+        private static readonly Vector4 BasePowerGray = new(0.65f, 0.65f, 0.65f, 1f);
         private static uint Color(Vector4 color) => ImGui.ColorConvertFloat4ToU32(color);
 
         private string Row(bool front) => front ? this.PluginText.T("row.front", "Front") : this.PluginText.T("row.back", "Back");
@@ -80,11 +81,11 @@ namespace Conquerors
                     ImGui.TextWrapped(this.PluginText.T("hint.roster", "Open your army to include reserve troops."));
                 }
 
-                if (this.Settings.ShowMatchups && plan.Matchups.Count > 0)
+                if (this.Settings.ShowMatchups && plan.EffectivePower.Count > 0)
                 {
-                    var best = plan.Matchups.OrderByDescending(pair => pair.Value).ThenBy(pair => pair.Key.Type.Name)
-                        .Take(3).Select(pair => $"{pair.Key.Type.Name} ×{pair.Value:0.0}");
-                    ImGui.TextWrapped(this.PluginText.F("summary.best", "Estimated matchups · {0}", string.Join("   ", best)));
+                    var best = plan.EffectivePower.OrderByDescending(pair => pair.Value).ThenBy(pair => pair.Key.Type.Name)
+                        .Take(3).Select(pair => $"{pair.Key.Type.Name} {pair.Value:N0}");
+                    ImGui.TextWrapped(this.PluginText.F("summary.best", "Top effective power · {0}", string.Join("   ", best)));
                 }
             }
             finally
@@ -156,6 +157,7 @@ namespace Conquerors
                 var placed = card.Stack == desired;
                 draw.AddRect(box.Min, box.Max, Color(placed ? Green : Gold), 2f, ImDrawFlags.None, 2.5f);
                 if (!placed) Badge(draw, box, desired.Type.Name, Gold, false);
+                else if (this.Settings.ShowMatchups) PowerBadge(draw, box, plan, desired);
             }
 
             if (current.ReserveClip is not { } clip) return;
@@ -164,11 +166,7 @@ namespace Conquerors
             {
                 var box = card.Bounds;
                 if (card.Stack is not { } stack || box.Max.Y <= clip.Min.Y || box.Min.Y >= clip.Max.Y) continue;
-                if (this.Settings.ShowMatchups && plan.Matchups.TryGetValue(stack, out var score))
-                {
-                    var color = score >= 1.15 ? Green : score < 0.85 ? Red : Neutral;
-                    Badge(draw, box, $"×{score:0.0}", color, false);
-                }
+                if (this.Settings.ShowMatchups) PowerBadge(draw, box, plan, stack);
 
                 var slot = Array.IndexOf(plan.Slots, stack);
                 if (slot < 0) continue;
@@ -179,22 +177,38 @@ namespace Conquerors
             draw.PopClipRect();
         }
 
-        private static void Badge(ImDrawListPtr draw, Rect box, string label, Vector4 color, bool right)
+        private static void PowerBadge(ImDrawListPtr draw, Rect box, Plan plan, Stack stack)
+        {
+            if (!plan.EffectivePower.TryGetValue(stack, out var power)) return;
+            var effective = Math.Round(power);
+            var color = effective > stack.Power ? Green : effective < stack.Power ? Red : Vector4.One;
+            Badge(draw, box, $"{effective:N0}", color, false, $"{stack.Power:N0}");
+        }
+
+        private static void Badge(ImDrawListPtr draw, Rect box, string label, Vector4 color, bool right, string? basePower = null)
         {
             var width = box.Max.X - box.Min.X;
             if (width < 10) return;
             var size = Math.Clamp(width / 8.5f, 10f, 24f);
-            var maxWidth = width - 10;
+            // Leave room for the destination badge in the opposite corner.
+            var maxWidth = basePower == null ? width - 10 : Math.Max(1f, width * 0.45f - 8);
             var scale = size / ImGui.GetFontSize();
             var split = label.IndexOf(' ');
-            if (!right && split > 0 && ImGui.CalcTextSize(label).X * scale > maxWidth)
+            if (basePower == null && !right && split > 0 && ImGui.CalcTextSize(label).X * scale > maxWidth)
                 label = label[..split] + "\n" + label[(split + 1)..];
-            var bounds = ImGui.CalcTextSize(label);
+            var top = ImGui.CalcTextSize(label);
+            var bottom = basePower == null ? Vector2.Zero : ImGui.CalcTextSize(basePower);
+            var bounds = new Vector2(Math.Max(top.X, bottom.X), top.Y + bottom.Y);
             scale = Math.Min(scale, maxWidth / Math.Max(1f, bounds.X));
             var extent = bounds * scale + new Vector2(6f, 4f);
             var pos = box.Min + new Vector2(right ? width - extent.X - 2f : 2f, 2f);
             draw.AddRectFilled(pos, pos + extent, 0xE51A1310u, 2f);
-            draw.AddText(ImGui.GetFont(), ImGui.GetFontSize() * scale, pos + new Vector2(3f, 2f), Color(color), label);
+            var origin = pos + new Vector2(3f, 2f);
+            var fontSize = ImGui.GetFontSize() * scale;
+            draw.AddText(ImGui.GetFont(), fontSize, origin + new Vector2((bounds.X - top.X) * scale, 0), Color(color), label);
+            if (basePower != null)
+                draw.AddText(ImGui.GetFont(), fontSize, origin + new Vector2(bounds.X - bottom.X, top.Y) * scale,
+                    Color(BasePowerGray), basePower);
         }
     }
 }

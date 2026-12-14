@@ -53,10 +53,10 @@ namespace Conquerors
                 "Select a battle on the world map, then open your army. Lock the enemy to keep planning against it while browsing other missions."));
             ImGui.Checkbox(this.PluginText.Label("settings.cards", "Mark army and reserve cards", "cards"),
                 ref this.Settings.AnnotateCards);
-            ImGui.Checkbox(this.PluginText.Label("settings.ratings", "Show estimated matchup multipliers", "ratings"),
+            ImGui.Checkbox(this.PluginText.Label("settings.ratings", "Show effective and base power", "ratings"),
                 ref this.Settings.ShowMatchups);
             ImGui.TextWrapped(this.PluginText.T("settings.estimate",
-                "1× means a stack adds its base power to the estimated team score. Ratings include allies, counters and placement. Combat timing and movement are estimates."));
+                "The top number estimates the stack's contribution, including bonuses to allies. Green means above base power, red below and white equal. Base power appears in gray underneath. Other reserves show their best slot."));
         }
 
         private void Reset()

@@ -4,7 +4,7 @@
 
 namespace Conquerors
 {
-    internal sealed record Plan(Stack?[] Slots, Dictionary<Stack, double> Matchups)
+    internal sealed record Plan(Stack?[] Slots, Dictionary<Stack, double> EffectivePower)
     {
         public int Power => this.Slots.Sum(s => s?.Power ?? 0);
     }
@@ -42,7 +42,7 @@ namespace Conquerors
             }
 
             var slots = best.Select(i => i < 0 ? null : planner.stacks[i]).ToArray();
-            return new Plan(slots, planner.Rate(best));
+            return new Plan(slots, planner.EstimatePower(best));
         }
 
         private double Score(ReadOnlySpan<int> slots, bool requirePower = true)
@@ -129,11 +129,11 @@ namespace Conquerors
             slots.CopyTo(best);
         }
 
-        // Marginal contribution per point of raw stack power. A reserve is evaluated
-        // as a substitute, never alongside a second copy of itself.
-        private Dictionary<Stack, double> Rate(int[] slots)
+        // Compare each stack with an empty slot so its contribution includes
+        // effects on allies. Unassigned reserves get their best substitute slot.
+        private Dictionary<Stack, double> EstimatePower(int[] slots)
         {
-            var ratings = new Dictionary<Stack, double>();
+            var power = new Dictionary<Stack, double>();
             Span<double> without = stackalloc double[8];
             foreach (var i in this.availableSlots)
             {
@@ -156,10 +156,10 @@ namespace Conquerors
                     slots[i] = current;
                 }
 
-                ratings[this.stacks[id]] = value / this.stacks[id].Power;
+                power[this.stacks[id]] = value;
             }
 
-            return ratings;
+            return power;
         }
     }
 }

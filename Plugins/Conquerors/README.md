@@ -23,13 +23,22 @@ not show whether you have placed the siege card on the Battlefield.
 
 ## Estimates
 
-The multiplier estimates how much a stack contributes to the suggested team
-per point of base power. A 100-power stack rated 1.4× adds about 140 points
-to the estimated team score, including buffs to allies. For a selected stack
-we compare the lineup with its slot empty. For other reserves we try each
-slot as a replacement and show the best contribution over an empty slot.
-Small support stacks can have high ratings even when a larger stack wins
-the slot. The displayed army power always uses the game's base values.
+Reserve cards and correctly placed troops show two numbers in the top left.
+The top number is the estimated **effective power** of the whole stack.
+It turns green above base power, red below it and white when the rounded
+values match.
+The gray number below it is **base power**, matching the stack total in
+the game tooltip (unit power times troop count).
+
+The planner compares the suggested formation with that slot empty.
+If the team score drops by 140 points when
+you remove a stack, its card shows 140. This includes bonuses to allies.
+For other reserves, the planner tries each legal slot as a replacement and
+shows the best contribution over an empty slot.
+
+Several stacks can benefit from the same bonus, so adding their numbers
+can count that bonus twice. Usable, required and suggested army power
+still use the game's base values.
 
 The planner starts with the strongest stacks by power and tries swaps,
 substitutions and gaps for Unleashed. It also tries grouping Vampiric stacks.
