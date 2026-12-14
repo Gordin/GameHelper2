@@ -1,4 +1,6 @@
 {
+  "section.cooldowns": "Abklingzeiten",
+  "settings.cooldowns_help": "Wähle Fertigkeiten aus, um verfügbare Einsätze und die Zeit bis zur nächsten Aufladung anzuzeigen. Nur ausgerüstete Fertigkeiten mit Abklingzeit erscheinen auf der Leiste.",
   "plugin.description": "Zeigt konfigurierbare Spieler-Buff-Leisten, Ladungsicons und Rage-Status an.",
   "button.apply_watchlist": "Merkliste anwenden",
   "button.download_missing_icons": "Fehlende Symbole herunterladen",

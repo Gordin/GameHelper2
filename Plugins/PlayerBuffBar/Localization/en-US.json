@@ -1,4 +1,6 @@
 {
+  "section.cooldowns": "Skill cooldowns",
+  "settings.cooldowns_help": "Select skills to show available uses and the time until the next use recovers. Only equipped skills with cooldowns appear on the bar.",
   "settings.show_totems": "Show Totems",
   "plugin.description": "Displays configurable player buff bars, charge icons, and rage status.",
   "button.apply_watchlist": "Apply watchlist",

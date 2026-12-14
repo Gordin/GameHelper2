@@ -1,4 +1,6 @@
 {
+  "section.cooldowns": "Recarga de habilidades",
+  "settings.cooldowns_help": "Selecione habilidades para ver os usos disponíveis e o tempo até a próxima recarga. Só aparecem habilidades equipadas com tempo de recarga.",
   "plugin.description": "Mostra barras configuráveis de buffs do jogador, ícones de cargas e status de rage.",
   "button.apply_watchlist": "Aplicar lista de observação",
   "button.download_missing_icons": "Baixe ícones ausentes",

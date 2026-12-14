@@ -19,6 +19,8 @@ namespace PlayerBuffBar
 
         public bool ShowTotems;
 
+        public List<string> CooldownSkills = new();
+
         public bool AnchorToHealthBar = true;
 
         public bool ShowPositionDummy;
@@ -38,7 +40,9 @@ namespace PlayerBuffBar
     {
         public const int MaxBuffBars = 4;
 
-        public int SettingsVersion = 9;
+        public int SettingsVersion = 10;
+
+        internal const string ShroudId = "shroud";
 
         public bool ShowOverlay = true;
 
@@ -161,6 +165,7 @@ namespace PlayerBuffBar
         public static BuffBarSlotSettings CreateDefaultBuffBarSlot(int index) => new()
         {
             Enabled = index == 0,
+            CooldownSkills = index == 0 ? [ShroudId] : [],
             AnchorToHealthBar = true,
             IconSize = 28f,
             IconSpacing = 4f,

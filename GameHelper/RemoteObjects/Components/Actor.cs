@@ -20,6 +20,7 @@ namespace GameHelper.RemoteObjects.Components
         // private Dictionary<IntPtr, VaalSoulStructure> ActiveSkillsVaalSouls { get; } = new();
 
         private Dictionary<uint, ActiveSkillCooldown> ActiveSkillCooldowns { get; } = new();
+        private readonly Dictionary<int, ActiveSkillCooldown> cooldownsByRow = new();
 
         /// <summary>
         ///     Initializes a new instance of the <see cref="Actor" /> class.
@@ -37,6 +38,51 @@ namespace GameHelper.RemoteObjects.Components
         ///     Gets the details of all known Active Skills.
         /// </summary>
         public Dictionary<string, ActiveSkillDetails> ActiveSkills { get; } = new();
+
+        /// <summary>Available uses and time to the next use, independent of mana and other requirements.</summary>
+        public readonly record struct SkillCooldown(int Available, int Maximum, float? NextUseSeconds, int ActiveSkillsRow);
+
+        /// <summary>Distinct ActiveSkills rows, including skills sharing a granted effect such as ThrowTrap.</summary>
+        public IEnumerable<int> CooldownSkillRows => this.cooldownsByRow.Keys;
+
+        /// <summary>Resolves a legacy granted-effect selection using the same weapon-set ordering as ActiveSkills.</summary>
+        public bool TryGetCooldownRow(string effect, out int row)
+        {
+            row = -1;
+            if (!this.ActiveSkills.TryGetValue(effect, out var skill) ||
+                !this.ActiveSkillCooldowns.TryGetValue(skill.UnknownIdAndEquipmentInfo, out var cd)) return false;
+            row = cd.ActiveSkillsDatId;
+            return this.cooldownsByRow.ContainsKey(row);
+        }
+
+        /// <summary>Reads the head of the recharge queue only for a requested skill.</summary>
+        public bool TryGetSkillCooldown(int row, out SkillCooldown result)
+        {
+            result = default;
+            if (!this.cooldownsByRow.TryGetValue(row, out var cd))
+            {
+                return false;
+            }
+
+            var queue = cd.CooldownsList;
+            var bytes = queue.Last - queue.First;
+            if (bytes < 0 || bytes % 0x10 != 0 || bytes / 0x10 > cd.MaxUses ||
+                (bytes > 0 && (queue.First == IntPtr.Zero || queue.Last > queue.End)))
+            {
+                return false;
+            }
+
+            float? seconds = null;
+            if (bytes > 0 && Core.Process.Handle.TryReadMemory<SkillRecharge>(queue.First, out var timer) &&
+                timer.RecoveryRate > 0 && timer.Remaining >= 0 && timer.Remaining <= timer.Duration)
+            {
+                var remaining = timer.Remaining / timer.RecoveryRate;
+                if (float.IsFinite(remaining)) seconds = remaining;
+            }
+
+            result = new(cd.MaxUses - (int)(bytes / 0x10), cd.MaxUses, seconds, cd.ActiveSkillsDatId);
+            return true;
+        }
 
         /// <summary>
         ///     Gets a value indicating if the skill can be used or not.
@@ -257,6 +303,7 @@ namespace GameHelper.RemoteObjects.Components
             this.IsSkillUsable.Clear();
             this.ActiveSkills.Clear();
             this.ActiveSkillCooldowns.Clear();
+            this.cooldownsByRow.Clear();
             // var skillsvaalsouls = reader.ReadStdVector<VaalSoulStructure>(data.VaalSoulsPtr);
             // for (var i = 0; i < skillsvaalsouls.Length; i++)
             // {
@@ -292,6 +339,10 @@ namespace GameHelper.RemoteObjects.Components
                     if (this.ActiveSkillCooldowns.TryGetValue(skillDetails.UnknownIdAndEquipmentInfo, out var cooldownInfo))
                     {
                         cannotbeused |= cooldownInfo.CannotBeUsed();
+                        if (cooldownInfo.MaxUses > 0 && cooldownInfo.ActiveSkillsDatId >= 0)
+                        {
+                            this.cooldownsByRow[cooldownInfo.ActiveSkillsDatId] = cooldownInfo;
+                        }
                     }
                     // else if (this.ActiveSkillsVaalSouls.TryGetValue(skillDetails.ActiveSkillsDatPtr, out var vaalSoulInfo))
                     // {

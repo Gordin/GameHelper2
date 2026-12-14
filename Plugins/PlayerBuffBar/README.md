@@ -8,6 +8,21 @@ Also bundled in [MordWraith/Gamehelper-Experimental](https://github.com/MordWrai
 
 ## Features
 
+Under **Buff bars → Skill cooldowns**, select skills by their English in-game
+names. Shroud starts on the first enabled bar. Each bar remembers selections
+when you change characters or equipment. Skills that share an internal effect,
+such as Freezing Trap and Shrapnel Trap, can be tracked independently.
+
+The counter shows available uses out of the maximum. A red border means no
+uses remain. **Show durations** adds the time until the next use recovers,
+using the game's current recovery rate. The timer can stop while an effect
+is active. The counter tracks cooldowns only, so mana costs and other
+requirements can still prevent a cast.
+
+Cooldown icons come from the bundled PoE2 skill sheet. The selector and
+overlay use the active skill row reported by the game. Skills without artwork
+fall back to a short label. [Refresh the sheet after a patch](../../GameHelper/Data/README.md#playerbuffbar-skill-icons).
+
 - **Up to 4 buff bars** — enable any combination; each bar has its own watchlist, anchor (HP bar or fixed position), icon size, and spacing
 - **Position dummy** — drag a bar on screen, then disable the dummy (per bar)
 - **Resource row** — P/F/E charge icons from poe2db + numeric rage (not mixed into buff watchlists)

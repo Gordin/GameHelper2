@@ -1,4 +1,6 @@
 {
+  "section.cooldowns": "技能冷卻",
+  "settings.cooldowns_help": "選擇要顯示可用次數和下次恢復時間的技能。僅顯示已裝備且有冷卻時間的技能。",
   "plugin.description": "顯示可設定的玩家增益條、充能圖示和怒火狀態。",
   "button.apply_watchlist": "應用監控列表",
   "button.download_missing_icons": "下載缺失圖標",

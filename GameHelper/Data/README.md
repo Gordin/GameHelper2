@@ -20,6 +20,23 @@ The first check will exit 1 if any generated file is missing or stale. Running w
 
 Build the whole solution to embed the TSVs and JSON and recompile plugins that inline enum values. Rebuild separately distributed plugins that use these enums too. Review saved numeric stat filters and animation expressions such as `PlayerAnimation.Equals(268)` by name against the previous enum in Git. The exporter leaves user settings untouched.
 
+## PlayerBuffBar skill icons
+
+Refresh both files together after a game update. The cooldown record gives
+the zero-based ActiveSkills row. The exporter reads the stable ID, English
+display name and icon path at bytes 0, 8 and 40 respectively (348-byte rows
+in 1.0), extracts the referenced DDS textures and writes
+`Plugins/PlayerBuffBar/SkillIcons.png` and `SkillIcons.json`. The JSON maps
+each row to its ID, name and a 64-pixel cell or -1 for no icon. Row order can change even
+when the artwork stays the same.
+
+```powershell
+python -m pip install Pillow
+python tools/export_skill_icons.py $game
+python tools/export_skill_icons.py $game --check
+dotnet build GameOverlay.sln -c Release
+```
+
 ## Sources and conventions
 
 The original area TSV identified `extract_worldareas_dat.py` as its source. The old category TSV credited `pathofexile-dat`. The repository exporter replaces both workflows. It hashes lowercase paths with MurmurHash64A, looks up the bundle and byte range in the index, and uses pyooz to decompress the relevant chunks. All tables below are the base English `Data/Balance/<table>.datc64` files.

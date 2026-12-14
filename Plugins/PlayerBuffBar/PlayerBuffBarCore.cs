@@ -46,6 +46,7 @@
             var migrated = this.MigrateSettingsIfNeeded();
             Array.Clear(this.watchlistEditorDirtyPerBar);
             this.iconLoader.Initialize(this.DllDirectory);
+            this.LoadSkillIcons();
             this.iconsQueuedOnEnable = false;
             this.QueueIconDownloads(force: false);
             this.SyncAllWatchlistBuffersFromSettings();
@@ -223,6 +224,7 @@
             ImGui.DragFloat2($"##buff_bar_{barIndex}_fixed_position", ref bar.FixedPosition, 1f, 0f, 4000f, "%.0f");
 
             ImGui.Separator();
+            this.DrawSkillSettings(barIndex, bar);
             ImGui.TextUnformatted(this.PluginText.T("section.watchlist", "Watchlist"));
             ImGui.TextWrapped(
                 this.PluginText.T("settings.watchlist_help", "One buff id substring per line. Not for charges/rage. Examples: puppet_master, refutation, archon_undeath."));
@@ -395,7 +397,7 @@
             player.TryGetComponent<Stats>(out var stats, true);
 
             var activeLookup = this.BuildActiveBuffLookup(buffs);
-            this.UpdateTotemEntries();
+            this.UpdateActorEntries();
 
             if (this.Settings.DisplayMode != BuffBarDisplayMode.Text)
             {
@@ -528,6 +530,18 @@
             }
 
             this.Settings.EnsureBuffBarSlots();
+            if (this.Settings.SettingsVersion < 10)
+            {
+                var target = this.Settings.BuffBars.FirstOrDefault(b => b.Enabled) ?? this.Settings.BuffBars[0];
+                if (!this.Settings.BuffBars.Any(b => b.CooldownSkills.Contains(PlayerBuffBarSettings.ShroudId)))
+                {
+                    target.CooldownSkills.Add(PlayerBuffBarSettings.ShroudId);
+                }
+
+                this.Settings.SettingsVersion = 10;
+                migrated = true;
+            }
+
             this.EnsureWatchlistDefaults();
 
             return migrated;
@@ -659,9 +673,8 @@
                     continue;
                 }
 
-                var entries = this.BuildDisplayEntriesForBar(bar.Watchlist, activeLookup);
-                if (bar.ShowTotems) entries.AddRange(this.totemEntries);
-                var buffRow = entries.Where(e => e.IsActive || this.Settings.ShowInactiveWatchlist).ToList();
+                var buffRow = this.BuildDisplayEntriesForBar(bar, activeLookup);
+                if (bar.ShowTotems) buffRow.AddRange(this.totemEntries);
                 if (bar.ShowPositionDummy && !bar.AnchorToHealthBar)
                 {
                     this.DrawPositionDummy(
@@ -705,6 +718,10 @@
                 if (resourceOnly)
                 {
                     this.DrawResourceIconCell(draw, new Vector2(x, y), entry, iconSize);
+                }
+                else if (entry.Cooldown is { } cooldown)
+                {
+                    this.DrawSkillCell(draw, new Vector2(x, y), iconSize, entry.WatchId, cooldown);
                 }
                 else
                 {
@@ -1063,7 +1080,7 @@
                     continue;
                 }
 
-                var entries = this.BuildDisplayEntriesForBar(bar.Watchlist, activeLookup);
+                var entries = this.BuildDisplayEntriesForBar(bar, activeLookup);
                 if (bar.ShowTotems) entries.AddRange(this.totemEntries);
                 if (entries.Count == 0)
                 {
@@ -1135,11 +1152,11 @@
         }
 
         private List<BuffDisplayEntry> BuildDisplayEntriesForBar(
-            IReadOnlyList<string> watchlist,
+            BuffBarSlotSettings bar,
             IReadOnlyDictionary<string, ActiveBuffInfo> activeByWatchId)
         {
             var result = new List<BuffDisplayEntry>();
-            foreach (var watchId in watchlist)
+            foreach (var watchId in bar.Watchlist)
             {
                 if (string.IsNullOrWhiteSpace(watchId) || BuffIconCatalog.IsReservedResourceWatchId(watchId))
                 {
@@ -1170,6 +1187,11 @@
                         ChargeCount = -1,
                     });
                 }
+            }
+
+            foreach (var id in bar.CooldownSkills)
+            {
+                if (this.skillEntries.TryGetValue(id, out var skill)) result.Add(skill);
             }
 
             return result;
@@ -1474,6 +1496,7 @@
 
         private sealed class BuffDisplayEntry
         {
+            public Actor.SkillCooldown? Cooldown;
             public bool IsTotem;
             public string WatchId = string.Empty;
             public bool IsActive;

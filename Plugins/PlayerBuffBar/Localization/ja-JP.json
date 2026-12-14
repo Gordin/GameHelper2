@@ -1,4 +1,6 @@
 {
+  "section.cooldowns": "スキルのクールダウン",
+  "settings.cooldowns_help": "使用可能回数と次の回復までの時間を表示するスキルを選択します。クールダウンのある装備中のスキルのみ表示されます。",
   "plugin.description": "設定可能なプレイヤーバフバー、チャージアイコン、Rage 状態を表示します。",
   "button.apply_watchlist": "ウォッチリストを適用する",
   "button.download_missing_icons": "不足しているアイコンをダウンロードする",

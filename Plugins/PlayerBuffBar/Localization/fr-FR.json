@@ -1,4 +1,6 @@
 {
+  "section.cooldowns": "Temps de recharge",
+  "settings.cooldowns_help": "Affiche les utilisations disponibles et le temps avant la prochaine recharge des compétences sélectionnées. Seules les compétences équipées avec un temps de recharge apparaissent.",
   "plugin.description": "Affiche des barres d'effets joueur configurables, des icones de charges et l'etat de rage.",
   "button.apply_watchlist": "Appliquer la liste de surveillance",
   "button.download_missing_icons": "Télécharger les icônes manquantes",

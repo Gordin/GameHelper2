@@ -51,6 +51,14 @@ namespace GameOffsets.Objects.Components
         //[FieldOffset(0xD8)] public StdVector LinkedSupportedGems; // according to poe.exe each support gem structure size is 0x80
     }
 
+    [StructLayout(LayoutKind.Explicit, Pack = 1, Size = 0x10)]
+    public struct SkillRecharge
+    {
+        [FieldOffset(0x00)] public float Remaining;
+        [FieldOffset(0x04)] public float Duration;
+        [FieldOffset(0x08)] public float RecoveryRate;
+    }
+
     [StructLayout(LayoutKind.Explicit, Pack = 1, Size = 0x50)]
     public struct ActiveSkillCooldown
     {

@@ -15,13 +15,9 @@ namespace PlayerBuffBar
     {
         private readonly List<BuffDisplayEntry> totemEntries = new();
 
-        private void UpdateTotemEntries()
+        private void UpdateTotemEntries(Actor actor)
         {
-            this.totemEntries.Clear();
-            if (!this.Settings.BuffBars.Any(bar => bar.Enabled && bar.ShowTotems)) return;
-
             var area = Core.States.InGameStateObject.CurrentAreaInstance;
-            if (!area.Player.TryGetComponent<Actor>(out var actor, true)) return;
             var ownedIds = actor.DeployedEntityRecords.Select(record => (uint)record.EntityId).ToHashSet();
             var groups = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             foreach (var entity in area.AwakeEntities.Values)
