@@ -6,6 +6,26 @@ Path of Exile 2. Game patch numbers in the entries refer to the targeted game ve
 Sections marked **For plugin devs** describe newly exposed APIs you can read
 from your own plugins via `Core.*`.
 
+## [3.0.5] - 2026-12-14
+
+### Added
+
+- PlayerBuffBar can now show skill cooldowns alongside buffs and totems.
+  Each skill shows its available uses, maximum uses and time until the next
+  charge returns. A red border means no uses remain.
+- Choose skills under **Buff bars → Skill cooldowns**. The list opens by
+  default and updates as you change equipment or skills. Each bar remembers
+  its selections. Shroud starts on the first enabled bar.
+- The selector uses English in-game names and 851 bundled icons. Skills that
+  share an internal effect, such as Freezing Trap and Shrapnel Trap, can be
+  tracked independently.
+
+### For plugin devs
+
+- `Actor.CooldownSkillRows` lists distinct ActiveSkills rows.
+  `Actor.TryGetSkillCooldown` reports available uses, maximum uses and the
+  next recharge time at the current recovery rate.
+
 ## [3.0.4] - 2026-12-13
 
 ### Fixed
