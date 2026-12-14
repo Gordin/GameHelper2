@@ -189,6 +189,31 @@ namespace Conquerors
             return cards;
         }
 
+        private Card[]? ReadReserves(UiElementBase? scroll)
+        {
+            if (scroll == null) return null;
+
+            // The content grid and scrollbar can trade child indices. Both can
+            // have one child, but only the grid contains troop portraits.
+            var emptyGrid = false;
+            for (var i = 0; i < scroll.TotalChildrens; i++)
+            {
+                if (scroll[i] is not { } child) continue;
+                if (child.TotalChildrens == 0)
+                {
+                    // A genuinely empty grid still spans the reserve panel.
+                    emptyGrid |= child.Size.X > scroll.Size.X / 2;
+                    continue;
+                }
+
+                if (child[0] is not { TotalChildrens: >= 2 }) continue;
+                var cards = this.ReadCards(child, reserve: true);
+                if (cards != null && cards.All(card => card.Stack != null)) return cards;
+            }
+
+            return emptyGrid ? [] : null;
+        }
+
         private static int Number(UiElementBase? label)
         {
             var text = UiElementBase.ReadLabelText(label?.Address ?? 0);
@@ -264,7 +289,10 @@ namespace Conquerors
 
             // After its first opening the selector keeps the reserve list even while hidden.
             var scroll = panel?[1]?[1];
-            var reserves = this.ReadCards(scroll?[2], reserve: true);
+            var reserves = this.ReadReserves(scroll);
+            // During a transfer the selector can briefly have an incomplete grid.
+            // Don't replace a full recommendation with an army-only calculation.
+            if (editing && reserves == null) return null;
             return new Battle(enemy, army, reserves ?? [], editing && scroll != null ? Rect.Of(scroll) : null,
                 editing, reserves != null && panel?[0]?[0]?[1]?[1]?[1]?.TotalChildrens is 4 or 6 or 8);
         }
