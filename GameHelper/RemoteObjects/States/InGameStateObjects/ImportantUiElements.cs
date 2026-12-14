@@ -180,6 +180,14 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
         /// </summary>
         public UiElementBase WorldMapPanel { get; }
 
+        /// <summary>The parent shared by the act maps, endgame map and their mission controls.</summary>
+        public UiElementBase? WorldMapContainer =>
+            this.WorldMapPanel.TryGetParent(out var parent) ? parent : null;
+
+        /// <summary>Resolves a UI pointer with the same parent cache and scaling as the built-in panels.</summary>
+        public UiElementBase? GetPanelAt(IntPtr address) =>
+            ValidUiElementOrZero(address) == IntPtr.Zero ? null : new UiElementBase(address, this.rootCache);
+
         /// <summary>
         ///     Gets the Act 1 tab under the checkpoint / world-travel map panel.
         ///     GameUi -> child 22 -> child 0 -> child 0.

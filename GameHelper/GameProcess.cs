@@ -135,6 +135,14 @@ namespace GameHelper
         /// </summary>
         internal SafeMemoryHandle Handle { get; private set; } = null!;
 
+        /// <summary>Reads a fixed-size game record without exposing the process handle to plugins.</summary>
+        public bool TryRead<T>(IntPtr address, out T value) where T : unmanaged
+        {
+            value = default;
+            return address != IntPtr.Zero && this.Handle is { IsClosed: false } reader &&
+                   reader.TryReadMemory(address, out value);
+        }
+
         /// <summary>
         ///     Closes the handle for the game and releases all the resources.
         /// </summary>

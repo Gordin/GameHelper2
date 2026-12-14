@@ -1,0 +1,104 @@
+# Conquerors
+
+Enable **Conquerors** in GameHelper's plugin list. Select or hover a battle on the world
+map, then open your army. If no reserves have loaded yet, open the army panel
+once. The planner uses the last selected battle while you arrange troops.
+**Lock enemy** keeps that opponent when you browse other fights. Unlock to
+follow the selected fight again. Leaving the world map clears the selection.
+
+The enemy table lists the front row first (row I, at the bottom of the
+in-game enemy panel). Both rows run left to right as seen on screen. The
+second table shows the suggested army. A gold label tells you which troop
+belongs in a slot. Green means you have placed the right stack. A highlighted
+reserve card shows its destination, counting columns from one on the left.
+Card labels are read-only and do not move troops or start fights.
+
+The planner reads the mission grid before combat, including 2×2 and 2×3
+campaign battles. Unavailable columns and the reserved Back 3 position
+for siege missions do not contribute to usable power. Troops currently in
+those slots remain candidates for other positions. The planner uses a mission
+flag to predict which battles require siege. It reserves Back 3 for all of
+them based on the position verified in Arid Reservoir. The world map does
+not show whether you have placed the siege card on the Battlefield.
+
+## Estimates
+
+The multiplier estimates how much a stack contributes to the suggested team
+per point of base power. A 100-power stack rated 1.4× adds about 140 points
+to the estimated team score, including buffs to allies. For a selected stack
+we compare the lineup with its slot empty. For other reserves we try each
+slot as a replacement and show the best contribution over an empty slot.
+Small support stacks can have high ratings even when a larger stack wins
+the slot. The displayed army power always uses the game's base values.
+
+The planner starts with the strongest stacks by power and tries swaps,
+substitutions and gaps for Unleashed. It also tries grouping Vampiric stacks.
+It preserves the required power when attainable. The search is bounded and
+can miss combinations. Moving cards between army and reserve keeps the same
+plan while the available stacks and enemy remain unchanged.
+
+### Combat model
+
+* Each side starts with base life, damage and the linked monster's attack
+  duration (1.5 seconds if missing). We compare life and damage per second
+  per point of power to typical melee, thrown or ranged values. We damp these
+  ratios because the game already accounts for some of this in power.
+* Both sides apply tag bonuses, damage types, resistances, vulnerabilities,
+  ranged block, armour breaking, immunity, double hits and formation effects.
+  Adjacent slots share an edge. Aligned allies share a row or column.
+  We assume aligned enemies share a column and adjacent enemies face each
+  other in the front row. Identical named auras apply once. Mixed elemental
+  attacks split damage equally between their elements.
+* A stack contributes power times a row factor times the square root of
+  relative damage output times effective life. Opponents are weighted by
+  power, with extra weight for the facing column and preferred targets.
+  Ranged and thrown units favor the back. A unit's starting position is
+  only a proxy for where it will end up fighting.
+* Daze is modeled as 30% lost attack time in the facing lane and 10%
+  elsewhere in the affected row. Unstoppable prevents it. Regeneration
+  and leech add an estimated 20% and 15% effective life unless suppressed.
+  Rebirth adds 75% when corpses are available. Corpse effects scale with
+  enemy numbers and are discounted for the delay before the first kills.
+  These estimates have no measured timing data behind them.
+
+The ratings do not predict victory, exact damage, movement, or permanent
+troop losses. Post-battle removal rules do not change the combat score.
+
+## Patch checks
+
+League-specific reads live in BattleReader.cs. Both selected and hovered
+mission controllers point to ConquerorsMissions at +0x3F0. Check the siege
+flag at +0x28 and the two grid dimensions at +0x41 and +0x45. Corrupted
+Hamlet has a 2×2 grid with eight UI children. Check the army and reserve
+slot counts, the enemy's row order including empty slots, and the total power
+against a selected mission after an update. Portraits reference
+ConquerorsTroopTypes rows. Their tags, properties and resistances are lists
+of foreign rows whose first field is the internal ID. No offline export is
+needed. Check the linked ConquerorsUnitTypes power against troop power,
+and MonsterVarieties.AttackDuration if attack times look wrong. The game
+supplies troop names in the client's language.
+
+### Verifying a siege prediction
+
+The world map and Battlefield expose different records. In 1.0, 24 of 53
+ConquerorsMissions rows have the byte at +0x28 set. All 24 use a 2×4 grid.
+Arid Reservoir has this flag, requires 395 power and costs 200 supplies.
+No separate slot coordinates were identified in its world map row.
+
+For comparison during preparation, follow the pointer at ServerData +0x28C0.
+These are diagnostic offsets for the Battlefield screen only.
+
+| Offset | Field | Arid Reservoir |
+|---|---|---|
+| +0x1E8, +0x1EC | Rows and columns (two int32 values) | 2, 4 |
+| +0x290, +0x291 | Required row and column (two bytes) | 0, 1 |
+| +0x292 | Siege required (byte) | 1 before and after placement |
+| +0x3B0, +0x3B4 | Supplies and power required (two int32 values) | 200, 395 |
+| +0x3B8 | Siege placed (byte) | Changed from 0 to 1 |
+
+In the observed 2×4 formation, row 0 is the back and columns count from
+the right starting at zero. The five deployed troop stacks confirmed that
+(0, 1) corresponds to Back 3. The checkmark at GameUi[119][5][1][0][0][0]
+became visible when +0x3B8 changed. An empty army card alone cannot identify
+the required position. Compare these fields on another siege mission before
+assuming the same position is universal.
