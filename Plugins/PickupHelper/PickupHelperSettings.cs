@@ -8,12 +8,26 @@ namespace PickupHelper
     using System.Collections.Generic;
     using ClickableTransparentOverlay.Win32;
     using GameHelper.Plugin;
+    using Newtonsoft.Json;
 
     /// <summary>
     ///     Settings for the <see cref="PickupHelperCore" /> plugin.
     /// </summary>
     public sealed class PickupHelperSettings : IPSettings
     {
+        public PickupHelperSettings() { }
+
+        // Restore the exact saved set instead of merging defaults back into it on every load.
+        [JsonConstructor]
+        private PickupHelperSettings(string[]? enabledCategories, int categoryVersion)
+        {
+            if (enabledCategories == null) return;
+            this.EnabledCategories = new HashSet<string>(enabledCategories, StringComparer.OrdinalIgnoreCase);
+            if (categoryVersion < 1) this.EnabledCategories.Add(ItemClassifier.AssassinCoins);
+        }
+
+        public int CategoryVersion => 1;
+
         /// <summary>
         ///     Gets or sets a value indicating whether the pickup key must be held for clicks to happen.
         ///     When false, matching items are auto-clicked whenever the cursor is over them.
@@ -88,7 +102,7 @@ namespace PickupHelper
         /// </summary>
         public HashSet<string> EnabledCategories = new(StringComparer.OrdinalIgnoreCase)
         {
-            "Currency", "Gems", "Tablets", "Waystones", "SoulCores",
+            "Currency", ItemClassifier.AssassinCoins, "Gems", "Tablets", "Waystones", "SoulCores",
             "Djinn Barya (Trial of Sekhemas)", "Ultimatum (Chaos Trials)", "Breach", "Jewels",
         };
 

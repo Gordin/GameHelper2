@@ -1,4 +1,5 @@
 {
+  "settings.categories.assassin_coins": "Assassin coins (Prospero's Coin)",
   "plugin.description": "Left-clicks the ground item under your cursor when it matches your whitelist, categories, or rarity filter. Never moves the cursor.",
   "settings.require_hold_key": "Require holding key to pick up",
   "settings.require_hold_key.tooltip": "When on, items are only clicked while the pickup key is held.\nWhen off, matching items are auto-clicked whenever your cursor is over them.",

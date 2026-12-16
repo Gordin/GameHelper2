@@ -14,6 +14,7 @@ namespace PickupHelper
     internal static class ItemClassifier
     {
         private const string ItemPathPrefix = "Metadata/Items/";
+        internal const string AssassinCoins = "AssassinCoins";
 
         /// <summary>
         ///     Renames raw path segments to friendlier category names (e.g. the in-game "Tablets"
@@ -34,7 +35,7 @@ namespace PickupHelper
         /// </summary>
         internal static readonly string[] CuratedCategories =
         {
-            "Currency", "Gems", "Waystones", "Tablets", "SoulCores",
+            "Currency", AssassinCoins, "Gems", "Waystones", "Tablets", "SoulCores",
             "Djinn Barya (Trial of Sekhemas)", "Ultimatum (Chaos Trials)", "Breach",
             "Expedition", "Armours", "Weapons", "Rings", "Amulets", "Belts", "Flasks",
             "Jewels", "Quivers",
