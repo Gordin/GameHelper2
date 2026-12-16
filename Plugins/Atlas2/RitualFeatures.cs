@@ -39,8 +39,9 @@ namespace Atlas2
         // The game binary-searches this precomputed candidate table. Each 0x44-byte entry is
         // 17 int32 values: node (x,y), followed by five (x,y,extra) candidate triples. candIdx is
         // the candidate's lexicographic rank after (0,0) sentinels and committed nodes are removed.
-        private const int PanelCandTableBeginOffset = 0x5D0;
-        private const int PanelCandTableEndOffset = 0x5D8;
+        // 1.0.0b: this vector immediately precedes the connections vector at +0x5F0.
+        private const int PanelCandTableBeginOffset = 0x5D8;
+        private const int PanelCandTableEndOffset = PanelCandTableBeginOffset + 0x8;
         private const int CandTableEntryStride = 0x44;
         private const int CandTableMaxCandidates = 5;
         private string RitualRollLogPathname => Path.Join(DllDirectory, "config", "ritual_roll_log.jsonl");
