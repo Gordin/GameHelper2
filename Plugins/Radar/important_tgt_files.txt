@@ -152,7 +152,8 @@
   "G2_8": {
     "Metadata/Terrain/Desert/Pillars/Base/Arena/bossroom_02.tdtx:7-y:7": "Forgotten Corpses",
     "Metadata/Terrain/Desert/Pillars/Base/PillarBase_CartTransition_01.tdtx:1-y:0": "The Ardura Caravan",
-    "Metadata/Terrain/Desert/Pillars/Base/PillarBaseWide_StairsUp_01.tdtx:3-y:1": "Path of Mourning"
+    "Metadata/Terrain/Desert/Pillars/Base/PillarBaseWide_StairsUp_01.tdtx:3-y:1": "Path of Mourning",
+    "Metadata/Terrain/Desert/Pillars/Base/Pillar_landmark_01.tdtx:4-y:4": "Pillar (Artificers Orb)"
   },
   "G2_9_1": {
     "Metadata/Terrain/Desert/Pillars/Upper/PillarUpper_StairsUp_01.tdtx:4-y:1": "The Spires of Deshar",
