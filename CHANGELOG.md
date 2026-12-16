@@ -6,6 +6,26 @@ Path of Exile 2. Game patch numbers in the entries refer to the targeted game ve
 Sections marked **For plugin devs** describe newly exposed APIs you can read
 from your own plugins via `Core.*`.
 
+## [3.0.7] - 2026-12-16
+
+### Fixed
+
+- Restored **Atlas2** graph connections and routes for **PoE2 1.0.0b**.
+  Thanks to [jason11040](https://github.com/Gordin/GameHelper2/pull/14)
+  for the connections fix and graph styling changes.
+- Updated **Atlas2** Ritual candidate lookup for the new Atlas layout.
+
+### Added
+
+- **Atlas2** now lets you adjust graph line thickness and set separate
+  outline colors, opacity and widths for graph lines and paths. Both line
+  thicknesses default to 5. Outlines start disabled and default to 1 px
+  per side, white for paths and black for graph lines.
+- **Radar** now marks the Artificer's Orb pillar as a point of interest.
+- **PickupHelper** picks up Prospero's Coin by default. You can turn this
+  off under **Assassin coins** in the category list.
+- **Conquerors** now credits Arsenic's OriathHub plugin in its About section.
+
 ## [3.0.6] - 2026-12-15
 
 ### Added
