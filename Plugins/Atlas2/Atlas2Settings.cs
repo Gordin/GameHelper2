@@ -66,6 +66,9 @@ namespace Atlas2
         public Vector4 AtlasGraphLineColor = new(1f, 1f, 1f, 0.35f);
         public float AtlasGraphOffsetX = -10f;
         public float AtlasGraphOffsetY = -5f;
+        // Pixels per grid step the offset was set at; 0 until the graph has been drawn once.
+        public float AtlasGraphOffsetZoom = 0f;
+        public float AtlasGraphThickness = 3f;
         public bool ShowUnchartedLeylines = false;
         public Vector4 UnchartedLeylineColor = new(0.2f, 0.85f, 1f, 0.9f);
         public float UnchartedLeylineThickness = 10f;

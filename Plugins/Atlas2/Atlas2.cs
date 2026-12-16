@@ -239,6 +239,8 @@
             {
                 ImGui.SameLine();
                 ColorSwatch("##AtlasGraphLineColor", ref Settings.AtlasGraphLineColor);
+                ImGui.SliderFloat("Graph Line Thickness", ref Settings.AtlasGraphThickness, 1f, 10f, "%.1f px");
+                RebaseGraphOffset();
                 ImGui.SliderFloat("Graph X-Offset", ref Settings.AtlasGraphOffsetX, -200f, 200f);
                 ImGui.SliderFloat("Graph Y-Offset", ref Settings.AtlasGraphOffsetY, -200f, 200f);
             }
@@ -462,7 +464,8 @@
                 // off-screen citadel/tower/search targets still get their line.
                 var screenBounds = new RectangleF(0, 0, ImGui.GetIO().DisplaySize.X, ImGui.GetIO().DisplaySize.Y);
                 screenBounds.Inflate(64f, 64f);
-                var graphOffset = new Vector2(Settings.AtlasGraphOffsetX, Settings.AtlasGraphOffsetY) * uiScale;
+                UpdateGraphZoom(allCenters);
+                var graphOffset = CurrentGraphOffset() * uiScale;
 
                 // Apply graph offset to routing centers so all lines share
                 // the same coordinate space.
@@ -477,7 +480,9 @@
                 if (Settings.ShowAtlasGraph)
                 {
                     drawList.ChannelsSetCurrent(ChannelGrid);
-                    float lineTh = MathF.Max(1f, uiScale * 2.5f);
+                    float lineTh = MathF.Max(1f, Settings.AtlasGraphThickness);
+                    uint lineColor = ImGuiHelper.Color(Settings.AtlasGraphLineColor);
+                    uint edgeColor = ImGuiHelper.Color(new Vector4(0f, 0f, 0f, Settings.AtlasGraphLineColor.W * 0.6f));
 
                     static bool IsCanonical(StdTuple2D<int> a, StdTuple2D<int> b)
                     {
@@ -489,8 +494,6 @@
                         if (!shiftedCenters.TryGetValue(nd.GridPosition, out var sa))
                             continue;
 
-                        bool srcOnScreen = screenBounds.Contains(sa.X, sa.Y);
-
                         foreach (var dst in nd.ConnectedGridPositions)
                         {
                             if (!IsCanonical(nd.GridPosition, dst))
@@ -499,10 +502,11 @@
                             if (!shiftedCenters.TryGetValue(dst, out var da))
                                 continue;
 
-                            if (!srcOnScreen && !screenBounds.Contains(da.X, da.Y))
+                            if (!SegmentCrosses(screenBounds, sa, da))
                                 continue;
 
-                            drawList.AddLine(sa, da, ImGuiHelper.Color(Settings.AtlasGraphLineColor), lineTh);
+                            drawList.AddLine(sa, da, edgeColor, lineTh + 2f);
+                            drawList.AddLine(sa, da, lineColor, lineTh);
                         }
                     }
                 }
@@ -922,9 +926,8 @@
                     { prev = null; continue; }
                 if (prev.HasValue)
                 {
-                    // Draw segment only when at least one endpoint is on screen.
-                    if (screenBounds.Contains(prev.Value.X, prev.Value.Y)
-                        || screenBounds.Contains(c.X, c.Y))
+                    // A segment can cross the screen with both endpoints outside it.
+                    if (SegmentCrosses(screenBounds, prev.Value, c))
                     {
                         drawList.AddLine(prev.Value, c, color, thickness);
                     }
