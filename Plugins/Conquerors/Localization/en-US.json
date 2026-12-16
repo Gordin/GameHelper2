@@ -4,6 +4,8 @@
   "settings.cards": "Mark army and reserve cards",
   "settings.ratings": "Show effective and base power",
   "settings.estimate": "The top number estimates the stack's contribution, including bonuses to allies. Green means above base power, red below and white equal. Base power appears in gray underneath. Other reserves show their best slot.",
+  "settings.about.title": "About",
+  "settings.about.credit": "Most of the Conquerors UI was recreated from Arsenic's plugin for OriathHub.",
   "slot.empty": "Leave empty",
   "slot.siege": "Siege",
   "slot.unavailable": "Unavailable",

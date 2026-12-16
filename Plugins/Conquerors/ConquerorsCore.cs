@@ -57,6 +57,15 @@ namespace Conquerors
                 ref this.Settings.ShowMatchups);
             ImGui.TextWrapped(this.PluginText.T("settings.estimate",
                 "The top number estimates the stack's contribution, including bonuses to allies. Green means above base power, red below and white equal. Base power appears in gray underneath. Other reserves show their best slot."));
+
+            ImGui.Spacing();
+            ImGui.TextColored(ImGui.GetStyle().Colors[(int)ImGuiCol.CheckMark], this.PluginText.T("settings.about.title", "About"));
+            ImGui.Separator();
+            ImGui.Spacing();
+            ImGui.PushTextWrapPos();
+            ImGui.TextColored(new System.Numerics.Vector4(1f, 1f, 0f, 1f), this.PluginText.T("settings.about.credit",
+                "Most of the Conquerors UI was recreated from Arsenic's plugin for OriathHub."));
+            ImGui.PopTextWrapPos();
         }
 
         private void Reset()
