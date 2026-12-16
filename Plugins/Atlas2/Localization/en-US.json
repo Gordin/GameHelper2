@@ -1,4 +1,6 @@
 {
+  "atlas.graph_thickness": "Graph Line Thickness",
+  "atlas.graph_outlines": "Outline Graph Lines",
   "atlas.hideouts": "Player hideouts",
   "atlas.show_hideout_window": "Show hideout rewards window",
   "atlas.show_hideout_window_hint": "Groups loaded player hideouts by reward. Select a hideout to draw a route from the nearest accessible map.",

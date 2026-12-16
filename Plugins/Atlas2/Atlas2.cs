@@ -239,6 +239,10 @@
             {
                 ImGui.SameLine();
                 ColorSwatch("##AtlasGraphLineColor", ref Settings.AtlasGraphLineColor);
+                ImGui.SliderFloat(PluginText.Label("atlas.graph_thickness", "Graph Line Thickness", "graphThickness"),
+                    ref Settings.AtlasGraphThickness, 1f, 10f, "%.1f");
+                ImGui.Checkbox(PluginText.Label("atlas.graph_outlines", "Outline Graph Lines", "graphOutlines"),
+                    ref Settings.AtlasGraphOutlines);
                 ImGui.SliderFloat("Graph X-Offset", ref Settings.AtlasGraphOffsetX, -200f, 200f);
                 ImGui.SliderFloat("Graph Y-Offset", ref Settings.AtlasGraphOffsetY, -200f, 200f);
             }
@@ -477,7 +481,9 @@
                 if (Settings.ShowAtlasGraph)
                 {
                     drawList.ChannelsSetCurrent(ChannelGrid);
-                    float lineTh = MathF.Max(1f, uiScale * 2.5f);
+                    float lineTh = MathF.Max(1f, uiScale * Settings.AtlasGraphThickness);
+                    uint lineColor = ImGuiHelper.Color(Settings.AtlasGraphLineColor);
+                    uint outlineColor = ImGuiHelper.Color(new Vector4(0f, 0f, 0f, Settings.AtlasGraphLineColor.W * 0.6f));
 
                     static bool IsCanonical(StdTuple2D<int> a, StdTuple2D<int> b)
                     {
@@ -502,7 +508,9 @@
                             if (!srcOnScreen && !screenBounds.Contains(da.X, da.Y))
                                 continue;
 
-                            drawList.AddLine(sa, da, ImGuiHelper.Color(Settings.AtlasGraphLineColor), lineTh);
+                            if (Settings.AtlasGraphOutlines)
+                                drawList.AddLine(sa, da, outlineColor, lineTh + 2f);
+                            drawList.AddLine(sa, da, lineColor, lineTh);
                         }
                     }
                 }

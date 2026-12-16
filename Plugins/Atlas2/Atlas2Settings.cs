@@ -64,6 +64,8 @@ namespace Atlas2
         public bool HideNotAccessibleMaps = false;
         public bool ShowAtlasGraph = false;
         public Vector4 AtlasGraphLineColor = new(1f, 1f, 1f, 0.35f);
+        public float AtlasGraphThickness = 2.5f;
+        public bool AtlasGraphOutlines = false;
         public float AtlasGraphOffsetX = -10f;
         public float AtlasGraphOffsetY = -5f;
         public bool ShowUnchartedLeylines = false;
