@@ -51,7 +51,7 @@ namespace Atlas2
             var thickness = MathF.Max(2f, 2.5f * scale);
             if (start.X < 0 || start.Y < 0 || start.X > display.X || start.Y > display.Y ||
                 Vector2.Distance(player, start) >= 0.7f * MathF.Min(display.X, display.Y))
-                draw.AddLine(player, start, gold, thickness);
+                DrawAtlasLine(draw, player, start, gold, thickness, PathOutlineWidth, ImGuiHelper.Color(Settings.PathOutlineColor));
             draw.AddCircle(start, 16f * scale, gold, 0, thickness);
             draw.AddCircle(start, 20f * scale, gold, 0, thickness * 0.5f);
         }

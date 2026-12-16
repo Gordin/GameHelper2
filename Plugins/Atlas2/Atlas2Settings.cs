@@ -64,8 +64,10 @@ namespace Atlas2
         public bool HideNotAccessibleMaps = false;
         public bool ShowAtlasGraph = false;
         public Vector4 AtlasGraphLineColor = new(1f, 1f, 1f, 0.35f);
-        public float AtlasGraphThickness = 2.5f;
+        public float AtlasGraphThickness = 5f;
         public bool AtlasGraphOutlines = false;
+        public Vector4 AtlasGraphOutlineColor = new(0f, 0f, 0f, 0.21f);
+        public float AtlasGraphOutlineThickness = 1f;
         public float AtlasGraphOffsetX = -10f;
         public float AtlasGraphOffsetY = -5f;
         public bool ShowUnchartedLeylines = false;
@@ -94,7 +96,10 @@ namespace Atlas2
         public bool ShowBiomeBorder = true;
         public float BiomeBorderThickness = 2.5f;
 
-        public float PathLineThickness = 6f;
+        public float PathLineThickness = 5f;
+        public bool PathOutlines = false;
+        public Vector4 PathOutlineColor = new(1f, 1f, 1f, 0.6f);
+        public float PathOutlineThickness = 1f;
 
         public float BaseWidth = 1920f;
         public float BaseHeight = 1080f;
