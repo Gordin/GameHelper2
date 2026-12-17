@@ -43,6 +43,13 @@ To author a plugin, copy `Plugins/SamplePluginTemplate/Changeme`. A plugin is ex
 - The plugin DLL filename **must match its directory name** (`PluginName*.dll` in `Plugins\PluginName\`), or it won't be discovered.
 - `DrawUI` is called every frame for enabled plugins via the `OnRender` coroutine (wrapped in profiling + try/catch). Read game data through `Core.*`.
 
+**Installing/updating from GitHub.** The plugin manager (Settings → Plugins) can install and update plugins from GitHub releases (`Plugin/PluginUpdateService.cs`, `GitHubReleases.cs`, `ArchiveExtractor.cs`, `PluginInstaller.cs`; UI in `Settings/SettingsWindow.PluginUpdates.cs`). A plugin opts in with a `plugin.json` next to its DLL (`Plugin/PluginManifest.cs`):
+
+- `name`, `version`, `description`, `repository` (GitHub URL — auto-adds the plugin to the update list), `gameHelper: { min, max }` (min inclusive, max may use `*`, e.g. `3.*`; empty = unbounded).
+- A new release = a GitHub release whose **tag** is newer than the installed version; its first archive asset (.zip, .7z, .rar, .tar.gz, .tgz, .tar) is installed (GitHub's auto "Source code" archives are not assets). Compatibility is read from `plugin.json` at the tag (raw URL), falling back to the one in the archive. Incompatible plugins are only marked `(!)`, never blocked.
+- Install = unload the plugin's ALC, copy files (keeping `config/`), reload; locked files are staged and applied on next start.
+- `Plugins/Directory.Build.targets` stamps an empty `gameHelper.min` with the current `GameHelper.csproj` `<Version>`, copies `plugin.json` to the output, and provides `dotnet build -c Release -t:PackPlugin` → `bin/<Name>-<version>.zip` (no `config/`, no `.pdb`). See `Plugins/SamplePluginTemplate/README.md`.
+
 ## Localization
 
 Overlay text is translated through keyed JSON resources. There are **two parallel systems** — pick the one that owns the text:

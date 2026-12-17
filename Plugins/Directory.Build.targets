@@ -15,4 +15,70 @@
           SkipUnchangedFiles="true"
           Condition="'@(_PluginLocalizationFiles)' != ''" />
   </Target>
+
+  <!--
+    plugin.json (optional manifest read by GameHelper's plugin manager: version, repository,
+    supported GameHelper range). See Plugins/SamplePluginTemplate/README.md.
+  -->
+  <PropertyGroup>
+    <_PluginManifestPath>$(MSBuildProjectDirectory)\plugin.json</_PluginManifestPath>
+    <_PluginGameHelperDir>$(MSBuildProjectDirectory)\..\..\GameHelper\$(OutDir)Plugins\$(ProjectName)</_PluginGameHelperDir>
+  </PropertyGroup>
+
+  <!--
+    Fills an empty "min": "" in plugin.json with the GameHelper version the plugin is built against,
+    once, so authors do not have to look it up. A value that is already set is never touched.
+  -->
+  <Target Name="StampPluginManifestGameHelperVersion"
+          BeforeTargets="BeforeBuild"
+          Condition="'$(Fork)' != 'Legacy' And Exists('$(_PluginManifestPath)') And Exists('$(MSBuildThisFileDirectory)..\GameHelper\GameHelper.csproj')">
+    <PropertyGroup>
+      <_PluginManifestText>$([System.IO.File]::ReadAllText('$(_PluginManifestPath)'))</_PluginManifestText>
+      <_GameHelperProjectText>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)..\GameHelper\GameHelper.csproj'))</_GameHelperProjectText>
+      <_GameHelperVersion>$([System.Text.RegularExpressions.Regex]::Match('$(_GameHelperProjectText)', '&lt;Version&gt;([^&lt;]+)&lt;/Version&gt;').Groups[1].Value)</_GameHelperVersion>
+      <_PluginManifestNeedsStamp>$([System.Text.RegularExpressions.Regex]::IsMatch('$(_PluginManifestText)', '"min"\s*:\s*""'))</_PluginManifestNeedsStamp>
+    </PropertyGroup>
+    <PropertyGroup Condition="'$(_PluginManifestNeedsStamp)' == 'True' And '$(_GameHelperVersion)' != ''">
+      <_PluginManifestStamped>$([System.Text.RegularExpressions.Regex]::Replace('$(_PluginManifestText)', '"min"\s*:\s*""', '"min": "$(_GameHelperVersion)"'))</_PluginManifestStamped>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(_PluginManifestPath)"
+                      Lines="$(_PluginManifestStamped)"
+                      Overwrite="true"
+                      WriteOnlyWhenDifferent="true"
+                      Condition="'$(_PluginManifestStamped)' != ''" />
+    <Message Importance="high"
+             Text="plugin.json: gameHelper.min set to $(_GameHelperVersion)"
+             Condition="'$(_PluginManifestStamped)' != ''" />
+  </Target>
+
+  <Target Name="CopyPluginManifest"
+          AfterTargets="Build"
+          Condition="'$(Fork)' != 'Legacy' And Exists('$(_PluginManifestPath)')">
+    <Copy SourceFiles="$(_PluginManifestPath)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(_PluginManifestPath)" DestinationFolder="$(_PluginGameHelperDir)" SkipUnchangedFiles="true" />
+  </Target>
+
+  <!--
+    dotnet build -c Release -t:PackPlugin
+    Builds the plugin and zips what it staged into GameHelper's Plugins/<Name> folder (minus config/
+    and .pdb) as bin/<Name>-<version>.zip, laid out as <Name>/<Name>.dll - the archive the plugin
+    manager installs. Attach it to a GitHub release whose tag is the version (e.g. v1.2.0).
+  -->
+  <Target Name="PackPlugin" DependsOnTargets="Build" Condition="'$(Fork)' != 'Legacy'">
+    <PropertyGroup>
+      <_PackManifestText Condition="Exists('$(_PluginManifestPath)')">$([System.IO.File]::ReadAllText('$(_PluginManifestPath)'))</_PackManifestText>
+      <_PackVersion>$([System.Text.RegularExpressions.Regex]::Match('$(_PackManifestText)', '"version"\s*:\s*"([^"]+)"').Groups[1].Value)</_PackVersion>
+      <_PackVersion Condition="'$(_PackVersion)' == ''">$(Version)</_PackVersion>
+      <_PackRoot>$(MSBuildProjectDirectory)\obj\pack</_PackRoot>
+      <_PackZip>$(MSBuildProjectDirectory)\bin\$(ProjectName)-$(_PackVersion).zip</_PackZip>
+    </PropertyGroup>
+    <ItemGroup>
+      <_PackFiles Include="$(_PluginGameHelperDir)\**\*" Exclude="$(_PluginGameHelperDir)\config\**;$(_PluginGameHelperDir)\**\*.pdb" />
+    </ItemGroup>
+    <RemoveDir Directories="$(_PackRoot)" />
+    <Copy SourceFiles="@(_PackFiles)" DestinationFiles="@(_PackFiles->'$(_PackRoot)\$(ProjectName)\%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Delete Files="$(_PackZip)" />
+    <ZipDirectory SourceDirectory="$(_PackRoot)" DestinationFile="$(_PackZip)" />
+    <Message Importance="high" Text="Release archive: $(_PackZip)" />
+  </Target>
 </Project>

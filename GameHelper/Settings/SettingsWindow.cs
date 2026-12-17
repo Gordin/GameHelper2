@@ -24,7 +24,7 @@ namespace GameHelper.Settings
     /// <summary>
     ///     Creates the MainMenu on the UI.
     /// </summary>
-    internal static class SettingsWindow
+    internal static partial class SettingsWindow
     {
         private static Vector4 color = new(1f, 1f, 0f, 1f);
         private static bool isOverlayRunningLocal = true;
@@ -126,7 +126,7 @@ namespace GameHelper.Settings
             ImGui.PopStyleColor();
 
             DrawNavigationItem(GeneralPageId, L.T("settings.tabs.general", "General"));
-            DrawNavigationItem(PluginManagerPageId, L.T("settings.tabs.plugins", "Plugins"));
+            DrawNavigationItem(PluginManagerPageId, PluginsNavigationLabel());
 
             ImGui.Separator();
             ImGui.Spacing();
@@ -302,11 +302,13 @@ namespace GameHelper.Settings
                 ImGui.PopStyleColor();
             }
 
+            DrawPluginUpdateToolbar();
+            DrawUninstalledPluginSources();
             ImGui.Spacing();
 
             if (!ImGui.BeginTable(
                 "pluginTable",
-                4,
+                6,
                 ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersOuter | ImGuiTableFlags.BordersInnerV | ImGuiTableFlags.ScrollY,
                 new Vector2(0, 0)))
             {
@@ -314,7 +316,9 @@ namespace GameHelper.Settings
             }
 
             ImGui.TableSetupColumn(L.T("settings.plugin.column.plugin", "Plugin"), ImGuiTableColumnFlags.WidthStretch, 0.45f);
-            ImGui.TableSetupColumn(L.T("settings.plugin.column.description", "Description"), ImGuiTableColumnFlags.WidthStretch, 1.0f);
+            ImGui.TableSetupColumn(L.T("settings.plugin.column.description", "Description"), ImGuiTableColumnFlags.WidthStretch, 0.8f);
+            ImGui.TableSetupColumn(L.T("settings.plugin.column.version", "Version"), ImGuiTableColumnFlags.WidthStretch, 0.35f);
+            ImGui.TableSetupColumn(L.T("settings.plugin.column.updates", "Updates"), ImGuiTableColumnFlags.WidthStretch, 1.1f);
             ImGui.TableSetupColumn(L.T("settings.plugin.column.status", "Status"), ImGuiTableColumnFlags.WidthFixed, 70f);
             ImGui.TableSetupColumn(L.T("settings.plugin.column.enable", "Enable"), ImGuiTableColumnFlags.WidthFixed, 60f);
             ImGui.TableHeadersRow();
@@ -341,6 +345,8 @@ namespace GameHelper.Settings
                         ImGui.SetTooltip(description);
                     }
                 }
+
+                DrawPluginVersionAndUpdateCells(container);
 
                 ImGui.TableNextColumn();
                 ImGui.AlignTextToFramePadding();

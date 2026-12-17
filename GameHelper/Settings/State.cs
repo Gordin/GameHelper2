@@ -230,6 +230,30 @@ namespace GameHelper.Settings
         public VK DisableAllRenderingKey = VK.F9;
 
         /// <summary>
+        ///     Gets or sets the GitHub repositories plugins are installed / updated from.
+        ///     Replace (not merge) on load so the defaults never duplicate entries.
+        /// </summary>
+        [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
+        public List<GameHelper.Plugin.PluginSource> PluginSources = new();
+
+        /// <summary>
+        ///     Gets or sets repositories the user removed from the list; plugins whose plugin.json
+        ///     names one of them are not re-added automatically.
+        /// </summary>
+        [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
+        public List<string> IgnoredPluginSources = new();
+
+        /// <summary>
+        ///     Gets or sets a value indicating whether plugin updates are checked on start (at most once a day).
+        /// </summary>
+        public bool AutoCheckPluginUpdates = true;
+
+        /// <summary>
+        ///     Gets or sets when plugin updates were last checked automatically (UTC).
+        /// </summary>
+        public System.DateTime LastPluginUpdateCheckUtc = System.DateTime.MinValue;
+
+        /// <summary>
         ///     Gets or sets hotKey to trigger Element Finder search under cursor.
         /// </summary>
         public VK ElementFinderHotKey = VK.F10;

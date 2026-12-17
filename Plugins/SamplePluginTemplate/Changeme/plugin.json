@@ -1,0 +1,9 @@
+{
+  "name": "Changeme",
+  "version": "1.0.0",
+  "description": "What this plugin does, in one line.",
+  "repository": "https://github.com/your-name/Changeme",
+  "gameHelper": {
+    "min": ""
+  }
+}

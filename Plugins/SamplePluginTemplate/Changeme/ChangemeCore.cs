@@ -27,7 +27,7 @@ namespace Changeme
         }
 
         /// <inheritdoc/>
-        public override void OnEnable()
+        public override void OnEnable(bool isGameOpened)
         {
         }
 

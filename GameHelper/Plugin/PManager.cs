@@ -24,7 +24,7 @@ namespace GameHelper.Plugin
     /// <summary>
     ///     Finds, loads and unloads the plugins.
     /// </summary>
-    internal static class PManager
+    internal static partial class PManager
     {
         private const int MaxUnloadGcAttempts = 10;
         private static bool disableRendering = false;
@@ -42,6 +42,7 @@ namespace GameHelper.Plugin
         internal static void InitializePlugins()
         {
             State.PluginsDirectory.Create(); // doesn't do anything if already exists.
+            ApplyPendingPluginInstalls();
             LoadPluginMetadata(LoadPlugins());
 #if DEBUG
             GetAllPluginNames();
@@ -64,6 +65,8 @@ namespace GameHelper.Plugin
             CoroutineHandler.Start(SavePluginSettingsCoroutine());
             CoroutineHandler.Start(SavePluginMetadataCoroutine());
             CoroutineHandler.Start(CollectUnloadedPluginAssembliesCoroutine());
+            CoroutineHandler.Start(ProcessPluginInstallsCoroutine());
+            PluginUpdateService.Initialize();
             Core.CoroutinesRegistrar.Add(CoroutineHandler.Start(
                 DrawPluginUiRenderCoroutine(), "[PManager] Draw Plugins UI"));
         }
