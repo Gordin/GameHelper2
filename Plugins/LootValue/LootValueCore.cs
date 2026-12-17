@@ -41,7 +41,7 @@ namespace LootValue
         // PoE 0.5.5 shifted the UiElement tail (including the slot item pointer) by -0x18.
         private const int UiElementItemAddressOffset = 0x4E0;
         private static readonly int[] CurrencyExchangeRootPath = { 114, 20, 6 };
-        private static readonly int[] RitualRewardGridPath = { 76, 13 };
+        private static readonly int[] RitualRewardGridPath = { 80, 13 };
 
         private readonly List<LootLabel> cachedLabels = new();
         private readonly Dictionary<uint, Tracked> trackWorld = new();

@@ -30,17 +30,17 @@ namespace Atlas2
         // Ritual state lives on the atlas node-list container: line mode is page mode 6, line id
         // is TinyMT seed word 0, and the two vectors contain clicked-but-pending and committed
         // atlas grid coordinates respectively.
-        private const int PanelLineModeOffset = 0x677;
+        private const int PanelLineModeOffset = 0x687;
         // Current client: ritualLineToggleNode loads this into the reward-roll seed argument.
-        private const int PanelLineIdOffset = 0x680;
-        private const int PanelPendingVecOffset = 0x688;
-        private const int PanelCommittedVecOffset = 0x6A0;
+        private const int PanelLineIdOffset = 0x690;
+        private const int PanelPendingVecOffset = 0x698;
+        private const int PanelCommittedVecOffset = 0x6B0;
 
         // The game binary-searches this precomputed candidate table. Each 0x44-byte entry is
         // 17 int32 values: node (x,y), followed by five (x,y,extra) candidate triples. candIdx is
         // the candidate's lexicographic rank after (0,0) sentinels and committed nodes are removed.
-        // 1.0.0b: this vector immediately precedes the connections vector at +0x5F0.
-        private const int PanelCandTableBeginOffset = 0x5D8;
+        // 1.0.0c: this vector immediately precedes the connections vector at +0x5F8.
+        private const int PanelCandTableBeginOffset = 0x5E0;
         private const int PanelCandTableEndOffset = PanelCandTableBeginOffset + 0x8;
         private const int CandTableEntryStride = 0x44;
         private const int CandTableMaxCandidates = 5;
