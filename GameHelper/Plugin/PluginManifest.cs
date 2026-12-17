@@ -5,6 +5,7 @@
 namespace GameHelper.Plugin
 {
     using System;
+    using System.Globalization;
     using System.IO;
     using System.Linq;
     using System.Reflection;
@@ -131,14 +132,32 @@ namespace GameHelper.Plugin
                 return PluginCompatibilityState.Unknown;
             }
 
-            if (hasMin && TryParseVersion(range!.Min, out var min) && version < min)
+            // A bound that does not parse makes the result Unknown: neither blocked nor claimed compatible.
+            if (hasMin)
             {
-                return PluginCompatibilityState.Incompatible;
+                if (!TryParseVersion(range!.Min, out var min))
+                {
+                    return PluginCompatibilityState.Unknown;
+                }
+
+                if (version < min)
+                {
+                    return PluginCompatibilityState.Incompatible;
+                }
             }
 
-            if (hasMax && !MatchesMax(range!.Max!, version))
+            if (hasMax)
             {
-                return PluginCompatibilityState.Incompatible;
+                var withinMax = MatchesMax(range!.Max!, version);
+                if (withinMax == null)
+                {
+                    return PluginCompatibilityState.Unknown;
+                }
+
+                if (withinMax == false)
+                {
+                    return PluginCompatibilityState.Incompatible;
+                }
             }
 
             return PluginCompatibilityState.Compatible;
@@ -197,10 +216,11 @@ namespace GameHelper.Plugin
                 return false;
             }
 
-            var numbers = new int[3];
-            for (var i = 0; i < parts.Length && i < 3; i++)
+            // Up to four numeric parts; the fourth (revision) must be valid but is not compared.
+            var numbers = new int[4];
+            for (var i = 0; i < parts.Length; i++)
             {
-                if (!int.TryParse(parts[i], out numbers[i]) || numbers[i] < 0)
+                if (!int.TryParse(parts[i], NumberStyles.None, CultureInfo.InvariantCulture, out numbers[i]))
                 {
                     return false;
                 }
@@ -210,27 +230,37 @@ namespace GameHelper.Plugin
             return true;
         }
 
-        private static bool MatchesMax(string max, Version version)
+        // True / false = within / above the bound; null = the bound is malformed.
+        private static bool? MatchesMax(string max, Version version)
         {
             var parts = max.Trim().TrimStart('v', 'V').Split('.');
             var wildcard = Array.FindIndex(parts, p => p == "*");
             if (wildcard < 0)
             {
-                return !TryParseVersion(max, out var limit) || version <= limit;
+                return TryParseVersion(max, out var limit) ? version <= limit : null;
             }
 
-            // "3.0.*": every segment before the wildcard must match exactly.
+            // "3.0.*": the wildcard must be the last segment; every segment before it must match exactly.
+            if (wildcard != parts.Length - 1 || wildcard > 3)
+            {
+                return null;
+            }
+
+            var expected = new int[wildcard];
+            for (var i = 0; i < wildcard; i++)
+            {
+                if (!int.TryParse(parts[i], NumberStyles.None, CultureInfo.InvariantCulture, out expected[i]))
+                {
+                    return null;
+                }
+            }
+
             var actual = new[] { version.Major, version.Minor, version.Build };
             for (var i = 0; i < wildcard && i < 3; i++)
             {
-                if (!int.TryParse(parts[i], out var expected))
+                if (actual[i] != expected[i])
                 {
-                    return true; // malformed bound: do not block the plugin
-                }
-
-                if (actual[i] != expected)
-                {
-                    return actual[i] < expected;
+                    return actual[i] < expected[i];
                 }
             }
 

@@ -64,6 +64,7 @@
   "settings.plugin.compat.incompatible": "声明适用于 GameHelper {0}；你正在使用 {1}。可能无法正常工作。",
   "settings.plugin.compat.compatible": "声明适用于 GameHelper {0}：兼容。",
   "settings.plugin.compat.unknown": "未声明 GameHelper 版本范围（plugin.json）。",
+  "settings.plugin.compat.malformed": "plugin.json 中的 GameHelper 版本范围无效：{0}。",
   "settings.status.title": "状态",
   "settings.status.subtitle": "所有设置（包括插件）会在关闭 Overlay 或通过 {0} 隐藏菜单时自动保存。",
   "settings.status.current_game_state": "当前游戏状态：",

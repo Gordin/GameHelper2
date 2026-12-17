@@ -64,6 +64,7 @@
   "settings.plugin.compat.incompatible": "Declares GameHelper {0}; you run {1}. It may not work.",
   "settings.plugin.compat.compatible": "Declares GameHelper {0}: compatible.",
   "settings.plugin.compat.unknown": "No GameHelper version range declared (plugin.json).",
+  "settings.plugin.compat.malformed": "The GameHelper version range in plugin.json is not valid: {0}.",
   "settings.status.title": "Status",
   "settings.status.subtitle": "All settings (including plugins) are saved automatically when you close the overlay or hide it via {0}.",
   "settings.status.current_game_state": "Current Game State:",

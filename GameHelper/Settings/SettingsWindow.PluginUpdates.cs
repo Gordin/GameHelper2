@@ -231,7 +231,15 @@ namespace GameHelper.Settings
                     ImGui.TextUnformatted(L.T("settings.plugin.updates.st_updating", "updating...") + " " + row.Message);
                     break;
                 case PluginUpdatePhase.Done:
-                    ImGui.TextColored(ImGuiTheme.Success, row.Message);
+                    // First line is the status; anything after it (e.g. why a restart is needed) goes in the tooltip.
+                    var doneMessage = row.Message;
+                    var lineEnd = doneMessage.IndexOf('\n');
+                    ImGui.TextColored(ImGuiTheme.Success, lineEnd < 0 ? doneMessage : doneMessage[..lineEnd]);
+                    if (lineEnd >= 0 && ImGui.IsItemHovered())
+                    {
+                        ImGui.SetTooltip(doneMessage[(lineEnd + 1)..]);
+                    }
+
                     break;
                 case PluginUpdatePhase.Error:
                     ImGui.TextColored(ImGuiTheme.Danger, L.T("settings.plugin.updates.st_error", "error"));
@@ -324,6 +332,10 @@ namespace GameHelper.Settings
                 PluginCompatibilityState.Compatible => L.F(
                     "settings.plugin.compat.compatible",
                     "Declares GameHelper {0}: compatible.",
+                    PluginCompatibility.Describe(manifest?.GameHelper)) + built,
+                _ when !string.IsNullOrEmpty(PluginCompatibility.Describe(manifest?.GameHelper)) => L.F(
+                    "settings.plugin.compat.malformed",
+                    "The GameHelper version range in plugin.json is not valid: {0}.",
                     PluginCompatibility.Describe(manifest?.GameHelper)) + built,
                 _ => L.T("settings.plugin.compat.unknown", "No GameHelper version range declared (plugin.json).") + built,
             };

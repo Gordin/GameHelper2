@@ -14,11 +14,18 @@ namespace GameHelper.Plugin
     /// <summary>Extracts zip / tar / tar.gz / tgz / 7z / rar archives and finds the plugin inside.</summary>
     internal static class ArchiveExtractor
     {
+        /// <summary>Most files an archive may contain.</summary>
+        public const int MaxEntries = 10_000;
+
+        /// <summary>Most bytes an archive may unpack to in total (also caps each single file).</summary>
+        public const long MaxExtractedBytes = 1024L * 1024 * 1024;
+
         /// <summary>Extracts every file entry of <paramref name="archivePath" /> into <paramref name="destination" />.</summary>
         public static void Extract(string archivePath, string destination)
         {
             Directory.CreateDirectory(destination);
             var root = Path.GetFullPath(destination) + Path.DirectorySeparatorChar;
+            var budget = new ExtractBudget();
 
             // Compressed tar (tar.gz / tgz) is only readable through the forward-only reader API;
             // 7z is only readable through the random-access archive API (it is not a streamable
@@ -29,7 +36,7 @@ namespace GameHelper.Plugin
             {
                 using var stream = File.OpenRead(archivePath);
                 using var streamReader = ReaderFactory.OpenReader(stream);
-                ExtractEntries(streamReader, destination, root);
+                ExtractEntries(streamReader, destination, root, budget);
                 return;
             }
 
@@ -38,7 +45,7 @@ namespace GameHelper.Plugin
             {
                 // Solid archives must be decoded sequentially.
                 using var archiveReader = archive.ExtractAllEntries();
-                ExtractEntries(archiveReader, destination, root);
+                ExtractEntries(archiveReader, destination, root, budget);
                 return;
             }
 
@@ -50,8 +57,11 @@ namespace GameHelper.Plugin
                 }
 
                 var target = SafeTarget(destination, root, entry.Key);
-                using var output = File.Create(target);
-                entry.WriteTo(output);
+                budget.Add(entry.Size);
+                using (var output = new LimitedWriteStream(File.Create(target), budget))
+                {
+                    entry.WriteTo(output);
+                }
             }
         }
 
@@ -68,7 +78,7 @@ namespace GameHelper.Plugin
             return target;
         }
 
-        private static void ExtractEntries(IReader reader, string destination, string root)
+        private static void ExtractEntries(IReader reader, string destination, string root, ExtractBudget budget)
         {
             while (reader.MoveToNextEntry())
             {
@@ -79,7 +89,8 @@ namespace GameHelper.Plugin
                 }
 
                 var target = SafeTarget(destination, root, entry.Key);
-                using var output = File.Create(target);
+                budget.Add(entry.Size);
+                using var output = new LimitedWriteStream(File.Create(target), budget);
                 reader.WriteEntryTo(output);
             }
         }
@@ -130,6 +141,98 @@ namespace GameHelper.Plugin
                            string.Equals(Path.GetFileNameWithoutExtension(d), h, StringComparison.OrdinalIgnoreCase)))
                        ?? (topDlls.Length == 1 ? topDlls[0] : null);
             return pick == null ? null : (Path.GetFileNameWithoutExtension(pick), top);
+        }
+
+        /// <summary>Counts files and bytes against the extraction limits (declared sizes are only a first check).</summary>
+        private sealed class ExtractBudget
+        {
+            private int entries;
+            private long declared;
+
+            public long Written { get; private set; }
+
+            public void Add(long declaredSize)
+            {
+                if (++this.entries > MaxEntries)
+                {
+                    throw new InvalidOperationException($"The archive has more than {MaxEntries} files; not extracting it.");
+                }
+
+                this.declared += Math.Max(0, declaredSize);
+                if (this.declared > MaxExtractedBytes)
+                {
+                    throw TooLarge();
+                }
+            }
+
+            public void Write(int count)
+            {
+                this.Written += count;
+                if (this.Written > MaxExtractedBytes)
+                {
+                    throw TooLarge();
+                }
+            }
+
+            private static InvalidOperationException TooLarge() =>
+                new($"The archive unpacks to more than {MaxExtractedBytes / (1024 * 1024)} MB; not extracting it.");
+        }
+
+        /// <summary>A write-only file stream that enforces <see cref="ExtractBudget" /> on the bytes actually written.</summary>
+        private sealed class LimitedWriteStream : Stream
+        {
+            private readonly Stream inner;
+            private readonly ExtractBudget budget;
+
+            public LimitedWriteStream(Stream inner, ExtractBudget budget)
+            {
+                this.inner = inner;
+                this.budget = budget;
+            }
+
+            public override bool CanRead => false;
+
+            public override bool CanSeek => false;
+
+            public override bool CanWrite => true;
+
+            public override long Length => this.inner.Length;
+
+            public override long Position
+            {
+                get => this.inner.Position;
+                set => throw new NotSupportedException();
+            }
+
+            public override void Write(byte[] buffer, int offset, int count)
+            {
+                this.budget.Write(count);
+                this.inner.Write(buffer, offset, count);
+            }
+
+            public override void Write(ReadOnlySpan<byte> buffer)
+            {
+                this.budget.Write(buffer.Length);
+                this.inner.Write(buffer);
+            }
+
+            public override void Flush() => this.inner.Flush();
+
+            public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+            public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+            public override void SetLength(long value) => throw new NotSupportedException();
+
+            protected override void Dispose(bool disposing)
+            {
+                if (disposing)
+                {
+                    this.inner.Dispose();
+                }
+
+                base.Dispose(disposing);
+            }
         }
     }
 }

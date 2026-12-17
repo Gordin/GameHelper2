@@ -64,6 +64,7 @@
   "settings.plugin.compat.incompatible": "Déclare GameHelper {0} ; vous utilisez {1}. Il risque de ne pas fonctionner.",
   "settings.plugin.compat.compatible": "Déclare GameHelper {0} : compatible.",
   "settings.plugin.compat.unknown": "Aucune plage de versions GameHelper déclarée (plugin.json).",
+  "settings.plugin.compat.malformed": "La plage de versions GameHelper dans plugin.json n'est pas valide : {0}.",
   "settings.status.title": "Statut",
   "settings.status.subtitle": "Tous les paramètres (y compris les plugins) sont enregistrés automatiquement lorsque vous fermez la superposition ou la masquez via {0}.",
   "settings.status.current_game_state": "État actuel du jeu :",

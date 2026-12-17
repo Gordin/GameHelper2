@@ -64,6 +64,7 @@
   "settings.plugin.compat.incompatible": "GameHelper {0} を指定しています。現在は {1} です。動作しない可能性があります。",
   "settings.plugin.compat.compatible": "GameHelper {0} を指定: 互換性あり。",
   "settings.plugin.compat.unknown": "GameHelper のバージョン範囲が指定されていません（plugin.json）。",
+  "settings.plugin.compat.malformed": "plugin.json の GameHelper バージョン範囲が正しくありません: {0}。",
   "settings.status.title": "状態",
   "settings.status.subtitle": "オーバーレイを閉じるか、{0} で非表示にすると、すべての設定（プラグインを含む）が自動的に保存されます。",
   "settings.status.current_game_state": "現在のゲーム状態:",

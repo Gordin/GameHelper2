@@ -64,6 +64,7 @@
   "settings.plugin.compat.incompatible": "ระบุ GameHelper {0} แต่คุณใช้ {1} อาจทำงานไม่ได้",
   "settings.plugin.compat.compatible": "ระบุ GameHelper {0}: ใช้ร่วมกันได้",
   "settings.plugin.compat.unknown": "ไม่ได้ระบุช่วงเวอร์ชัน GameHelper (plugin.json)",
+  "settings.plugin.compat.malformed": "ช่วงเวอร์ชัน GameHelper ใน plugin.json ไม่ถูกต้อง: {0}",
   "settings.status.title": "สถานะ",
   "settings.status.subtitle": "การตั้งค่าทั้งหมด (รวมถึงปลั๊กอิน) จะถูกบันทึกโดยอัตโนมัติเมื่อคุณปิดโอเวอร์เลย์หรือซ่อนผ่าน {0}",
   "settings.status.current_game_state": "สถานะเกมปัจจุบัน:",

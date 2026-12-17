@@ -62,8 +62,15 @@ namespace GameHelper.Plugin
         public static bool IsSupportedArchive(string fileName) =>
             ArchiveExtensions.Any(ext => fileName.EndsWith(ext, StringComparison.OrdinalIgnoreCase));
 
-        /// <summary>Fetches the latest (non-draft, non-prerelease) release and picks its archive asset.</summary>
-        public static async Task<ReleaseInfo> GetLatestReleaseAsync(string owner, string repo, CancellationToken ct)
+        /// <summary>Largest release archive the updater downloads.</summary>
+        public const long MaxDownloadBytes = 200L * 1024 * 1024;
+
+        /// <summary>
+        ///     Fetches the latest (non-draft, non-prerelease) release and picks its archive asset: one whose name
+        ///     starts with a <paramref name="preferredNames" /> entry (plugin / repository name) first, then by
+        ///     archive type.
+        /// </summary>
+        public static async Task<ReleaseInfo> GetLatestReleaseAsync(string owner, string repo, CancellationToken ct, params string?[] preferredNames)
         {
             using var response = await Http.GetAsync($"https://api.github.com/repos/{owner}/{repo}/releases/latest", ct)
                 .ConfigureAwait(false);
@@ -95,8 +102,10 @@ namespace GameHelper.Plugin
                     $"Release {tag} has no archive asset (.zip, .7z, .rar, .tar.gz, .tgz, .tar).");
             }
 
+            var names = preferredNames.Where(n => !string.IsNullOrWhiteSpace(n)).Select(n => n!.Trim()).ToArray();
             var best = assets
-                .OrderBy(a => Array.FindIndex(ArchiveExtensions, ext => a.Name.EndsWith(ext, StringComparison.OrdinalIgnoreCase)))
+                .OrderBy(a => names.Any(n => a.Name.StartsWith(n, StringComparison.OrdinalIgnoreCase)) ? 0 : 1)
+                .ThenBy(a => Array.FindIndex(ArchiveExtensions, ext => a.Name.EndsWith(ext, StringComparison.OrdinalIgnoreCase)))
                 .First();
             return new ReleaseInfo(tag, title, best.Name, best.Url, best.Size);
         }
@@ -117,14 +126,37 @@ namespace GameHelper.Plugin
             return PluginManifest.TryParse(await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false));
         }
 
-        /// <summary>Downloads a release asset into <paramref name="filePath" />.</summary>
+        /// <summary>
+        ///     Downloads a release asset into <paramref name="filePath" />, refusing anything larger than
+        ///     <see cref="MaxDownloadBytes" /> (checked on the declared length and on the bytes actually received).
+        /// </summary>
         public static async Task DownloadAsync(string url, string filePath, CancellationToken ct)
         {
             using var response = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
+            if (response.Content.Headers.ContentLength > MaxDownloadBytes)
+            {
+                throw TooLarge();
+            }
+
             await using var source = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
             await using var target = File.Create(filePath);
-            await source.CopyToAsync(target, ct).ConfigureAwait(false);
+            var buffer = new byte[81920];
+            long total = 0;
+            int read;
+            while ((read = await source.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
+            {
+                total += read;
+                if (total > MaxDownloadBytes)
+                {
+                    throw TooLarge();
+                }
+
+                await target.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
+            }
+
+            static InvalidOperationException TooLarge() =>
+                new($"The release archive is larger than {MaxDownloadBytes / (1024 * 1024)} MB; not downloading it.");
         }
 
         private static HttpClient CreateClient()

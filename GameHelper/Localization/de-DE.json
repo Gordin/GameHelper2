@@ -64,6 +64,7 @@
   "settings.plugin.compat.incompatible": "Gibt GameHelper {0} an; du nutzt {1}. Es funktioniert möglicherweise nicht.",
   "settings.plugin.compat.compatible": "Gibt GameHelper {0} an: kompatibel.",
   "settings.plugin.compat.unknown": "Kein GameHelper-Versionsbereich angegeben (plugin.json).",
+  "settings.plugin.compat.malformed": "Der GameHelper-Versionsbereich in plugin.json ist ungültig: {0}.",
   "settings.status.title": "Status",
   "settings.status.subtitle": "Alle Einstellungen (einschließlich Plugins) werden automatisch gespeichert, wenn Sie das Overlay schließen oder über {0} ausblenden.",
   "settings.status.current_game_state": "Aktueller Spielstand:",

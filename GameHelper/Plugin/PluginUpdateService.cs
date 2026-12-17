@@ -131,12 +131,12 @@ namespace GameHelper.Plugin
                 Console.WriteLine($"[PluginUpdates] Reading plugin manifests failed: {ex.Message}");
             }
 
+            // The time is recorded only when a check gets an answer (see StartCheck), so a start without
+            // network or with GitHub down does not postpone the next automatic check by a day.
             var settings = Core.GHSettings;
             if (settings.AutoCheckPluginUpdates && Sources.Count > 0 &&
                 DateTime.UtcNow - settings.LastPluginUpdateCheckUtc >= AutoCheckInterval)
             {
-                settings.LastPluginUpdateCheckUtc = DateTime.UtcNow;
-                RequestSave();
                 CheckAll();
             }
         }
@@ -236,11 +236,14 @@ namespace GameHelper.Plugin
                 {
                     try
                     {
-                        var release = await GitHubReleases.GetLatestReleaseAsync(owner, repo, token).ConfigureAwait(false);
+                        var release = await GitHubReleases.GetLatestReleaseAsync(owner, repo, token, source.PluginName, source.Name, repo)
+                                                          .ConfigureAwait(false);
                         var manifest = await GitHubReleases.TryGetManifestAsync(owner, repo, release.Tag, token).ConfigureAwait(false);
                         row.Release = release;
                         row.ReleaseManifest = manifest;
                         row.Set(IsUpToDate(source, release.Tag) ? PluginUpdatePhase.UpToDate : PluginUpdatePhase.UpdateAvailable, string.Empty);
+                        Core.GHSettings.LastPluginUpdateCheckUtc = DateTime.UtcNow;
+                        RequestSave();
                     }
                     catch (OperationCanceledException)
                     {
@@ -273,6 +276,12 @@ namespace GameHelper.Plugin
                 {
                     try
                     {
+                        if (release.AssetSize > GitHubReleases.MaxDownloadBytes)
+                        {
+                            throw new InvalidOperationException(
+                                $"The release archive is larger than {GitHubReleases.MaxDownloadBytes / (1024 * 1024)} MB; not downloading it.");
+                        }
+
                         Directory.CreateDirectory(work);
                         var archive = Path.Join(work, Path.GetFileName(release.AssetName));
                         await GitHubReleases.DownloadAsync(release.AssetUrl, archive, token).ConfigureAwait(false);
@@ -289,6 +298,18 @@ namespace GameHelper.Plugin
                         }
 
                         var (pluginName, stagedDir) = found.Value;
+
+                        // A release whose plugin has another name than the installed one would be installed
+                        // next to it, with both loaded. Renames are not followed automatically.
+                        if (!string.IsNullOrEmpty(source.PluginName) &&
+                            !string.Equals(pluginName, source.PluginName, StringComparison.OrdinalIgnoreCase) &&
+                            PluginInstaller.IsInstalled(source.PluginName))
+                        {
+                            throw new InvalidOperationException(
+                                $"This release contains the plugin \"{pluginName}\", but \"{source.PluginName}\" is installed from this repository. " +
+                                $"Renamed plugins are not updated automatically: delete Plugins\\{source.PluginName} and install again.");
+                        }
+
                         row.ReleaseManifest ??= PluginManifest.TryLoad(stagedDir);
                         row.Set(PluginUpdatePhase.Updating, "installing...");
                         PluginInstaller.Install(pluginName, stagedDir, result => OnInstalled(source, release, work, row, result));
@@ -303,8 +324,9 @@ namespace GameHelper.Plugin
         }
 
         /// <summary>
-        ///     Up to date = this exact tag was installed from the source, or (for a plugin installed by hand)
-        ///     its plugin.json / assembly version is not older than the release tag.
+        ///     Up to date = the installed plugin.json version is not older than the release tag. Only when the
+        ///     plugin has no (parsable) version is the tag recorded at the last install compared instead, so
+        ///     files replaced by hand (e.g. rolled back) are still judged by what is actually installed.
         /// </summary>
         private static bool IsUpToDate(PluginSource source, string tag)
         {
@@ -313,15 +335,15 @@ namespace GameHelper.Plugin
                 return false;
             }
 
-            if (!string.IsNullOrEmpty(source.InstalledTag))
+            var installed = GetInstalledManifest(source.PluginName)?.Version;
+            if (PluginCompatibility.TryParseVersion(installed, out var current) &&
+                PluginCompatibility.TryParseVersion(tag, out var released))
             {
-                return string.Equals(source.InstalledTag, tag, StringComparison.Ordinal);
+                return current >= released;
             }
 
-            var installed = GetInstalledManifest(source.PluginName)?.Version;
-            return PluginCompatibility.TryParseVersion(tag, out var released) &&
-                   PluginCompatibility.TryParseVersion(installed, out var current) &&
-                   current >= released;
+            return !string.IsNullOrEmpty(source.InstalledTag) &&
+                   string.Equals(source.InstalledTag, tag, StringComparison.Ordinal);
         }
 
         private static void OnInstalled(PluginSource source, ReleaseInfo release, string work, PluginUpdateRow row, PluginInstallResult result)
@@ -336,7 +358,7 @@ namespace GameHelper.Plugin
                         PluginUpdatePhase.Done,
                         result.Status == PluginInstallStatus.Installed
                             ? $"{release.Tag}: {result.Message}"
-                            : $"{release.Tag}: restart GameHelper to apply.");
+                            : $"{release.Tag}: restart GameHelper to apply.\n{result.Message}");
                     RequestSave();
                     break;
                 default:

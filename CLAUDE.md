@@ -47,7 +47,7 @@ To author a plugin, copy `Plugins/SamplePluginTemplate/Changeme`. A plugin is ex
 
 - `name`, `version`, `description`, `repository` (GitHub URL — auto-adds the plugin to the update list), `gameHelper: { min, max }` (min inclusive, max may use `*`, e.g. `3.*`; empty = unbounded).
 - A new release = a GitHub release whose **tag** is newer than the installed version; its first archive asset (.zip, .7z, .rar, .tar.gz, .tgz, .tar) is installed (GitHub's auto "Source code" archives are not assets). Compatibility is read from `plugin.json` at the tag (raw URL), falling back to the one in the archive. Incompatible plugins are only marked `(!)`, never blocked.
-- Install = unload the plugin's ALC, copy files (keeping `config/`), reload; locked files are staged and applied on next start.
+- Install = unload the plugin's ALC, then a directory swap (`Plugin/PManager.Install.cs`): the new version is assembled in `PluginInstallWork/` with the old `config/` (the only folder that survives an update — plugins must keep user data there), the old directory becomes a backup, the new one is moved in and loaded; if it fails to load, the backup is restored. Files still locked → staged in `PendingPluginUpdates/` and swapped in on next start. Limits: 200 MB download, 1 GB / 10 000 files unpacked. A release whose plugin name differs from the installed one is refused.
 - `Plugins/Directory.Build.targets` stamps an empty `gameHelper.min` with the current `GameHelper.csproj` `<Version>`, copies `plugin.json` to the output, and provides `dotnet build -c Release -t:PackPlugin` → `bin/<Name>-<version>.zip` (no `config/`, no `.pdb`). See `Plugins/SamplePluginTemplate/README.md`.
 
 ## Localization
