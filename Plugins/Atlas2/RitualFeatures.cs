@@ -348,9 +348,9 @@ namespace Atlas2
         // ritualLineToggleNode: panel+X -> +0x1b0 -> +0x3ca8 -> vector [+0x418 begin, +0x420 end],
         // stride 0x28 (10 int32): stat id @ +0x00, value @ +0x08. Gates the reservoir pool and gives
         // the line length (5 + map_ritual_rite_additional_maps, runtime stat id 0x6685).
-        // The first hop is a UiElement field shifted from 0x320 to 0x308 in 0.5.5. Probe both
-        // layouts and accept only a vector whose byte span is a whole number of 0x28 entries.
-        private static readonly int[] RitualStatsBaseOffsets = { 0x308, 0x320 };
+        // 1.0.0c: both Ritual selection handlers load panel + 0x310 before following +0x1B0.
+        // Keep the previous layouts as fallbacks for older clients.
+        private static readonly int[] RitualStatsBaseOffsets = { 0x310, 0x308, 0x320 };
 
         private static Dictionary<int, int> ReadRitualStats(IntPtr panel)
         {

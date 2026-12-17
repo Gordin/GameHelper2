@@ -13,6 +13,8 @@ from your own plugins via `Core.*`.
 - Restored **Atlas2** graph connections and route drawing for **PoE2 1.0.0c**.
 - Updated **Atlas2** Ritual predictions to read the current candidate table,
   line ID, and both pending and committed nodes.
+- Fixed an empty path list in the **Atlas2** Head of the King planner by
+  restoring access to Ritual stats.
 - Updated **LootValue** to find the Ritual reward grid in its new UI location.
 
 ## [3.0.7] - 2026-12-16
