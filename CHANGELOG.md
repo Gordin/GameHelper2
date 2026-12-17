@@ -6,6 +6,15 @@ Path of Exile 2. Game patch numbers in the entries refer to the targeted game ve
 Sections marked **For plugin devs** describe newly exposed APIs you can read
 from your own plugins via `Core.*`.
 
+## [3.0.8] - 2026-12-17
+
+### Fixed
+
+- Restored **Atlas2** graph connections and route drawing for **PoE2 1.0.0c**.
+- Updated **Atlas2** Ritual predictions to read the current candidate table,
+  line ID, and both pending and committed nodes.
+- Updated **LootValue** to find the Ritual reward grid in its new UI location.
+
 ## [3.0.7] - 2026-12-16
 
 ### Fixed
