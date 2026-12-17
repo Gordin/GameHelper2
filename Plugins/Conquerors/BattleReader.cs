@@ -220,18 +220,44 @@ namespace Conquerors
             return int.TryParse(new string(text.Where(char.IsAsciiDigit).ToArray()), out var n) ? n : 0;
         }
 
-        private static FormationLayout ReadLayout(nint controller, string name, int requiredPower, int gridWidth)
+        private static FormationLayout ReadLayout(string name, int requiredPower, int gridWidth, params ReadOnlySpan<nint> controllers)
         {
-            if (Core.Process.TryRead<nint>(controller + SelectedMissionOffset, out var address) &&
-                address != 0 && Core.Process.TryRead<MissionRow>(address, out var mission) &&
-                mission.Rows == 2 && mission.Columns is >= 2 and <= 4 && mission.RequiresSiege <= 1 &&
-                (mission.RequiredPower == 0 || requiredPower == 0 || mission.RequiredPower == requiredPower) &&
-                (Text(mission.Name) is not { Length: > 0 } title || title == name))
+            foreach (var controller in controllers)
             {
-                return new FormationLayout(mission.Columns, mission.RequiresSiege == 1 && mission.Columns >= 3);
+                if (controller != 0 &&
+                    Core.Process.TryRead<nint>(controller + SelectedMissionOffset, out var address) &&
+                    address != 0 && Core.Process.TryRead<MissionRow>(address, out var mission) &&
+                    mission.Rows == 2 && mission.Columns is >= 2 and <= 4 && mission.RequiresSiege <= 1 &&
+                    (mission.RequiredPower == 0 || requiredPower == 0 || mission.RequiredPower == requiredPower) &&
+                    (Text(mission.Name) is not { Length: > 0 } title || string.Equals(title, name, StringComparison.OrdinalIgnoreCase)))
+                {
+                    return new FormationLayout(mission.Columns, mission.RequiresSiege == 1 && mission.Columns >= 3);
+                }
             }
 
             return new FormationLayout(gridWidth, false);
+        }
+
+        private static Enemy? BuildEnemy(
+            string name,
+            Card[] cards,
+            int required,
+            int shown,
+            int width,
+            FormationLayout layout)
+        {
+            if (name.Length == 0) return null;
+            // Row II is above row I. Corrupted Hamlet still has eight UI children,
+            // with columns 3 and 4 hidden at the end of each row.
+            var slots = new Stack?[8];
+            for (var column = 0; column < Math.Min(width, layout.Columns); column++)
+            {
+                slots[column] = cards[width + column].Stack;
+                slots[4 + column] = cards[column].Stack;
+            }
+
+            var enemy = new Enemy(name, slots, required) { Layout = layout };
+            return enemy.Power > 0 && (shown == 0 || shown == enemy.Power) ? enemy : null;
         }
 
         private Enemy? ReadEnemy(UiElementBase? controller)
@@ -245,20 +271,30 @@ namespace Conquerors
 
             var name = UiElementBase.ReadLabelText(panel[1]?[2]?.Address ?? 0);
             var required = Number(body?[1]?[2]?[1]?[1]);
-            var width = cards.Length / 2;
-            var layout = ReadLayout(controller.Address, name, required, width);
-            // Row II is above row I. Corrupted Hamlet still has eight UI children,
-            // with columns 3 and 4 hidden at the end of each row.
-            var slots = new Stack?[8];
-            for (var column = 0; column < Math.Min(width, layout.Columns); column++)
-            {
-                slots[column] = cards[width + column].Stack;
-                slots[4 + column] = cards[column].Stack;
-            }
-
-            var enemy = new Enemy(name, slots, required) { Layout = layout };
             var shown = Number(body?[2]?[0]?[0]?[2]);
-            return name.Length > 0 && enemy.Power > 0 && (shown == 0 || shown == enemy.Power) ? enemy : null;
+            var width = cards.Length / 2;
+            var layout = ReadLayout(name, required, width, controller.Address);
+            return BuildEnemy(name, cards, required, shown, width, layout);
+        }
+
+        private Enemy? ReadAtlasEnemy(UiElementBase popup)
+        {
+            var panel = popup[1];
+            if (panel is not { IsVisible: true }) return null;
+            var body = panel[25];
+            if (body is not { IsVisible: true } || body[2] is not { IsVisible: true } gridParent) return null;
+            var cards = this.ReadCards(gridParent[0]);
+            if (cards == null) return null;
+
+            var name = panel[0] is { IsVisible: true } title ? UiElementBase.ReadLabelText(title.Address) : string.Empty;
+            var required = Number(body[3]?[2]?[0]?[1]);
+            var shown = Number(body[1]?[0]?[0]?[2]);
+            var width = cards.Length / 2;
+            // PoE2 1.0.0c renders the Siege Weapon requirement row at body[3][1][0] when siege is required.
+            var layout = ReadLayout(name, required, width, popup.Address, panel.Address, body.Address);
+            if (!layout.RequiresSiege && body[3]?[1] is { IsVisible: true } siege && siege[0]?.IsVisible == true && width >= 3)
+                layout = layout with { RequiresSiege = true };
+            return BuildEnemy(name, cards, required, shown, width, layout);
         }
 
         public Battle? Read(ImportantUiElements ui, UiElementBase map, bool pinned)
@@ -268,8 +304,9 @@ namespace Conquerors
             var enemy = this.ReadEnemy(missions[0]);
             // Completed missions only expose the tooltip. Prefer an explicit
             // selection if the mouse happens to cross another map icon.
+            // Atlas (Endgame) encounters open in map[20][1] instead of map[15][0].
             if (enemy == null && map[20] is { IsVisible: true } tooltip)
-                enemy = this.ReadEnemy(tooltip[2]);
+                enemy = this.ReadEnemy(tooltip[2]) ?? this.ReadAtlasEnemy(tooltip);
             if (!Core.Process.TryRead<nint>(ui.Address + ArmyPanelOffset, out var address)) return null;
             var selector = ui.GetPanelAt(address);
             var editing = selector?.IsVisible == true;
