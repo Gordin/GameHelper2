@@ -16456,7 +16456,7 @@ namespace GameHelper.RemoteEnums
         virtual_chaos_damage_over_time_heals = 16445 + 1,
         recover_maximum_life_on_enemy_killed_chance_percentage = 16446 + 1,
         consume_nearby_corpse_every_3_seconds_to_recover_percentage_maximum_life = 16447 + 1,
-        recover_4_life_per_x_life_regeneration_per_minute_every_4_seconds = 16448 + 1,
+        recover_4_life_per_30_life_regeneration_per_minute_every_4_seconds = 16448 + 1,
         minions_accuracy_is_equal_to_yours = 16449 + 1,
         main_hand_accuracy_override_from_minion_parent = 16450 + 1,
         off_hand_accuracy_override_from_minion_parent = 16451 + 1,
@@ -30157,6 +30157,8 @@ namespace GameHelper.RemoteEnums
         is_redbladeforge_statset = 30146 + 1,
         from_table_monster_dropped_item_rarity_positive_percentage_final = 30147 + 1,
         object_inherent_additional_base_culling_strike_threshold = 30148 + 1,
+        active_skill_unscalable_area_of_effect_radius = 30149 + 1,
+        poison_on_ambushing_hit = 30150 + 1,
 #pragma warning restore CS1591, SA1602
     }
 }

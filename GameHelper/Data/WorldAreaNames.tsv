@@ -343,7 +343,7 @@ IncursionHub	Vaal Ruins
 IncursionHubEndgame	Vaal Ruins
 IncursionTemple	Atziri's Temple
 IncursionTemplePresent	Lost Temple
-MapAcademy	Academy
+MapAcademy	Epitaph
 MapAlpineRidge	Alpine Ridge
 MapAmphitheatre	Amphitheatre
 MapArchives	Archives
@@ -361,7 +361,7 @@ MapBloodwood	Bloodwood
 MapBloomingField	Blooming Field
 MapBluff	Bluff
 MapBurialBog	Burial Bog
-MapCabaret	Seepage
+MapCabaret	Cabaret
 MapCaldera	Caldera
 MapCanyon	Canyon
 MapCatacombs	Catacombs
@@ -372,7 +372,7 @@ MapChasm	Chasm
 MapChateau	Chateau
 MapCircuit	Circuit
 MapCliffside	Cliffside
-MapCloister	Hidden Grotto
+MapCloister	Cloister
 MapCreek	Creek
 MapCrimsonShores	Crimson Shores
 MapCrossing	Crossing
@@ -381,10 +381,10 @@ MapDecay	Decay
 MapDeforestation	Deforestation
 MapDerelictMansion	Derelict Mansion
 MapDeserted	Deserted
-MapDivineHeights	Divine Heights
+MapDivineHeights	Lofty Summit
 MapDocks	Docks
 MapDomes	Domes
-MapDomicile	Bastille
+MapDomicile	Domicile
 MapEpitaph	Epitaph
 MapExcavation	Digsite
 MapFetid	Fetid
@@ -393,7 +393,7 @@ MapForge	Forge
 MapFortress	Fortress
 MapFrozenFalls	Frozen Falls
 MapGeode	Geode
-MapGhetto	Blooming Field
+MapGhetto	Ghetto
 MapGreenhouse	Greenhouse
 MapGrimhaven	Grimhaven
 MapHeadland	Headland
@@ -413,15 +413,15 @@ MapHive	Hive
 MapIceCave	Ice Cave
 MapInferno	Inferno
 MapKarst	Karst
-MapKingdomsEdge	Kingdom's Edge
+MapKingdomsEdge	Deserted
 MapLeaguePortal	The Realmgate
 MapLoftySummit	Lofty Summit
 MapLostTowers	Lost Towers
-MapMarooned	Marooned
+MapMarooned	Sandspit
 MapMarrow	Marrow
-MapMausoleum	Steaming Springs
+MapMausoleum	Mausoleum
 MapMesa	Mesa
-MapMezzanine	Decay
+MapMezzanine	Mezzanine
 MapMineshaft	Mineshaft
 MapMire	Mire
 MapMonument	The Monument
@@ -436,13 +436,13 @@ MapOrbalasCrossing	Orbala's Crossing
 MapOrnateChambers	Ornate Chambers
 MapOutlands	Outlands
 MapOvergrown	Overgrown
-MapOverlook	Overlook
+MapOverlook	Vaal City
 MapPenitentiary	Penitentiary
 MapPit	Pit
 MapPlantation	Plantation
-MapPlaza	Decay
+MapPlaza	Plaza
 MapPort	Port
-MapPrecipice	Precipice
+MapPrecipice	Forge
 MapPrecursorTower	Precursor Tower
 MapPrecursorTowerDesert	Precursor Tower
 MapPrecursorTowerForest	Precursor Tower
@@ -462,7 +462,7 @@ MapSanctuary	Sanctuary
 MapSandspit	Sandspit
 MapSavanna	Savannah
 MapSeepage	Seepage
-MapSeptic	Epitaph
+MapSeptic	Septic
 MapSevenWaters	Confluence
 MapSinkhole	Sinkhole
 MapSinterRift	Sinter Rift
@@ -474,14 +474,14 @@ MapSpring_	Spring
 MapSteamingSprings	Steaming Springs
 MapSteppe	Steppe
 MapStronghold	Stronghold
-MapSuburb	Suburb
+MapSuburb	Necropolis
 MapSulphuricCaverns	Sulphuric Caverns
 MapSump	Sump
 MapSunTemple	Sun Temple
 MapSwampTower	Sinking Spire
 MapSwarm	Swarm
 MapTerrace	Terrace
-MapTrail	Trail
+MapTrail	Creek
 MapTrenches	Trenches
 MapUberBoss_CopperCitadel	The Copper Citadel
 MapUberBoss_CopperCitadel_Quest	The Copper Citadel
@@ -519,7 +519,7 @@ MapUniqueSelenite	The Silent Cave
 MapUniqueUntaintedParadise	Untainted Paradise
 MapUniqueVault	Vaults of Kamasa
 MapUniqueWildwood	The Viridian Wildwood
-MapUrbanPark	Urban Park
+MapUrbanPark	Riverhold
 MapVaalCity	Vaal City
 MapVaalFactory	The Assembly
 MapVaalFoundry	Molten Vault
@@ -528,7 +528,7 @@ MapVaalVillage	Vaal Village
 MapVoidReliquary	The Reliquary Vault
 MapWaywardIsle	Wayward Isle
 MapWetlands	Wetlands
-MapWharf	Port
+MapWharf	Wharf
 MapWillow	Willow
 MapWoodland	Woodland
 Map_HildaCampsite	Hilda's Campsite

@@ -1,6 +1,6 @@
 {
    "MapAcademy":{
-      "name":"Academy",
+      "name":"Epitaph",
       "type":"normal",
       "group":"map",
       "tags":[]
@@ -123,7 +123,7 @@
       ]
    },
    "MapCabaret":{
-      "name":"Seepage",
+      "name":"Cabaret",
       "type":"normal",
       "group":"map",
       "tags":[]
@@ -197,7 +197,7 @@
       ]
    },
    "MapCloister":{
-      "name":"Hidden Grotto",
+      "name":"Cloister",
       "type":"normal",
       "group":"map",
       "tags":[]
@@ -259,7 +259,7 @@
       ]
    },
    "MapDivineHeights":{
-      "name":"Divine Heights",
+      "name":"Lofty Summit",
       "type":"normal",
       "group":"map",
       "tags":[]
@@ -277,7 +277,7 @@
       "tags":[]
    },
    "MapDomicile":{
-      "name":"Bastille",
+      "name":"Domicile",
       "type":"normal",
       "group":"map",
       "tags":[]
@@ -332,7 +332,7 @@
       ]
    },
    "MapGhetto":{
-      "name":"Blooming Field",
+      "name":"Ghetto",
       "type":"normal",
       "group":"map",
       "tags":[]
@@ -458,7 +458,7 @@
       ]
    },
    "MapKingdomsEdge":{
-      "name":"Kingdom's Edge",
+      "name":"Deserted",
       "type":"normal",
       "group":"map",
       "tags":[]
@@ -486,7 +486,7 @@
       ]
    },
    "MapMarooned":{
-      "name":"Marooned",
+      "name":"Sandspit",
       "type":"normal",
       "group":"map",
       "tags":[]
@@ -499,7 +499,7 @@
       ]
    },
    "MapMausoleum":{
-      "name":"Steaming Springs",
+      "name":"Mausoleum",
       "type":"normal",
       "group":"map",
       "tags":[]
@@ -513,7 +513,7 @@
       ]
    },
    "MapMezzanine":{
-      "name":"Decay",
+      "name":"Mezzanine",
       "type":"normal",
       "group":"map",
       "tags":[
@@ -622,7 +622,7 @@
       ]
    },
    "MapOverlook":{
-      "name":"Overlook",
+      "name":"Vaal City",
       "type":"normal",
       "group":"map",
       "tags":[]
@@ -649,7 +649,7 @@
       ]
    },
    "MapPlaza":{
-      "name":"Decay",
+      "name":"Plaza",
       "type":"normal",
       "group":"map",
       "tags":[]
@@ -662,7 +662,7 @@
       ]
    },
    "MapPrecipice":{
-      "name":"Precipice",
+      "name":"Forge",
       "type":"normal",
       "group":"map",
       "tags":[
@@ -808,7 +808,7 @@
       ]
    },
    "MapSeptic":{
-      "name":"Epitaph",
+      "name":"Septic",
       "type":"normal",
       "group":"map",
       "tags":[]
@@ -891,7 +891,7 @@
       ]
    },
    "MapSuburb":{
-      "name":"Suburb",
+      "name":"Necropolis",
       "type":"normal",
       "group":"map",
       "tags":[]
@@ -940,7 +940,7 @@
       ]
    },
    "MapTrail":{
-      "name":"Trail",
+      "name":"Creek",
       "type":"normal",
       "group":"map",
       "tags":[]
@@ -1215,7 +1215,7 @@
       ]
    },
    "MapUrbanPark":{
-      "name":"Urban Park",
+      "name":"Riverhold",
       "type":"normal",
       "group":"map",
       "tags":[]
@@ -1279,7 +1279,7 @@
       ]
    },
    "MapWharf":{
-      "name":"Port",
+      "name":"Wharf",
       "type":"normal",
       "group":"map",
       "tags":[]

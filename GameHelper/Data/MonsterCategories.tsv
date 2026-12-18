@@ -623,6 +623,7 @@ Metadata/Monsters/CrowBell/CrowBellBossSTANDALONE	2
 Metadata/Monsters/CrowBell/CrowBellBoss_	2
 Metadata/Monsters/CyclopsMiniBoss/CyclopsBoss_	1
 Metadata/Monsters/CyclopsMiniBoss/CyclopsBoss_MAP	1
+Metadata/Monsters/CyclopsMiniBoss/CyclopsBoss_STANDALONE	1
 Metadata/Monsters/CyclopsSpiderBoss/CyclopsSpiderBeast	16
 Metadata/Monsters/CyclopsSpiderBoss/CyclopsSpiderBoss	16
 Metadata/Monsters/CyclopsSpiderBoss/VerisiumNode	8
@@ -724,6 +725,7 @@ Metadata/Monsters/DwarvenPipeCaster/DominatrixMinion	1
 Metadata/Monsters/DwarvenPipeCaster/DwarvenPipeBoss	1
 Metadata/Monsters/DwarvenPipeCaster/DwarvenPipeBossMAP_	1
 Metadata/Monsters/DwarvenPipeCaster/DwarvenPipeBossMovementSmokeClone	1
+Metadata/Monsters/DwarvenPipeCaster/DwarvenPipeBossSTANDALONE_	1
 Metadata/Monsters/DwarvenPipeCaster/DwarvenPipeBossSmokeClone	1
 Metadata/Monsters/DwarvenPipeCaster/SlaveRiderMinion	1
 Metadata/Monsters/EdgeOfCorruptionTadpole/BeastTadpole	18
@@ -761,6 +763,7 @@ Metadata/Monsters/FallenGodMiniboss/FallenGodMinibossChaos	8
 Metadata/Monsters/FallenGodMiniboss/FallenGodMinibossDivine_	8
 Metadata/Monsters/FallenGodMiniboss/FallenGodMinibossExalt	8
 Metadata/Monsters/FallenGodMiniboss/FallenGodMinibossMAP_	16
+Metadata/Monsters/FallenGodMiniboss/FallenGodMinibossSTANDALONE	16
 Metadata/Monsters/FallenGodMiniboss/FallenGodMinibossSanctified	16
 Metadata/Monsters/FallenGodMiniboss/FallenGodMinibossSanctifiedChaos	8
 Metadata/Monsters/FallenGodMiniboss/FallenGodMinibossSanctifiedDivine	8
@@ -956,8 +959,8 @@ Metadata/Monsters/HuhuGrub/HuhuGrubLarvaeSpectre	2
 Metadata/Monsters/HusbandMonster/BloodKnightBossMAP2_	5
 Metadata/Monsters/HusbandMonster/BloodKnightBossMAP_	5
 Metadata/Monsters/HusbandMonster/BloodKnightBossSTANDALONE	5
-Metadata/Monsters/HusbandMonster/ConquerorsBloodKnightBossNonTroop	5
-Metadata/Monsters/HusbandMonster/ConquerorsBloodKnightBoss_	5
+Metadata/Monsters/HusbandMonster/ConquerorsBloodKnightBossNonTroop	1
+Metadata/Monsters/HusbandMonster/ConquerorsBloodKnightBoss_	1
 Metadata/Monsters/HusbandMonster/HusbandMonster	5
 Metadata/Monsters/HusbandMonster/HusbandMonsterApparition	5
 Metadata/Monsters/HusbandMonster/HusbandMonsterCampaignSTANDALONE	5
@@ -1655,6 +1658,7 @@ Metadata/Monsters/MineBat/MineBatDesertCaveSanctumTrial_	2
 Metadata/Monsters/MineBat/MineBatDesertCaveSanctumTrial_NoEmerge	2
 Metadata/Monsters/MinibossFountainStatueMess/FountainStatueBoss	16
 Metadata/Monsters/MinibossFountainStatueMess/FountainStatueBossMAP_	16
+Metadata/Monsters/MinibossFountainStatueMess/FountainStatueBossSTANDALONE	16
 Metadata/Monsters/Mirage/DruidFourMirage	8
 Metadata/Monsters/Mirage/DuelistFourMirage	8
 Metadata/Monsters/Mirage/DuelistReplicateClone	8
@@ -2582,6 +2586,7 @@ Metadata/Monsters/TwilightOrder/TwilightOrderSorceror/TwilightOrderBarrierSegmen
 Metadata/Monsters/TwilightOrder/TwilightOrderSorceror/TwilightOrderClericBarrierSegment	8
 Metadata/Monsters/TwilightOrder/TwilightOrderTenderizer/TwilightOrderTenderizer	1
 Metadata/Monsters/TwilightOrder/TwilightOrderTenderizer/TwilightOrderTenderizerMAP_	1
+Metadata/Monsters/TwilightOrder/TwilightOrderTenderizer/TwilightOrderTenderizerSTANDALONE	1
 Metadata/Monsters/TwilightOrder/TwilightOrderTenderizerTwin/TwilightOrderTenderizerTwinSIEGE	1
 Metadata/Monsters/TwilightOrderBellBearer/TwilightOrderBellBearer	1
 Metadata/Monsters/TwilightOrderCleric/TwilightOrderCleric	1
@@ -2607,6 +2612,7 @@ Metadata/Monsters/TwilightOrderExecratus/ExecratusSpearwoman/ExecratusSpear	1
 Metadata/Monsters/TwilightOrderExecratus/ExecratusSpearwoman/ExecratusSpearSIEGE	1
 Metadata/Monsters/TwilightOrderHighPriest/TwilightOrderHighPriestBoss	1
 Metadata/Monsters/TwilightOrderHighPriest/TwilightOrderHighPriestBossMAP_	1
+Metadata/Monsters/TwilightOrderHighPriest/TwilightOrderHighPriestBossSTANDALONE	1
 Metadata/Monsters/TwilightOrderSoldiers/TwilightOrderAssassin	1
 Metadata/Monsters/TwilightOrderSoldiers/TwilightOrderAssassinClone	1
 Metadata/Monsters/TwilightOrderSoldiers/TwilightOrderAssassinPatrolWET	1
