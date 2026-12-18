@@ -163,9 +163,25 @@ namespace Conquerors
             return this.types[address] = troop;
         }
 
+        private static bool IsFormation(UiElementBase? grid) => grid?.TotalChildrens is 4 or 6 or 8;
+
+        private static UiElementBase? FindMissions(UiElementBase map)
+        {
+            // The mission layer moves among the map's children (15 or 18 on observed layouts).
+            // Identify it by the army bar, which remains present even without a selection.
+            for (var i = 0; i < map.TotalChildrens; i++)
+            {
+                if (map[i] is { TotalChildrens: >= 4, IsVisible: true } layer &&
+                    IsFormation(layer[3]?[1]))
+                    return layer;
+            }
+
+            return null;
+        }
+
         private Card[]? ReadCards(UiElementBase? grid, bool reserve = false)
         {
-            if (grid == null || (reserve ? grid.TotalChildrens > 256 : grid.TotalChildrens is not (4 or 6 or 8))) return null;
+            if (grid == null || (reserve ? grid.TotalChildrens > 256 : !IsFormation(grid))) return null;
             var cards = new Card[grid.TotalChildrens];
             for (var i = 0; i < cards.Length; i++)
             {
@@ -240,11 +256,31 @@ namespace Conquerors
             var panel = controller[0];
             if (panel is not { IsVisible: true }) return null;
             var body = panel[0]?[1]?[0]?[0];
-            var cards = this.ReadCards(body?[3]?[0]);
+            if (body == null) return null;
+
+            // Requirements can appear above the power and formation or below both.
+            // Match the sections without relying on localized text or display order.
+            UiElementBase? grid = null;
+            var required = 0;
+            var shown = 0;
+            for (var i = 0; i < body.TotalChildrens; i++)
+            {
+                var section = body[i];
+                if (section is { TotalChildrens: 3 })
+                    required = Number(section[2]?[1]?[1]);
+                else if (section is { TotalChildrens: 1 } && section[0] is { } content)
+                {
+                    if (IsFormation(content))
+                        grid = content;
+                    else if (content[0] is { TotalChildrens: 3 } power)
+                        shown = Number(power[2]);
+                }
+            }
+
+            var cards = this.ReadCards(grid);
             if (cards == null) return null;
 
             var name = UiElementBase.ReadLabelText(panel[1]?[2]?.Address ?? 0);
-            var required = Number(body?[1]?[2]?[1]?[1]);
             var width = cards.Length / 2;
             var layout = ReadLayout(controller.Address, name, required, width);
             // Row II is above row I. Corrupted Hamlet still has eight UI children,
@@ -257,14 +293,13 @@ namespace Conquerors
             }
 
             var enemy = new Enemy(name, slots, required) { Layout = layout };
-            var shown = Number(body?[2]?[0]?[0]?[2]);
             return name.Length > 0 && enemy.Power > 0 && (shown == 0 || shown == enemy.Power) ? enemy : null;
         }
 
         public Battle? Read(ImportantUiElements ui, UiElementBase map, bool pinned)
         {
-            var missions = map[15];
-            if (missions is not { IsVisible: true }) return null;
+            var missions = FindMissions(map);
+            if (missions == null) return null;
             var enemy = this.ReadEnemy(missions[0]);
             // Completed missions only expose the tooltip. Prefer an explicit
             // selection if the mouse happens to cross another map icon.
