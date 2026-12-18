@@ -207,6 +207,11 @@ namespace LootValue
             ImGui.Checkbox(this.PluginText.Label("settings.show_ritual_overlay", "Show value over Ritual rewards", "LootValueShowRitualOverlay"), ref this.Settings.ShowRitualOverlay);
             ImGui.Checkbox(this.PluginText.Label("settings.show_currency_exchange_overlay", "Show owned-stack values in Currency Exchange", "LootValueShowCurrencyExchangeOverlay"), ref this.Settings.ShowCurrencyExchangeOverlay);
             ImGui.Checkbox(this.PluginText.Label("settings.show_runeshape_overlay", "Show reward values in Expedition Runeshape Combinations", "LootValueShowRuneshapeOverlay"), ref this.Settings.ShowRuneshapeOverlay);
+            ImGui.Indent();
+            ImGui.BeginDisabled(!this.Settings.ShowRuneshapeOverlay);
+            ImGui.Checkbox(this.PluginText.Label("settings.highlight_best_runeshape_reward", "Highlight the most valuable reward", "LootValueHighlightBestRuneshapeReward"), ref this.Settings.HighlightBestRuneshapeReward);
+            ImGui.EndDisabled();
+            ImGui.Unindent();
             ImGui.Checkbox(this.PluginText.Label("settings.hide_when_game_unfocused", "Hide values when game is not focused", "LootValueHideWhenGameUnfocused"), ref this.Settings.HideWhenGameInBackground);
             ImGui.Checkbox(this.PluginText.Label("settings.hide_slot_prices_on_hover", "Hide item-panel values while hovering an item", "LootValueHideSlotPricesOnHover"), ref this.Settings.HideSlotPricesOnHover);
             ImGui.Checkbox(this.PluginText.Label("settings.reveal_unidentified_uniques", "Reveal unidentified uniques (by art)", "LootValueRevealUnidentifiedUniques"), ref this.Settings.RevealUnidentifiedUniques);

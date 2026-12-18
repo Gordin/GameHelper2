@@ -1,4 +1,4 @@
-// <copyright file="LootValueSettings.cs" company="None">
+﻿// <copyright file="LootValueSettings.cs" company="None">
 // Copyright (c) None. All rights reserved.
 // </copyright>
 
@@ -29,6 +29,9 @@ namespace LootValue
 
         /// <summary>Draw reward values in the Expedition Runeshape Combinations panel.</summary>
         public bool ShowRuneshapeOverlay = true;
+
+        /// <summary>Outline the most valuable visible reward in the Runeshape Combinations panel.</summary>
+        public bool HighlightBestRuneshapeReward = true;
 
         /// <summary>Hide all value overlays while the game is not the foreground window.</summary>
         public bool HideWhenGameInBackground = true;

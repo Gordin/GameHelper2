@@ -31,7 +31,7 @@ namespace LootValue
         private static readonly TimeSpan RuneshapeSearchInterval = TimeSpan.FromSeconds(3);
         private static readonly TimeSpan RuneshapeErrorPause = TimeSpan.FromSeconds(60);
 
-        private readonly List<ExchangePriceLabel> cachedRuneshapeLabels = new();
+        private readonly List<RuneshapeLabel> cachedRuneshapeLabels = new();
         private IntPtr runeshapeRowsAddress = IntPtr.Zero;
         private DateTime nextRuneshapeScanUtc = DateTime.MinValue;
         private DateTime nextRuneshapeSearchUtc = DateTime.MinValue;
@@ -80,9 +80,20 @@ namespace LootValue
             var drawList = ImGui.GetBackgroundDrawList();
             var font = ImGui.GetFont();
             var baseSize = ImGui.GetFontSize();
+            var bestColor = ImGui.ColorConvertFloat4ToU32(this.Settings.HighlightColor);
             foreach (var label in this.cachedRuneshapeLabels)
             {
-                this.DrawValueLabel(drawList, font, baseSize, label.Position, label.Text, label.Color, label.Highlight);
+                var best = label.Best && this.Settings.HighlightBestRuneshapeReward;
+                var highlight = label.Highlight || best;
+                var color = best ? bestColor : label.Color;
+                if (best)
+                {
+                    drawList.AddRect(label.RowPos - new Vector2(2f, 2f), label.RowPos + label.RowSize + new Vector2(2f, 2f), bestColor, 4f, ImDrawFlags.None, 2.5f);
+                }
+
+                var fontSize = highlight ? this.Settings.HighlightFontSize : this.Settings.FontSize;
+                var position = new Vector2(label.RowPos.X + label.RowSize.X + 8f, label.RowPos.Y + (label.RowSize.Y * 0.5f) - (fontSize * 0.5f));
+                this.DrawValueLabel(drawList, font, baseSize, position, label.Text, color, highlight);
             }
         }
 
@@ -119,10 +130,20 @@ namespace LootValue
                 var centerY = rowPos.Y + (rowSize.Y * 0.5f);
                 if (viewportOk && (centerY < viewportPos.Y || centerY > viewportPos.Y + viewportSize.Y)) continue;
                 if (!this.TryPriceNamedStack(row.Name, row.Count, out var text, out var color, out var highlight, applyMinValue: false)) continue;
+                var price = PoeNinjaPriceFetcher.GetPrice(row.Name);
+                var (exValue, _) = PoeNinjaPriceFetcher.GetDisplayPrice(new PoeNinjaPrice { PriceChaos = (price?.PriceChaos ?? 0) * row.Count }, 1);
+                this.cachedRuneshapeLabels.Add(new RuneshapeLabel(rowPos, rowSize, text, color, highlight, exValue));
+            }
 
-                var fontSize = highlight ? this.Settings.HighlightFontSize : this.Settings.FontSize;
-                var position = new Vector2(rowPos.X + rowSize.X + 8f, centerY - (fontSize * 0.5f));
-                this.cachedRuneshapeLabels.Add(new ExchangePriceLabel(position, text, color, highlight));
+            // Mark the most valuable visible reward (ties all get marked).
+            if (this.cachedRuneshapeLabels.Count > 0)
+            {
+                var max = this.cachedRuneshapeLabels.Max(l => l.ExValue);
+                for (var i = 0; i < this.cachedRuneshapeLabels.Count; i++)
+                {
+                    var label = this.cachedRuneshapeLabels[i];
+                    if (max > 0 && label.ExValue >= max - 1e-6) this.cachedRuneshapeLabels[i] = label with { Best = true };
+                }
             }
         }
 
@@ -225,5 +246,10 @@ namespace LootValue
         }
 
         private readonly record struct RuneshapeRow(IntPtr Row, int Count, string Name);
+
+        private readonly record struct RuneshapeLabel(Vector2 RowPos, Vector2 RowSize, string Text, uint Color, bool Highlight, double ExValue)
+        {
+            public bool Best { get; init; }
+        }
     }
 }
