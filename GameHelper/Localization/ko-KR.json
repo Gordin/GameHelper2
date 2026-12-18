@@ -34,6 +34,8 @@
   "settings.plugin.column.enable": "할 수 있게 하다",
   "settings.plugin.status.active": "활동적인",
   "settings.plugin.status.off": "끄다",
+  "settings.plugin.status.restart": "다시 시작",
+  "settings.plugin.restart_banner": "업데이트를 완료하려면 GameHelper를 다시 시작하세요: {0}",
   "settings.tabs.plugins_with_updates": "플러그인 (업데이트 {0}개)",
   "settings.plugin.column.version": "버전",
   "settings.plugin.column.updates": "업데이트",

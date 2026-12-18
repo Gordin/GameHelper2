@@ -34,6 +34,8 @@
   "settings.plugin.column.enable": "Давать возможность",
   "settings.plugin.status.active": "Активный",
   "settings.plugin.status.off": "Выключенный",
+  "settings.plugin.status.restart": "Перезапуск",
+  "settings.plugin.restart_banner": "Перезапустите GameHelper, чтобы завершить обновление: {0}",
   "settings.tabs.plugins_with_updates": "Плагины (обновлений: {0})",
   "settings.plugin.column.version": "Версия",
   "settings.plugin.column.updates": "Обновления",

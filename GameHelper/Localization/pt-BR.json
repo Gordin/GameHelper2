@@ -34,6 +34,8 @@
   "settings.plugin.column.enable": "Habilitar",
   "settings.plugin.status.active": "Ativo",
   "settings.plugin.status.off": "Desligado",
+  "settings.plugin.status.restart": "Reiniciar",
+  "settings.plugin.restart_banner": "Reinicie o GameHelper para concluir a atualização: {0}",
   "settings.tabs.plugins_with_updates": "Plug-ins ({0} atualizações)",
   "settings.plugin.column.version": "Versão",
   "settings.plugin.column.updates": "Atualizações",

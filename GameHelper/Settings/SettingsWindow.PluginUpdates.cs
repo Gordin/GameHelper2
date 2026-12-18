@@ -143,13 +143,78 @@ namespace GameHelper.Settings
             ImGui.Unindent();
         }
 
-        /// <summary>Sources whose plugin is not loaded (never installed, or waiting for a restart).</summary>
+        /// <summary>
+        ///     Sources whose plugin is not installed. A plugin waiting for a restart is installed (its files are
+        ///     in place) and is listed on the Installed tab instead.
+        /// </summary>
         private static PluginSource[] GetUninstalledPluginSources()
         {
             var loaded = new HashSet<string>(PManager.Plugins.Select(p => p.Name), StringComparer.OrdinalIgnoreCase);
             return PluginUpdateService.Sources
-                                      .Where(s => string.IsNullOrEmpty(s.PluginName) || !loaded.Contains(s.PluginName))
+                                      .Where(s => string.IsNullOrEmpty(s.PluginName) ||
+                                                  (!loaded.Contains(s.PluginName) && !PManager.IsPendingRestart(s.PluginName)))
                                       .ToArray();
+        }
+
+        /// <summary>Plugins whose new files are in place but that load only at the next start (not loaded now).</summary>
+        private static string[] GetPendingRestartPluginNames()
+        {
+            if (PManager.PendingRestartPlugins.Count == 0)
+            {
+                return Array.Empty<string>();
+            }
+
+            var loaded = new HashSet<string>(PManager.Plugins.Select(p => p.Name), StringComparer.OrdinalIgnoreCase);
+            return PManager.PendingRestartPlugins
+                           .Where(n => !loaded.Contains(n))
+                           .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
+                           .ToArray();
+        }
+
+        /// <summary>An Installed-tab row for a plugin waiting for a restart: no settings, no enable switch.</summary>
+        private static void DrawPendingRestartRow(string pluginName)
+        {
+            var source = PluginUpdateService.FindSourceForPlugin(pluginName);
+            ImGui.TableNextRow();
+            ImGui.PushID("pending_" + pluginName);
+            ImGui.TableNextColumn();
+            ImGui.AlignTextToFramePadding();
+            ImGui.TextUnformatted(pluginName);
+
+            ImGui.TableNextColumn();
+            ImGui.AlignTextToFramePadding();
+            if (string.IsNullOrWhiteSpace(source?.Description))
+            {
+                ImGui.TextDisabled("-");
+            }
+            else
+            {
+                ImGui.TextUnformatted(source!.Description);
+            }
+
+            ImGui.TableNextColumn();
+            ImGui.AlignTextToFramePadding();
+            ImGui.TextUnformatted(string.IsNullOrEmpty(source?.InstalledTag) ? "-" : source!.InstalledTag);
+
+            ImGui.TableNextColumn();
+            if (source != null)
+            {
+                DrawPluginSourceCell(source, installed: true);
+            }
+            else
+            {
+                ImGui.AlignTextToFramePadding();
+                ImGui.TextColored(
+                    UpdateAvailableColor,
+                    L.F("settings.plugin.updates.st_restart_pending", "restart GameHelper to load {0}", pluginName));
+            }
+
+            ImGui.TableNextColumn();
+            ImGui.AlignTextToFramePadding();
+            ImGui.TextColored(UpdateAvailableColor, L.T("settings.plugin.status.restart", "Restart"));
+
+            ImGui.TableNextColumn();
+            ImGui.PopID();
         }
 
         private static int CountUninstalledPluginSources() => GetUninstalledPluginSources().Length;

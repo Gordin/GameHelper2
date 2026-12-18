@@ -34,6 +34,8 @@
   "settings.plugin.column.enable": "有効にする",
   "settings.plugin.status.active": "アクティブ",
   "settings.plugin.status.off": "オフ",
+  "settings.plugin.status.restart": "再起動",
+  "settings.plugin.restart_banner": "更新を完了するには GameHelper を再起動してください: {0}",
   "settings.tabs.plugins_with_updates": "プラグイン（更新 {0} 件）",
   "settings.plugin.column.version": "バージョン",
   "settings.plugin.column.updates": "更新",

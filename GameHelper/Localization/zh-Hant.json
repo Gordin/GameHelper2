@@ -34,6 +34,8 @@
   "settings.plugin.column.enable": "啟用",
   "settings.plugin.status.active": "啟用",
   "settings.plugin.status.off": "關閉",
+  "settings.plugin.status.restart": "重新啟動",
+  "settings.plugin.restart_banner": "重新啟動 GameHelper 以完成更新：{0}",
   "settings.tabs.plugins_with_updates": "插件（{0} 個更新）",
   "settings.plugin.column.version": "版本",
   "settings.plugin.column.updates": "更新",
