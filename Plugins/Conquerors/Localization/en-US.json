@@ -20,7 +20,7 @@
   "status.previous": "Last selected",
   "summary.usable": "Usable power {0:N0}",
   "summary.grid": "Formation 2 × {0}",
-  "summary.siege": "Back 3 reserved for siege",
+  "summary.siege": "Back {0} reserved for siege",
   "summary.required": "Required {0:N0}",
   "summary.suggested": "Suggested {0:N0}",
   "hint.roster": "Open your army to include reserve troops.",

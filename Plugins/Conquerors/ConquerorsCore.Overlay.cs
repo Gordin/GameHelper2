@@ -58,10 +58,10 @@ namespace Conquerors
                 var layout = target.Layout;
                 this.DrawFormation("enemy", target.Slots, null, layout);
                 ImGui.TextUnformatted(this.PluginText.F("summary.grid", "Formation 2 × {0}", layout.Columns));
-                if (layout.RequiresSiege)
+                if (layout.SiegeColumn is int column)
                 {
                     ImGui.SameLine();
-                    ImGui.TextColored(Gold, this.PluginText.T("summary.siege", "Back 3 reserved for siege"));
+                    ImGui.TextColored(Gold, this.PluginText.F("summary.siege", "Back {0} reserved for siege", column));
                 }
 
                 var actual = current.Army.Where((_, i) => layout.CanPlace(i)).Sum(card => card.Stack?.Power ?? 0);

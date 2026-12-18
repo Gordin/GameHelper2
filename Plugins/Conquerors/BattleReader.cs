@@ -34,16 +34,24 @@ namespace Conquerors
     internal sealed record Card(Rect Bounds, Stack? Stack);
 
     // Keep a four-slot stride for both rows, even on smaller battlefields.
-    internal readonly record struct FormationLayout(int Columns, bool RequiresSiege)
+    internal readonly record struct FormationLayout(int Columns, int? SiegeColumn = null)
     {
+        // Columns count from one on the left. Both Picts Ritual battlefields mirror
+        // the catapult placement. Back 2 was observed in the campaign version.
+        public static FormationLayout ForSiege(int columns, string missionId)
+        {
+            var column = missionId is "Conquerors_G3Q3_PictsRitual" or "Conquerors_Picts_Ritual_Endgame" ? 2 : 3;
+            return new FormationLayout(columns, column <= columns ? column : null);
+        }
+
         public bool InGrid(int slot) => slot % 4 < this.Columns;
-        public bool IsSiegeSlot(int slot) => this.RequiresSiege && slot == 6; // Back 3
+        public bool IsSiegeSlot(int slot) => this.SiegeColumn is int column && slot == 4 + (column - 1);
         public bool CanPlace(int slot) => this.InGrid(slot) && !this.IsSiegeSlot(slot);
     }
 
     internal sealed record Enemy(string Name, Stack?[] Slots, int RequiredPower)
     {
-        public FormationLayout Layout { get; init; } = new(4, false);
+        public FormationLayout Layout { get; init; } = new(4);
         public int Power => this.Slots.Sum(s => s?.Power ?? 0);
     }
 
@@ -62,6 +70,7 @@ namespace Conquerors
         [StructLayout(LayoutKind.Explicit, Pack = 1)]
         private struct MissionRow
         {
+            [FieldOffset(0)] public nint Id;
             [FieldOffset(24)] public nint Name;
             [FieldOffset(40)] public byte RequiresSiege;
             [FieldOffset(41)] public int RequiredPower;
@@ -244,10 +253,12 @@ namespace Conquerors
                 (mission.RequiredPower == 0 || requiredPower == 0 || mission.RequiredPower == requiredPower) &&
                 (Text(mission.Name) is not { Length: > 0 } title || title == name))
             {
-                return new FormationLayout(mission.Columns, mission.RequiresSiege == 1 && mission.Columns >= 3);
+                return mission.RequiresSiege == 1
+                    ? FormationLayout.ForSiege(mission.Columns, Text(mission.Id))
+                    : new FormationLayout(mission.Columns);
             }
 
-            return new FormationLayout(gridWidth, false);
+            return new FormationLayout(gridWidth);
         }
 
         private Enemy? ReadEnemy(UiElementBase? controller)

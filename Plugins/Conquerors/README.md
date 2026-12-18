@@ -14,12 +14,12 @@ reserve card shows its destination, counting columns from one on the left.
 Card labels are read-only and do not move troops or start fights.
 
 The planner reads the mission grid before combat, including 2×2 and 2×3
-campaign battles. Unavailable columns and the reserved Back 3 position
-for siege missions do not contribute to usable power. Troops currently in
-those slots remain candidates for other positions. The planner uses a mission
-flag to predict which battles require siege. It reserves Back 3 for all of
-them based on the position verified in Arid Reservoir. The world map does
-not show whether you have placed the siege card on the Battlefield.
+campaign battles. When the mission requires siege, the planner reserves
+**Back 2** for Menacing Ritual Site and its endgame variant, and **Back 3**
+for other siege missions. Unavailable columns and the reserved slot do not
+contribute to usable power. Troops currently in those slots remain candidates
+for other positions. The world map does not show whether you have placed
+the siege card on the Battlefield.
 
 ## Estimates
 
@@ -93,6 +93,12 @@ The world map and Battlefield expose different records. In 1.0, 24 of 53
 ConquerorsMissions rows have the byte at +0x28 set. All 24 use a 2×4 grid.
 Arid Reservoir has this flag, requires 395 power and costs 200 supplies.
 No separate slot coordinates were identified in its world map row.
+
+The internal mission ID at +0x00 identifies two exceptions. Back 2 was
+observed in Menacing Ritual Site (`Conquerors_G3Q3_PictsRitual`). The
+endgame prediction (`Conquerors_Picts_Ritual_Endgame`) is inferred from
+the matching catapult position and orientation in both Act3_PictsRitual
+battlefield graphs.
 
 For comparison during preparation, follow the pointer at ServerData +0x28C0.
 These are diagnostic offsets for the Battlefield screen only.
