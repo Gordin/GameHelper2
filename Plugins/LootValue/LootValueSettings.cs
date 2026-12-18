@@ -27,6 +27,9 @@ namespace LootValue
         /// <summary>Draw owned-stack values in the Currency Exchange item list.</summary>
         public bool ShowCurrencyExchangeOverlay = true;
 
+        /// <summary>Draw reward values in the Expedition Runeshape Combinations panel.</summary>
+        public bool ShowRuneshapeOverlay = true;
+
         /// <summary>Hide all value overlays while the game is not the foreground window.</summary>
         public bool HideWhenGameInBackground = true;
 

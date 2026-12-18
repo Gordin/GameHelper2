@@ -40,6 +40,7 @@
   "settings.show_inventory_overlay": "Show value over inventory items",
   "settings.show_ritual_overlay": "Show value over Ritual rewards",
   "settings.show_currency_exchange_overlay": "Show owned-stack values in Currency Exchange",
+  "settings.show_runeshape_overlay": "Show reward values in Expedition Runeshape Combinations",
   "settings.show_overlay": "Show value over ground items",
   "settings.show_stash_overlay": "Show value over stash items",
   "settings.slot_diagnostics": "Item-panel slot diagnostics",
