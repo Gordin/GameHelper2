@@ -27,6 +27,9 @@ namespace GameHelper.Plugin
         /// <summary>Gets or sets an optional description.</summary>
         public string Description { get; set; } = string.Empty;
 
+        /// <summary>Gets or sets the plugin author from the catalog (empty if unknown).</summary>
+        public string Author { get; set; } = string.Empty;
+
         /// <summary>Gets or sets the installed plugin's directory name (empty until installed or linked).</summary>
         public string PluginName { get; set; } = string.Empty;
 
@@ -180,6 +183,29 @@ namespace GameHelper.Plugin
             Sources.FirstOrDefault(s => string.Equals(s.PluginName, pluginName, StringComparison.OrdinalIgnoreCase));
 
         /// <summary>Reads Plugins/&lt;name&gt;/plugin.json.</summary>
+        /// <summary>
+        ///     Resolves the author to display: catalog/source author, then the installed manifest's, then the
+        ///     release manifest's, then the owner segment of the repository URL. Empty when nothing is known.
+        /// </summary>
+        /// <param name="source">The plugin's source, if any.</param>
+        /// <param name="installedAuthor">The installed plugin.json author, if any.</param>
+        /// <param name="releaseManifest">The already fetched release manifest, if any.</param>
+        /// <returns>The author or an empty string.</returns>
+        internal static string ResolveAuthor(PluginSource? source, string? installedAuthor, PluginManifest? releaseManifest)
+        {
+            foreach (var candidate in new[] { source?.Author, installedAuthor, releaseManifest?.Author })
+            {
+                if (!string.IsNullOrWhiteSpace(candidate))
+                {
+                    return candidate.Trim();
+                }
+            }
+
+            return source != null && GitHubReleases.TryParseRepoUrl(source.Url, out var owner, out _, out _)
+                ? owner.Trim()
+                : string.Empty;
+        }
+
         internal static PluginManifest? GetInstalledManifest(string pluginName) =>
             string.IsNullOrWhiteSpace(pluginName)
                 ? null
@@ -477,6 +503,7 @@ namespace GameHelper.Plugin
                 listed.Add(url);
                 var name = string.IsNullOrWhiteSpace(entry.Name) ? repo : entry.Name.Trim();
                 var description = entry.Description?.Trim() ?? string.Empty;
+                var author = entry.Author?.Trim() ?? string.Empty;
                 var existing = Sources.FirstOrDefault(s => string.Equals(s.Url, url, StringComparison.OrdinalIgnoreCase));
                 if (existing == null)
                 {
@@ -491,10 +518,11 @@ namespace GameHelper.Plugin
                     changed = true;
                 }
 
-                if (existing.FromCatalog && (existing.Name != name || existing.Description != description))
+                if (existing.FromCatalog && (existing.Name != name || existing.Description != description || existing.Author != author))
                 {
                     existing.Name = name;
                     existing.Description = description;
+                    existing.Author = author;
                     changed = true;
                 }
 

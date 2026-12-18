@@ -70,6 +70,7 @@
   "settings.plugin.compat.unknown": "未聲明 GameHelper 版本範圍（plugin.json）。",
   "settings.plugin.conflict.disabled": "已停用 {0}，因為它與 {1} 衝突。",
   "settings.plugin.conflict.tooltip": "無法與下列外掛同時啟用：{0}。啟用其中一個會停用其餘的。",
+  "settings.plugin.by_author": "作者：{0}",
   "settings.plugin.conflict.catalog": "與已安裝的外掛衝突：{0} — 啟用後將停用 {0}。",
   "settings.plugin.compat.malformed": "plugin.json 中的 GameHelper 版本範圍無效：{0}。",
   "settings.status.title": "狀態",

@@ -70,6 +70,7 @@
   "settings.plugin.compat.unknown": "GameHelper 버전 범위가 지정되지 않았습니다 (plugin.json).",
   "settings.plugin.conflict.disabled": "{0}이(가) {1}과(와) 충돌하여 비활성화했습니다.",
   "settings.plugin.conflict.tooltip": "다음 플러그인과 함께 활성화할 수 없습니다: {0}. 하나를 활성화하면 나머지는 비활성화됩니다.",
+  "settings.plugin.by_author": "제작: {0}",
   "settings.plugin.conflict.catalog": "설치된 플러그인과 충돌합니다: {0} — 활성화하면 {0}이(가) 비활성화됩니다.",
   "settings.plugin.compat.malformed": "plugin.json의 GameHelper 버전 범위가 올바르지 않습니다: {0}.",
   "settings.status.title": "상태",

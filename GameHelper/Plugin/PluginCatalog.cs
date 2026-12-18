@@ -31,6 +31,10 @@ namespace GameHelper.Plugin
         /// <summary>Gets or sets a one-line description.</summary>
         [JsonProperty("description")]
         public string Description { get; set; } = string.Empty;
+
+        /// <summary>Gets or sets the plugin author (a single name, optional).</summary>
+        [JsonProperty("author")]
+        public string? Author { get; set; }
     }
 
     /// <summary>

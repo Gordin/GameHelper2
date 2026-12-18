@@ -25,7 +25,8 @@ namespace GameHelper.Plugin
         IPCore Plugin,
         PluginMetadata Metadata,
         PluginAssemblyLoadContext Alc,
-        IReadOnlyList<string>? ManifestConflicts = null);
+        IReadOnlyList<string>? ManifestConflicts = null,
+        string? ManifestAuthor = null);
 
     /// <summary>
     ///     Finds, loads and unloads the plugins.
@@ -322,11 +323,12 @@ namespace GameHelper.Plugin
                         PluginMetadataByName[x.Name] = metadata;
                     }
 
-                    var declared = PluginManifest.TryLoad(PluginDirectoryPath(x.Name))?.Conflicts?
+                    var manifest = PluginManifest.TryLoad(PluginDirectoryPath(x.Name));
+                    var declared = manifest?.Conflicts?
                         .Where(name => !string.IsNullOrWhiteSpace(name))
                         .Select(name => name!.Trim())
                         .ToArray();
-                    return new PluginContainer(x.Name, x.Plugin, metadata, x.Alc, declared ?? Array.Empty<string>());
+                    return new PluginContainer(x.Name, x.Plugin, metadata, x.Alc, declared ?? Array.Empty<string>(), manifest?.Author?.Trim());
                 }).ToList();
 
                 Plugins.AddRange(newContainers);

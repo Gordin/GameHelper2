@@ -70,6 +70,7 @@
   "settings.plugin.compat.unknown": "GameHelper のバージョン範囲が指定されていません（plugin.json）。",
   "settings.plugin.conflict.disabled": "{0} は {1} と競合するため無効にしました。",
   "settings.plugin.conflict.tooltip": "同時に有効にできません：{0}。一方を有効にすると、他方は無効になります。",
+  "settings.plugin.by_author": "作者：{0}",
   "settings.plugin.conflict.catalog": "インストール済みのプラグインと競合します：{0} — 有効にすると {0} が無効になります。",
   "settings.plugin.compat.malformed": "plugin.json の GameHelper バージョン範囲が正しくありません: {0}。",
   "settings.status.title": "状態",

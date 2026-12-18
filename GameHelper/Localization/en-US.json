@@ -70,6 +70,7 @@
   "settings.plugin.compat.unknown": "No GameHelper version range declared (plugin.json).",
   "settings.plugin.conflict.disabled": "Disabled {0} because it conflicts with {1}.",
   "settings.plugin.conflict.tooltip": "Cannot be enabled together with: {0}. Enabling one disables the others.",
+  "settings.plugin.by_author": "by {0}",
   "settings.plugin.conflict.catalog": "Conflicts with installed: {0} — enabling it will disable {0}.",
   "settings.plugin.compat.malformed": "The GameHelper version range in plugin.json is not valid: {0}.",
   "settings.status.title": "Status",

@@ -70,6 +70,7 @@
   "settings.plugin.compat.unknown": "Aucune plage de versions GameHelper déclarée (plugin.json).",
   "settings.plugin.conflict.disabled": "{0} a été désactivé car il est en conflit avec {1}.",
   "settings.plugin.conflict.tooltip": "Ne peut pas être activé en même temps que : {0}. Activer l'un désactive les autres.",
+  "settings.plugin.by_author": "par {0}",
   "settings.plugin.conflict.catalog": "En conflit avec un plugin installé : {0} — l'activer désactivera {0}.",
   "settings.plugin.compat.malformed": "La plage de versions GameHelper dans plugin.json n'est pas valide : {0}.",
   "settings.status.title": "Statut",

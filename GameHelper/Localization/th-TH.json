@@ -70,6 +70,7 @@
   "settings.plugin.compat.unknown": "ไม่ได้ระบุช่วงเวอร์ชัน GameHelper (plugin.json)",
   "settings.plugin.conflict.disabled": "ปิด {0} เนื่องจากขัดแย้งกับ {1}",
   "settings.plugin.conflict.tooltip": "ไม่สามารถเปิดพร้อมกับ: {0} การเปิดตัวหนึ่งจะปิดตัวอื่น",
+  "settings.plugin.by_author": "โดย {0}",
   "settings.plugin.conflict.catalog": "ขัดแย้งกับที่ติดตั้งไว้: {0} — เมื่อเปิดใช้งานจะปิด {0}",
   "settings.plugin.compat.malformed": "ช่วงเวอร์ชัน GameHelper ใน plugin.json ไม่ถูกต้อง: {0}",
   "settings.status.title": "สถานะ",

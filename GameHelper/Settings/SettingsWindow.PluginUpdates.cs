@@ -182,6 +182,12 @@ namespace GameHelper.Settings
                 ImGui.TableNextColumn();
                 ImGui.TextUnformatted(string.IsNullOrWhiteSpace(source.Name) ? RepoLabel(source.Url) : source.Name);
                 ImGui.PushStyleColor(ImGuiCol.Text, ImGuiTheme.TextMuted);
+                var author = PluginUpdateService.ResolveAuthor(source, null, PluginUpdateService.GetRow(source).ReleaseManifest);
+                if (author.Length > 0)
+                {
+                    ImGui.TextUnformatted(L.F("settings.plugin.by_author", "by {0}", author));
+                }
+
                 ImGui.TextUnformatted(source.Url);
                 if (!string.IsNullOrWhiteSpace(source.Description))
                 {

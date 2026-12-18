@@ -7,10 +7,66 @@
       "description": "Atlas overlay: map labels, content search and routes, Expedition, Ritual, hideouts and factions."
     },
     {
+      "repository": "https://github.com/yokkenUA/AutoHotKeyTrigger",
+      "plugin": "AutoHotKeyTrigger",
+      "name": "AutoHotKeyTrigger",
+      "author": "Gordin",
+      "description": "Runs configurable hotkey and autoquit rules from game state conditions."
+    },
+    {
+      "repository": "https://github.com/yokkenUA/HealthBars",
+      "plugin": "HealthBars",
+      "name": "HealthBars",
+      "author": "Gordin",
+      "description": "Draws configurable health and shield bars over monsters and the player."
+    },
+    {
       "repository": "https://github.com/yokkenUA/LootTracker",
       "plugin": "LootTracker",
       "name": "LootTracker",
       "description": "Tracks loot, kills and session value with poe.ninja prices."
+    },
+    {
+      "repository": "https://github.com/yokkenUA/LootValue",
+      "plugin": "LootValue",
+      "name": "LootValue",
+      "author": "Gordin",
+      "description": "Shows market value labels over ground, stash, inventory, Ritual reward, and Currency Exchange items."
+    },
+    {
+      "repository": "https://github.com/yokkenUA/PickupHelper",
+      "plugin": "PickupHelper",
+      "name": "PickupHelper",
+      "author": "Gordin",
+      "description": "Left-clicks the ground item under your cursor when it matches your whitelist, categories, or rarity filter. Never moves the cursor."
+    },
+    {
+      "repository": "https://github.com/yokkenUA/PlayerBuffBar",
+      "plugin": "PlayerBuffBar",
+      "name": "PlayerBuffBar",
+      "author": "MordWraith",
+      "description": "Displays configurable player buff bars, charge icons, and rage status."
+    },
+    {
+      "repository": "https://github.com/yokkenUA/PreloadAlert",
+      "plugin": "PreloadAlert",
+      "name": "PreloadAlert",
+      "author": "Gordin",
+      "description": "Alerts when configured preload metadata appears in the current area."
+    },
+    {
+      "repository": "https://github.com/yokkenUA/Radar",
+      "plugin": "Radar",
+      "name": "Radar",
+      "author": "Gordin",
+      "description": "Draws map, minimap icons, POI markers, and optional paths over the game."
+    },
+    {
+      "repository": "https://github.com/yokkenUA/RitualWispAlert",
+      "plugin": "RitualWispAlert",
+      "name": "RitualWispAlert",
+      "author": "Gordin",
+      "description": "Draws a range circle around active Ritual wisps and changes its color when the player enters the effective range."
     },
     {
       "repository": "https://github.com/yokkenUA/RunecraftHelper",

@@ -23,6 +23,7 @@ repository). It is copied next to your DLL on every build.
   "name": "YourName",
   "version": "1.0.0",
   "description": "What this plugin does, in one line.",
+  "author": "Your Name",
   "repository": "https://github.com/your-name/YourName",
   "gameHelper": {
     "min": "3.0.8",
@@ -36,6 +37,7 @@ repository). It is copied next to your DLL on every build.
 | `name` | Required. Same as the folder / DLL name. |
 | `version` | Your plugin's version. Shown in the plugin list and used to name the release archive. |
 | `description` | Optional, one line. |
+| `author` | Optional, exactly one name (a string). Shown in the plugin list as "by <author>"; without it GameHelper falls back to the owner of the `repository` URL. |
 | `repository` | Your GitHub repository. With it, GameHelper checks your releases for updates even when the user installed the plugin by hand. |
 | `gameHelper.min` | Lowest GameHelper version the plugin works with (inclusive). Leave it as `""` and the first build fills in the version you build against. |
 | `gameHelper.max` | Optional highest version (inclusive). The last part may be `*`: `3.0.*` means any 3.0.x. Leave it out unless you know a newer GameHelper breaks the plugin. |

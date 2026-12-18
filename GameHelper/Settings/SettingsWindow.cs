@@ -353,6 +353,16 @@ namespace GameHelper.Settings
                 ImGui.TableNextColumn();
                 ImGui.AlignTextToFramePadding();
                 ImGui.Text(container.Name);
+                var pluginSource = PluginUpdateService.FindSourceForPlugin(container.Name);
+                var author = PluginUpdateService.ResolveAuthor(
+                    pluginSource,
+                    container.ManifestAuthor,
+                    pluginSource == null ? null : PluginUpdateService.GetRow(pluginSource).ReleaseManifest);
+                if (author.Length > 0 && ImGui.IsItemHovered())
+                {
+                    ImGui.SetTooltip(L.F("settings.plugin.by_author", "by {0}", author));
+                }
+
                 var conflictNames = PManager.GetConflictingPluginNames(container);
                 if (conflictNames.Length > 0)
                 {

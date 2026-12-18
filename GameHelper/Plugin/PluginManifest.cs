@@ -34,6 +34,10 @@ namespace GameHelper.Plugin
         [JsonProperty("description")]
         public string? Description { get; set; }
 
+        /// <summary>Gets or sets the plugin author (a single name).</summary>
+        [JsonProperty("author")]
+        public string? Author { get; set; }
+
         /// <summary>Gets or sets the GitHub repository URL the plugin is released from.</summary>
         [JsonProperty("repository")]
         public string? Repository { get; set; }
