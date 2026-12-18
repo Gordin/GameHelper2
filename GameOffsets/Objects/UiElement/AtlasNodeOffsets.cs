@@ -16,6 +16,8 @@ namespace GameOffsets.Objects.UiElement
         public const int PlayerHideoutOffset = 0x3D8;
         // FUN_140cc0ab0 sets node flag bit 20 and stores the localized Rite-mod text child here.
         public const int RitualModsChildOffset = 0x420;
+        // The inline data overlaps the widget fields, including the atlas-wide grid at +0x348.
+        [FieldOffset(DataOffset)] public AtlasNodeDataOffsets Data;
         [FieldOffset(0x348)] public StdTuple2D<int> GridPosition;
         [FieldOffset(0x388)] public StdVector ContentVector;
         [FieldOffset(0x3A0)] public AtlasBadgeRange BadgeVector;

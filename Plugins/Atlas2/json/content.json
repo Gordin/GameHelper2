@@ -15,6 +15,14 @@
     "IsFlag": true,
     "Show": true
   },
+  "PinnacleMapBoss": {
+    "Label": "Pinnacle Map Boss",
+    "Abbrev": "PB",
+    "BackgroundColor": [ 0.53, 0.19, 0.83, 0.95 ],
+    "FontColor": [ 1.0, 1.0, 1.0, 1.0 ],
+    "IsFlag": true,
+    "Show": true
+  },
   "+1": {
     "Label": "Irradiated",
     "Abbrev": "+1",

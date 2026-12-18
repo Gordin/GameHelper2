@@ -153,7 +153,8 @@
       "type":"normal",
       "group":"map",
       "tags":[
-         "lineage"
+         "lineage",
+         "deadlyboss"
       ]
    },
    "MapCenotes":{
@@ -552,7 +553,8 @@
       "type":"normal",
       "group":"map",
       "tags":[
-         "arbiter"
+         "arbiter",
+         "deadlyboss"
       ]
    },
    "MapMothersoul_Female_Quest":{
@@ -560,7 +562,9 @@
       "type":"normal",
       "group":"map",
       "tags":[
-         "arbiter", "quest"
+         "arbiter",
+         "quest",
+         "deadlyboss"
       ]
    },
    "MapMothersoul_Male":{
@@ -568,7 +572,8 @@
       "type":"normal",
       "group":"map",
       "tags":[
-         "arbiter"
+         "arbiter",
+         "deadlyboss"
       ]
    },
    "MapMothersoul_Male_Quest":{
@@ -576,7 +581,9 @@
       "type":"normal",
       "group":"map",
       "tags":[
-         "arbiter", "quest"
+         "arbiter",
+         "quest",
+         "deadlyboss"
       ]
    },
    "MapNecropolis":{
@@ -957,7 +964,8 @@
       "type":"normal",
       "group":"map",
       "tags":[
-         "arbiter"
+         "arbiter",
+         "deadlyboss"
       ]
    },
    "MapUberBoss_CopperCitadel_Quest":{
@@ -973,6 +981,7 @@
       "type":"normal",
       "group":"map",
       "tags":[
+         "pinnacle"
       ]
    },
    "MapUberBoss_Divinity":{
@@ -980,7 +989,8 @@
       "type":"normal",
       "group":"map",
       "tags":[
-         "traverse"
+         "traverse",
+         "pinnacle"
       ]
    },
    "MapUberBoss_FallenStar":{
@@ -988,7 +998,8 @@
       "type":"normal",
       "group":"map",
       "tags":[
-         "traverse"
+         "traverse",
+         "pinnacle"
       ]
    },
    "MapUberBoss_IronCitadel":{
@@ -996,7 +1007,8 @@
       "type":"normal",
       "group":"map",
       "tags":[
-         "arbiter"
+         "arbiter",
+         "deadlyboss"
       ]
    },
    "MapUberBoss_IronCitadel_Quest":{
@@ -1004,7 +1016,8 @@
       "type":"normal",
       "group":"map",
       "tags":[
-         "quest"
+         "quest",
+         "deadlyboss"
       ]
    },
    "MapUberBoss_JadeCitadel":{
@@ -1012,7 +1025,8 @@
       "type":"normal",
       "group":"map",
       "tags":[
-         "lineage"
+         "lineage",
+         "deadlyboss"
       ]
    },
    "MapUberBoss_Monolith":{
@@ -1020,7 +1034,8 @@
       "type":"normal",
       "group":"map",
       "tags":[
-         "traverse"
+         "traverse",
+         "pinnacle"
       ]
    },
    "MapUberBoss_Ritual":{
@@ -1028,7 +1043,8 @@
       "type":"normal",
       "group":"map",
       "tags":[
-         "traverse"
+         "traverse",
+         "pinnacle"
       ]
    },
    "MapUberBoss_StoneCitadel":{
@@ -1036,7 +1052,8 @@
       "type":"normal",
       "group":"map",
       "tags":[
-         "arbiter"
+         "arbiter",
+         "deadlyboss"
       ]
    },
    "MapUberBoss_StoneCitadel_Quest":{
@@ -1044,7 +1061,8 @@
       "type":"normal",
       "group":"map",
       "tags":[
-         "quest"
+         "quest",
+         "deadlyboss"
       ]
    },
    "MapUniqueCastaway":{
@@ -1163,6 +1181,7 @@
       "type":"unique",
       "group":"map",
       "tags":[
+         "deadlyboss"
       ]
    },
    "MapUniqueReactor_02":{
@@ -1177,6 +1196,7 @@
       "type":"unique",
       "group":"map",
       "tags":[
+         "deadlyboss"
       ]
    },
    "MapUniqueReactor_04":{
@@ -1246,7 +1266,8 @@
       "type":"normal",
       "group":"map",
       "tags":[
-         "lineage"
+         "lineage",
+         "deadlyboss"
       ]
    },
    "MapVaalVillage":{
@@ -1311,7 +1332,9 @@
       "type":"normal",
       "group":"map",
       "tags":[
-         "boss", "ritual"
+         "boss",
+         "ritual",
+         "pinnacle"
       ]
    },
    "ChayulaLeague_Tower":{
@@ -1423,7 +1446,9 @@
       "type":"normal",
       "group":"map",
       "tags":[
-         "boss", "expedition"
+         "boss",
+         "expedition",
+         "deadlyboss"
       ]
     },
    "ExpeditionSubArea_VoranaBoss":{
@@ -1431,7 +1456,9 @@
       "type":"normal",
       "group":"map",
       "tags":[
-         "boss", "expedition"
+         "boss",
+         "expedition",
+         "deadlyboss"
       ]
     },
    "ExpeditionSubArea_OlrothBoss":{
@@ -1439,7 +1466,9 @@
       "type":"normal",
       "group":"map",
       "tags":[
-         "boss", "expedition"
+         "boss",
+         "expedition",
+         "deadlyboss"
       ]
     },
    "ExpeditionSubArea_UhtredBoss":{
@@ -1447,7 +1476,9 @@
       "type":"normal",
       "group":"map",
       "tags":[
-         "boss", "expedition"
+         "boss",
+         "expedition",
+         "deadlyboss"
       ]
     },
    "ExpeditionSubArea_BlackKnightBoss":{

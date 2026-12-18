@@ -67,32 +67,34 @@
         // (map id, biome, completed/accessible state, content badges) is cached and refreshed on
         // an interval instead; each frame we only read the node's UiElementBase for a live screen
         // position (so panning/zoom stay exact) and draw the nodes that are actually on-screen.
-        private struct NodeData
+        private sealed class NodeData
         {
-            public int Index;
-            public IntPtr Address;
-            public StdTuple2D<int> GridPosition;
+            public AtlasMapNode Source;
+            public List<ContentInfo> Flags;
+            public List<ContentInfo> Contents;
+            public int Index => Source.Index;
+            public IntPtr Address => Source.Address;
+            public StdTuple2D<int> GridPosition => Source.GridPosition;
             public List<StdTuple2D<int>> ConnectedGridPositions;
-            public string InternalId;       // internal map id (e.g. "MapUniqueReactor_04"), locale-independent
+            public string InternalId => Source.MapId;       // internal map id (e.g. "MapUniqueReactor_04"), locale-independent
             public string MapName;          // normalized display name
-            public byte BiomeId;
+            public byte BiomeId => Source.BiomeId;
             public AtlasNodeState State;
-            public int BadgeCount;
-            public List<string> RawContents;
-            public List<string> ContentDisplay;    // merged, de-duped MAPPED content names (tokens + badges)
-            public List<string> ContentDisplayAll; // same, but also includes raw hex for unmapped values (debug)
+            public int BadgeCount => Source.BadgeCount;
+            public IReadOnlyList<string> RawContents => Source.ContentNames;
+            public IReadOnlyList<string> ContentDisplay;    // merged, de-duped MAPPED content names (tokens + badges)
+            public IReadOnlyList<string> ContentDisplayAll; // same, but also includes raw hex for unmapped values (debug)
             public List<string> ContentIcons;
             public string Type;             // "normal" or "unique"
             public List<string> Tags;       // e.g. "lineage", "arbiter"
             public bool Drawable;
         }
         private readonly List<NodeData> nodeCache = new();
-        private int cacheFrameCounter = int.MaxValue;   // force refresh on first frame
+        private int cacheFrameCounter;
         private int cachedAtlasCount = -1;
         private const int CacheRefreshFrames = 20;       // rebuild static data ~3×/sec at 60fps
 
-        // Cached routing graph — the node graph doesn't change while the
-        // atlas is open, so rebuild only with the node cache.
+        // Content-only changes can reuse the routing graph and shortest paths.
         private Dictionary<StdTuple2D<int>, List<StdTuple2D<int>>> cachedRouteGraph;
         private HashSet<StdTuple2D<int>> cachedAccessible;
         private Dictionary<StdTuple2D<int>, StdTuple2D<int>> cachedBfsTree;
@@ -143,6 +145,7 @@
 
             LoadBiomeMap();
             LoadContentMap();
+            nodeCache.Clear(); // Categories depend on the loaded content overrides.
         }
 
         public override void SaveSettings()
@@ -410,7 +413,7 @@
 
             if (++cacheFrameCounter >= CacheRefreshFrames || cachedAtlasCount != atlasCount || nodeCache.Count == 0)
             {
-                this.RefreshNodeCache(atlasUi, atlasCount);
+                this.RefreshNodeCache(atlasCount);
                 cacheFrameCounter = 0;
             }
 
@@ -420,27 +423,25 @@
 
             // Screen positions change per frame (panning), but the graph
             // topology is cached with the node cache (~3×/sec).
+            bool ritualLineMode = Read<byte>(atlasUi.Address + PanelLineModeOffset) != 0;
+            bool preview = ritualLineMode && Settings.ShowRitualPrediction;
+            StdTuple2D<int>? hover = null;
+            var mouse = ImGui.GetMousePos();
             var allCenters = new Dictionary<StdTuple2D<int>, Vector2>(nodeCache.Count);
             foreach (var nd in nodeCache)
             {
                 var nu = atlasUi[nd.Index];
                 if (nu == null) continue;
-                allCenters[nd.GridPosition] = nu.Position + nu.Size * 0.5f;
+                var position = nu.Position;
+                var size = nu.Size;
+                allCenters[nd.GridPosition] = position + size * 0.5f;
+                if (preview && hover == null && nd.State == AtlasNodeState.AccessibleNow &&
+                    mouse.X >= position.X && mouse.X <= position.X + size.X &&
+                    mouse.Y >= position.Y && mouse.Y <= position.Y + size.Y && !ritualBlocked.Contains(nd.GridPosition))
+                    hover = nd.GridPosition;
             }
 
-            bool ritualLineMode = Read<byte>(atlasUi.Address + PanelLineModeOffset) != 0;
-            ritualHoverGrid = nodeCache.Where(node => node.State == AtlasNodeState.AccessibleNow)
-                .Select(node => (Node: node, Ui: atlasUi[node.Index]))
-                .Where(entry => entry.Ui != null && ImGui.GetMousePos().X >= entry.Ui.Position.X &&
-                    ImGui.GetMousePos().X <= entry.Ui.Position.X + entry.Ui.Size.X &&
-                    ImGui.GetMousePos().Y >= entry.Ui.Position.Y &&
-                    ImGui.GetMousePos().Y <= entry.Ui.Position.Y + entry.Ui.Size.Y)
-                .Select(entry => (StdTuple2D<int>?)entry.Node.GridPosition).FirstOrDefault();
-            ritualPredictions = ritualLineMode && Settings.ShowRitualPrediction
-                ? BuildRitualPredictions(atlasUi.Address)
-                : EmptyRitualPredictions;
-            if (ritualLineMode && Settings.ShowRitualPlanner)
-                BuildPlannerChains(atlasUi.Address);
+            UpdateRitualLines(ritualLineMode ? atlasUi.Address : IntPtr.Zero, hover);
 
             var towers = new HashSet<string>(
                 Settings.MapGroups
@@ -683,12 +684,10 @@
                     float nextRowTopY = drawPosition.Y + textSize.Y + (4f * uiScale);
                     float rowGap = 4f * uiScale;
 
-                    CategorizeContents(nd.RawContents, MapTags, MapPlain, out var flags, out var contents);
-
                     if (Settings.ShowMapBadges)
-                        DrawSquares(drawList, flags, labelCenterX, ref nextRowTopY, rowGap, uiScale);
+                        DrawSquares(drawList, nd.Flags, labelCenterX, ref nextRowTopY, rowGap, uiScale);
 
-                    DrawSquares(drawList, contents, labelCenterX, ref nextRowTopY, rowGap, uiScale);
+                    DrawSquares(drawList, nd.Contents, labelCenterX, ref nextRowTopY, rowGap, uiScale);
 
                     if (Settings.ShowMapCounts)
                     {
@@ -780,20 +779,37 @@
             }
         }
 
-        // Rebuild the per-node static-data cache (map id / biome / state / content names). This is
-        // the expensive pass (pointer chains + wide-string reads per node), so it runs only on an
-        // interval — not every frame. Positions are NOT cached here; they're read live each frame.
-        private void RefreshNodeCache(UiElementBase atlasUi, int atlasCount)
+        // Incremental refresh inspired by yokkenUA/Atlas (9132769).
+        // Core publishes fresh immutable snapshots. Compare the fields we consume, including
+        // live badge data and links, so a change at the same address still invalidates the cache.
+        private static bool SameRoute(AtlasMapNode a, AtlasMapNode b) =>
+            a.Index == b.Index && a.Address == b.Address && a.MapId == b.MapId &&
+            a.State == b.State && a.GridPosition.Equals(b.GridPosition) &&
+            a.ConnectedGridPositions.SequenceEqual(b.ConnectedGridPositions);
+
+        private static bool SameContent(AtlasMapNode a, AtlasMapNode b) =>
+            a.BiomeId == b.BiomeId && a.BadgeCount == b.BadgeCount &&
+            a.ContentNames.SequenceEqual(b.ContentNames) &&
+            a.BadgeContentIds.SequenceEqual(b.BadgeContentIds) &&
+            a.ContentTokens.SequenceEqual(b.ContentTokens);
+
+        private void RefreshNodeCache(int atlasCount)
         {
-            nodeCache.Clear();
-            hideouts.Clear();
+            int count = 0;
+            bool rebuildRoutes = cachedAtlasCount != atlasCount || nodeCache.Count == 0;
             foreach (var map in Core.States.InGameStateObject.GameUi.AtlasMaps)
             {
                 if (map.Index < 0 || map.Index >= atlasCount)
                     continue;
 
-                if (map.PlayerHideout is { } hideout)
-                    hideouts.Add(new HideoutEntry(map.Index, map.GridPosition, hideout));
+                var previous = count < nodeCache.Count ? nodeCache[count].Source : null;
+                if (previous == null || !SameRoute(previous, map) || previous.PlayerHideout != map.PlayerHideout)
+                    rebuildRoutes = true;
+                else if (SameContent(previous, map))
+                {
+                    count++;
+                    continue;
+                }
 
                 var mapName = NormalizeName(map.DisplayName);
                 var hasGraphIdentity = map.ConnectedGridPositions.Count > 0;
@@ -801,20 +817,18 @@
                 if (string.IsNullOrWhiteSpace(mapName) && hasGraphIdentity)
                     mapName = $"Unknown Map [{map.Index}]";
 
-                nodeCache.Add(new NodeData
+                var display = map.GetContentDisplayNames(includeUnmapped: false);
+                CategorizeContents(map.ContentNames, display, out var flags, out var contents);
+                var node = new NodeData
                 {
-                    Index = map.Index,
-                    Address = map.Address,
-                    GridPosition = map.GridPosition,
+                    Source = map,
+                    Flags = flags,
+                    Contents = contents,
                     ConnectedGridPositions = map.ConnectedGridPositions.ToList(),
-                    InternalId = map.MapId,
                     MapName = mapName,
-                    BiomeId = map.BiomeId,
                     State = ToAtlasNodeState(map.State),
-                    BadgeCount = map.BadgeCount,
-                    RawContents = map.ContentNames.ToList(),
-                    ContentDisplay = map.GetContentDisplayNames(includeUnmapped: false).ToList(),
-                    ContentDisplayAll = map.GetContentDisplayNames(includeUnmapped: true).ToList(),
+                    ContentDisplay = display,
+                    ContentDisplayAll = map.GetContentDisplayNames(includeUnmapped: true),
                     ContentIcons = map.Badges.Concat<object>(map.Effects)
                         .Select(content => content switch
                         {
@@ -826,18 +840,37 @@
                     Type = map.Type ?? "normal",
                     Tags = map.Tags.ToList(),
                     Drawable = drawable,
-                });
+                };
+                if (count < nodeCache.Count) nodeCache[count] = node;
+                else nodeCache.Add(node);
+                count++;
+            }
+
+            if (count < nodeCache.Count)
+            {
+                nodeCache.RemoveRange(count, nodeCache.Count - count);
+                rebuildRoutes = true;
             }
             cachedAtlasCount = atlasCount;
+            if (!rebuildRoutes)
+                return;
 
-            // Rebuild the routing graph + BFS tree. The node topology
-            // doesn't change while the atlas is open, so this runs at
-            // the same cadence as the node cache (~3×/sec at 60 fps).
+            ritualPredSig = null;
+            plannerSig = null;
+            ritualBlocked.Clear();
+            ritualGridNames.Clear();
+            hideouts.Clear();
             cachedRouteGraph = new Dictionary<StdTuple2D<int>, List<StdTuple2D<int>>>();
             cachedAccessible = new HashSet<StdTuple2D<int>>();
             var routingExcluded = new HashSet<StdTuple2D<int>>();
             foreach (var nd in nodeCache)
             {
+                if (BlocksRitual(nd))
+                    ritualBlocked.Add(nd.GridPosition);
+                if (nd.Drawable)
+                    ritualGridNames[nd.GridPosition] = nd.MapName;
+                if (nd.Source.PlayerHideout is { } hideout)
+                    hideouts.Add(new HideoutEntry(nd.Index, nd.GridPosition, hideout));
                 cachedRouteGraph[nd.GridPosition] = nd.ConnectedGridPositions;
                 if (RoutingExcludedMaps.Contains(nd.InternalId))
                     routingExcluded.Add(nd.GridPosition); // never a start/pass-through (still a valid target)
@@ -1349,21 +1382,27 @@
             return Core.States.InGameStateObject.GameUi.RightPanel.IsVisible;
         }
 
-        private static void CategorizeContents(IEnumerable<string> raws,
-            Dictionary<string, ContentInfo> tagMap,
-            Dictionary<string, ContentInfo> plainMap,
+        private static void CategorizeContents(IReadOnlyList<string> raws, IReadOnlyList<string> display,
             out List<ContentInfo> flags,
             out List<ContentInfo> contents)
         {
             flags = [];
             contents = [];
+            // The same boss may be present in both a UI badge and a stat token.
+            // Use the tier resolved by core once, including for token-only nodes.
+            var bossKey = display.Contains("Pinnacle Map Boss") ? "PinnacleMapBoss"
+                : display.Contains("Deadly Map Boss") ? "DeadlyMapBoss"
+                : display.Contains("Powerful Map Boss") ? "PowerfulMapBoss" : null;
+            if (bossKey != null && MapTags.TryGetValue(bossKey, out var boss) && boss.Show)
+                flags.Add(boss);
+
             foreach (var raw in raws)
             {
                 if (string.IsNullOrWhiteSpace(raw))
                     continue;
 
-                var info = MatchContent(NormalizeName(raw), tagMap, plainMap);
-                if (info is null || !info.Show)
+                var info = MatchContent(NormalizeName(raw), MapTags, MapPlain);
+                if (info is null || !info.Show || (bossKey != null && info == MapTags.GetValueOrDefault("PowerfulMapBoss")))
                     continue;
 
                 if (info.IsFlag) flags.Add(info);
@@ -1463,7 +1502,8 @@
         {
             return !node.Tags.Exists(tag => string.Equals(tag, "arbiter", StringComparison.OrdinalIgnoreCase)) &&
                    HasAtlasContent(node, "Corruption") &&
-                   HasAtlasContent(node, "Powerful Map Boss");
+                   (HasAtlasContent(node, "Powerful Map Boss") || node.ContentDisplay.Contains("Deadly Map Boss") ||
+                    node.ContentDisplay.Contains("Pinnacle Map Boss"));
         }
 
         private static ContentInfo MatchContent(string contentName,

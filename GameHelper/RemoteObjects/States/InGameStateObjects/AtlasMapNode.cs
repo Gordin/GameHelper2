@@ -305,6 +305,20 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
         public static string? GetBadgeContentName(uint id) =>
             BadgeContentNames.TryGetValue(id & 0xFFFFu, out var name) ? name : null;
 
+        // Boss tiers in WorldAreaTags.json come from yokkenUA/Atlas maps.json (9132769).
+        // A map's tier refines an existing boss badge/effect. It does not imply a boss
+        // is present. Keep the underlying names, icons and IDs available to consumers.
+        private string? DisplayContentName(string? name)
+        {
+            if (name != "Powerful Map Boss")
+                return name;
+
+            if (this.Tags.Contains("pinnacle"))
+                return "Pinnacle Map Boss";
+
+            return this.Tags.Contains("deadlyboss") ? "Deadly Map Boss" : name;
+        }
+
         /// <summary>
         ///     Returns this node's content as a merged, de-duplicated display list: each badge resolves to
         ///     its content title and each token to its effect text (raw hex when unmapped). Titles
@@ -321,7 +335,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
             var result = new List<string>();
             foreach (var id in this.BadgeContentIds)
             {
-                var name = GetBadgeContentName(id);
+                var name = this.DisplayContentName(GetBadgeContentName(id));
                 if (name == null)
                 {
                     if (!includeUnmapped)
@@ -353,7 +367,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
                     continue;
                 }
 
-                var name = GetContentTokenName(token);
+                var name = this.DisplayContentName(GetContentTokenName(token));
                 if (name == null)
                 {
                     if (!includeUnmapped)
