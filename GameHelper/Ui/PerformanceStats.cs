@@ -96,13 +96,18 @@ namespace GameHelper.Ui
                     {
                         ImGui.NewLine();
                         ImGui.Text($"==Average of last {(int)(1440 / fps)} seconds==");
+                        // Prune finished coroutines first (removing while iterating forward skips elements).
+                        for (var i = Core.CoroutinesRegistrar.Count - 1; i >= 0; i--)
+                        {
+                            if (Core.CoroutinesRegistrar[i].IsFinished)
+                            {
+                                Core.CoroutinesRegistrar.RemoveAt(i);
+                            }
+                        }
+
                         for (var i = 0; i < Core.CoroutinesRegistrar.Count; i++)
                         {
                             var coroutine = Core.CoroutinesRegistrar[i];
-                            if (coroutine.IsFinished)
-                            {
-                                Core.CoroutinesRegistrar.Remove(coroutine);
-                            }
 
                             if (MovingAverageValue.TryGetValue(coroutine.Name, out var value))
                             {

@@ -37,13 +37,31 @@ namespace GameHelper.Plugin
         internal static readonly List<PluginContainer> Plugins = new();
 
         /// <summary>
+        ///     Plugin directory names whose files were replaced while the old version was still in memory:
+        ///     the new version loads at the next start, so nothing may load them until then. Render thread only;
+        ///     not persisted.
+        /// </summary>
+        internal static readonly HashSet<string> PendingRestartPlugins = new(StringComparer.OrdinalIgnoreCase);
+
+        private static int renderThreadId;
+
+        /// <summary>Gets a value indicating whether the caller is on the overlay render thread.</summary>
+        internal static bool IsRenderThread => renderThreadId != 0 && Environment.CurrentManagedThreadId == renderThreadId;
+
+        /// <summary>Returns true if the plugin's files are updated and it loads only after a restart.</summary>
+        internal static bool IsPendingRestart(string pluginName) =>
+            !string.IsNullOrEmpty(pluginName) && PendingRestartPlugins.Contains(pluginName);
+
+        /// <summary>
         ///     Initlizes the plugin manager by loading all the plugins and their Metadata.
         /// </summary>
         internal static void InitializePlugins()
         {
+            renderThreadId = Environment.CurrentManagedThreadId;
             State.PluginsDirectory.Create(); // doesn't do anything if already exists.
             ApplyPendingPluginInstalls();
             LoadPluginMetadata(LoadPlugins());
+            RestorePreviousVersionsIfNotLoaded();
 #if DEBUG
             GetAllPluginNames();
 #endif
@@ -73,13 +91,26 @@ namespace GameHelper.Plugin
 
         private static List<PluginWithName> LoadPlugins()
         {
-            return GetPluginsDirectories()
+            var directories = GetPluginsDirectories().Where(x => !SkipPendingRestart(x.Name) && !IsInstalling(x.Name)).ToList();
+            return directories
                   .AsParallel()
                   .Select(LoadPlugin)
                   .Where(x => x != null)
                   .Select(x => x!)
                   .OrderBy(x => x.Name)
                   .ToList();
+        }
+
+        // Returns true (and logs) when the directory is waiting for a restart and must not be loaded.
+        private static bool SkipPendingRestart(string pluginDirectoryName)
+        {
+            if (!IsPendingRestart(pluginDirectoryName))
+            {
+                return false;
+            }
+
+            Log.Info($"Not loading {pluginDirectoryName}: its update is applied when GameHelper restarts.", "PManager");
+            return true;
         }
 
 #if DEBUG
@@ -138,7 +169,7 @@ namespace GameHelper.Plugin
             try
             {
                 var container = GetPluginsDirectories()
-                                .Where(x => x.Name.Contains(name))
+                                .Where(x => x.Name.Contains(name) && !SkipPendingRestart(x.Name) && !IsInstalling(x.Name))
                                 .Select(LoadPlugin)
                                 .Where(y => y != null)
                                 .Select(y => y!)
@@ -183,26 +214,29 @@ namespace GameHelper.Plugin
 
         private static (Assembly assembly, PluginAssemblyLoadContext alc)? ReadPluginFiles(DirectoryInfo pluginDirectory)
         {
+            PluginAssemblyLoadContext? alc = null;
             try
             {
-                var dllFile = pluginDirectory.GetFiles(
-                    $"{pluginDirectory.Name}*.dll",
-                    SearchOption.TopDirectoryOnly).FirstOrDefault();
+                var dllFile = pluginDirectory.GetFiles($"{pluginDirectory.Name}.dll", SearchOption.TopDirectoryOnly).FirstOrDefault() ??
+                              pluginDirectory.GetFiles($"{pluginDirectory.Name}*.dll", SearchOption.TopDirectoryOnly).FirstOrDefault();
                 if (dllFile == null)
                 {
-                    Console.WriteLine($"Couldn't find plugin dll with name {pluginDirectory.Name}" +
-                                      $" in directory {pluginDirectory.FullName}." +
-                                      " Please make sure DLL & the plugin got same name.");
+                    Log.Warning(
+                        $"Couldn't find plugin dll with name {pluginDirectory.Name} in directory {pluginDirectory.FullName}." +
+                        " Please make sure DLL & the plugin got same name.",
+                        "PManager");
                     return null;
                 }
 
-                var alc = new PluginAssemblyLoadContext(dllFile.FullName);
-                var assembly = alc.LoadFromAssemblyPath(dllFile.FullName);
+                // The assembly is loaded from memory, so the files are never locked.
+                alc = new PluginAssemblyLoadContext(pluginDirectory.FullName);
+                var assembly = PluginAssemblyLoadContext.LoadFromFiles(alc, dllFile.FullName);
                 return (assembly, alc);
             }
             catch (Exception e)
             {
-                Console.WriteLine($"Failed to load plugin {pluginDirectory.FullName} due to {e}");
+                alc?.Unload();
+                Log.Error($"Failed to load plugin {pluginDirectory.FullName}.", e, "PManager");
                 return null;
             }
         }
@@ -228,8 +262,9 @@ namespace GameHelper.Plugin
                 var types = assembly.GetTypes();
                 if (types.Length <= 0)
                 {
-                    Console.WriteLine($"Plugin (in {pluginRootDirectory}) {assembly} doesn't " +
-                                      "contain any types (i.e. classes/stuctures).");
+                    Log.Warning(
+                        $"Plugin (in {pluginRootDirectory}) {assembly} doesn't contain any types (i.e. classes/stuctures).",
+                        "PManager");
                     return null;
                 }
 
@@ -238,16 +273,17 @@ namespace GameHelper.Plugin
                             type.IsSealed).ToList();
                 if (iPluginClasses.Count != 1)
                 {
-                    Console.WriteLine($"Plugin (in {pluginRootDirectory}) {assembly} contains" +
-                                      $" {iPluginClasses.Count} sealed classes derived from CoreBase<TSettings>." +
-                                      " It should have one sealed class derived from IPlugin.");
+                    Log.Warning(
+                        $"Plugin (in {pluginRootDirectory}) {assembly} contains {iPluginClasses.Count} sealed classes derived from CoreBase<TSettings>." +
+                        " It should have one sealed class derived from IPlugin.",
+                        "PManager");
                     return null;
                 }
 
                 var pluginCore = Activator.CreateInstance(iPluginClasses[0]) as IPCore;
                 if (pluginCore == null)
                 {
-                    Console.WriteLine($"Plugin (in {pluginRootDirectory}) {assembly} failed to instantiate IPCore-derived class.");
+                    Log.Warning($"Plugin (in {pluginRootDirectory}) {assembly} failed to instantiate IPCore-derived class.", "PManager");
                     return null;
                 }
 
@@ -256,7 +292,7 @@ namespace GameHelper.Plugin
             }
             catch (Exception e)
             {
-                Console.WriteLine($"Error loading plugin {assembly.FullName} due to {e}");
+                Log.Error($"Error loading plugin {assembly.FullName}.", e, "PManager");
                 return null;
             }
         }
@@ -291,9 +327,36 @@ namespace GameHelper.Plugin
 
         private static void EnablePluginIfRequired(PluginContainer container)
         {
-            if (container.Metadata.Enable)
+            if (!container.Metadata.Enable)
             {
-                container.Plugin.OnEnable(Core.Process.Address != IntPtr.Zero);
+                return;
+            }
+
+            try
+            {
+                InvokeOnEnable(container.Plugin);
+            }
+            catch (Exception ex)
+            {
+                // One failing plugin must not break start-up: leave it disabled (persisted).
+                container.Metadata.Enable = false;
+                Log.Error($"{container.Name} threw on enable and was left disabled.", ex, "PManager");
+                SavePluginMetadata();
+            }
+        }
+
+        // OnEnable inside a Begin/End scope: when it throws, the work it already started is cancelled.
+        private static void InvokeOnEnable(IPCore plugin)
+        {
+            plugin.BeginEnabledWork();
+            try
+            {
+                plugin.OnEnable(Core.Process.Address != IntPtr.Zero);
+            }
+            catch
+            {
+                plugin.EndEnabledWork();
+                throw;
             }
         }
 
@@ -327,7 +390,7 @@ namespace GameHelper.Plugin
                     }
 
                     container.Metadata.Enable = true;
-                    container.Plugin.OnEnable(Core.Process.Address != IntPtr.Zero);
+                    InvokeOnEnable(container.Plugin);
                 }
                 else
                 {
@@ -388,7 +451,7 @@ namespace GameHelper.Plugin
                     }
                     catch (Exception ex)
                     {
-                        Console.WriteLine($"[PManager.ReloadAllPlugins] {container.Name} threw during cleanup: {ex}");
+                        Log.Error($"{container.Name} threw during cleanup.", ex, "PManager.ReloadAllPlugins");
                     }
                 }
 
@@ -418,7 +481,7 @@ namespace GameHelper.Plugin
                 catch (Exception ex)
                 {
                     container.Metadata.Enable = false;
-                    Console.WriteLine($"[PManager.ReloadAllPlugins] {container.Name} threw on enable: {ex}");
+                    Log.Error($"{container.Name} threw on enable.", ex, "PManager.ReloadAllPlugins");
                 }
             }
 
@@ -445,28 +508,37 @@ namespace GameHelper.Plugin
 
         private static void SaveAndDisablePlugin(PluginContainer container)
         {
-            Exception? saveException = null;
+            // Enable is already false. Cancel the token first so background work stops while settings save.
+            container.Plugin.CancelDisableToken();
             try
             {
-                container.Plugin.SaveSettings();
-            }
-            catch (Exception ex)
-            {
-                saveException = ex;
-            }
+                Exception? saveException = null;
+                try
+                {
+                    container.Plugin.SaveSettings();
+                }
+                catch (Exception ex)
+                {
+                    saveException = ex;
+                }
 
-            try
-            {
-                container.Plugin.OnDisable();
-            }
-            catch (Exception disableException) when (saveException != null)
-            {
-                throw new AggregateException(saveException, disableException);
-            }
+                try
+                {
+                    container.Plugin.OnDisable();
+                }
+                catch (Exception disableException) when (saveException != null)
+                {
+                    throw new AggregateException(saveException, disableException);
+                }
 
-            if (saveException != null)
+                if (saveException != null)
+                {
+                    throw saveException;
+                }
+            }
+            finally
             {
-                throw saveException;
+                container.Plugin.EndEnabledWork();
             }
         }
 
@@ -495,8 +567,7 @@ namespace GameHelper.Plugin
                 }
 
                 candidate.Metadata.Enable = false;
-                Console.WriteLine(
-                    $"[PManager] Disabled {candidate.Name} because it conflicts with enabled plugin {winner.Name}.");
+                Log.Warning($"Disabled {candidate.Name} because it conflicts with enabled plugin {winner.Name}.", "PManager");
             }
 
             SavePluginMetadata();
@@ -565,7 +636,7 @@ namespace GameHelper.Plugin
                     }
                     catch (Exception ex)
                     {
-                        Console.WriteLine($"[PManager.SavePluginSettingsCoroutine] {container.Name} threw on save: {ex}");
+                        Log.Error($"{container.Name} threw on save.", ex, "PManager.SavePluginSettingsCoroutine");
                     }
                 }
             }
@@ -606,8 +677,9 @@ namespace GameHelper.Plugin
                             continue;
                         }
 
-                        Console.WriteLine(
-                            $"[PManager] {pending.Name}: ALC still alive after {MaxUnloadGcAttempts} GC cycles - likely retained by plugin state or a static reflection cache.");
+                        Log.Warning(
+                            $"{pending.Name}: ALC still alive after {MaxUnloadGcAttempts} GC cycles - likely retained by plugin state or a static reflection cache.",
+                            "PManager");
                         PendingPluginUnloads.RemoveAt(i);
                     }
                 }
@@ -646,7 +718,7 @@ namespace GameHelper.Plugin
                         }
                         catch (Exception ex)
                         {
-                            Console.WriteLine($"[PManager.DrawPluginUiRenderCoroutine] {container.Name} threw: {ex}");
+                            Log.Error($"{container.Name} threw in DrawUI.", ex, "PManager.DrawPluginUiRenderCoroutine");
                         }
                     }
                 }

@@ -67,5 +67,22 @@ namespace GameHelper.Plugin
         ///     in OnEnable function.
         /// </summary>
         public void SaveSettings();
+
+        /// <summary>
+        ///     Host hook, called right before <see cref="OnEnable" />: starts a new enabled-work scope.
+        /// </summary>
+        void BeginEnabledWork();
+
+        /// <summary>
+        ///     Host hook, called when the plugin is being disabled, before <see cref="OnDisable" />:
+        ///     cancels the disable token.
+        /// </summary>
+        void CancelDisableToken();
+
+        /// <summary>
+        ///     Host hook, called after <see cref="OnDisable" /> (or when <see cref="OnEnable" /> threw):
+        ///     cancels the token and every coroutine the plugin started.
+        /// </summary>
+        void EndEnabledWork();
     }
 }

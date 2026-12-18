@@ -1,0 +1,28 @@
+{
+  "plugins": [
+    {
+      "repository": "https://github.com/yokkenUA/Atlas",
+      "plugin": "Atlas",
+      "name": "Atlas",
+      "description": "Atlas overlay: map labels, content search and routes, Expedition, Ritual, hideouts and factions."
+    },
+    {
+      "repository": "https://github.com/yokkenUA/LootTracker",
+      "plugin": "LootTracker",
+      "name": "LootTracker",
+      "description": "Tracks loot, kills and session value with poe.ninja prices."
+    },
+    {
+      "repository": "https://github.com/yokkenUA/RunecraftHelper",
+      "plugin": "RunecraftHelper",
+      "name": "RunecraftHelper",
+      "description": "Expedition helper: runecraft recipes and prices, monolith offers, explosive placement planner."
+    },
+    {
+      "repository": "https://github.com/yokkenUA/SekhemaHelper",
+      "plugin": "SekhemaHelper",
+      "name": "SekhemaHelper",
+      "description": "Trial of the Sekhemas helper: room rewards and route planning."
+    }
+  ]
+}

@@ -254,6 +254,12 @@ namespace GameHelper.Settings
         public System.DateTime LastPluginUpdateCheckUtc = System.DateTime.MinValue;
 
         /// <summary>
+        ///     Gets or sets where "Check for updates" downloads the current plugin catalog (raw JSON);
+        ///     empty = use only the catalog shipped with GameHelper.
+        /// </summary>
+        public string PluginCatalogUrl = GameHelper.Plugin.PluginCatalog.DefaultUrl;
+
+        /// <summary>
         ///     Gets or sets hotKey to trigger Element Finder search under cursor.
         /// </summary>
         public VK ElementFinderHotKey = VK.F10;

@@ -6,6 +6,8 @@ namespace GameHelper.Settings
 {
     using System;
     using System.Collections.Generic;
+    using System.Diagnostics;
+    using System.IO;
     using System.Linq;
     using System.Numerics;
     using GameHelper.Ui;
@@ -44,18 +46,22 @@ namespace GameHelper.Settings
 
         private static void DrawPluginUpdateToolbar()
         {
-            ImGui.BeginDisabled(PluginUpdateService.Sources.Count == 0);
             if (PluginButton(L.Label("settings.plugin.updates.check_all", "Check for updates", "CheckAllPluginUpdates")))
             {
                 PluginUpdateService.CheckAll();
             }
 
-            ImGui.EndDisabled();
             ImGui.SameLine();
             if (PluginButton(L.Label("settings.plugin.updates.add", "Add from GitHub", "AddPluginSource")))
             {
                 addSourceFormOpen = !addSourceFormOpen;
                 addSourceError = string.Empty;
+            }
+
+            ImGui.SameLine();
+            if (PluginButton(L.Label("settings.plugin.open_log", "Open log", "OpenPluginLog")))
+            {
+                OpenLogFile();
             }
 
             ImGui.SameLine();
@@ -69,6 +75,23 @@ namespace GameHelper.Settings
             if (addSourceFormOpen)
             {
                 DrawAddPluginSourceForm();
+            }
+        }
+
+        // Selects the log file in Explorer (or opens the logs folder when it does not exist yet).
+        private static void OpenLogFile()
+        {
+            try
+            {
+                var file = Log.FilePath;
+                var arguments = File.Exists(file)
+                    ? $"/select,\"{file}\""
+                    : $"\"{Directory.CreateDirectory(Path.GetDirectoryName(file)!).FullName}\"";
+                Process.Start(new ProcessStartInfo("explorer.exe", arguments) { UseShellExecute = false });
+            }
+            catch (Exception ex)
+            {
+                Log.Warning($"Opening the log location failed: {ex.Message}", "SettingsWindow");
             }
         }
 
@@ -121,22 +144,31 @@ namespace GameHelper.Settings
         }
 
         /// <summary>Sources whose plugin is not loaded (never installed, or waiting for a restart).</summary>
-        private static void DrawUninstalledPluginSources()
+        private static PluginSource[] GetUninstalledPluginSources()
         {
             var loaded = new HashSet<string>(PManager.Plugins.Select(p => p.Name), StringComparer.OrdinalIgnoreCase);
-            var pending = PluginUpdateService.Sources
-                                             .Where(s => string.IsNullOrEmpty(s.PluginName) || !loaded.Contains(s.PluginName))
-                                             .ToArray();
+            return PluginUpdateService.Sources
+                                      .Where(s => string.IsNullOrEmpty(s.PluginName) || !loaded.Contains(s.PluginName))
+                                      .ToArray();
+        }
+
+        private static int CountUninstalledPluginSources() => GetUninstalledPluginSources().Length;
+
+        /// <summary>The Catalog tab: sources whose plugin is not loaded, each with an Install button.</summary>
+        private static void DrawUninstalledPluginSources()
+        {
+            var pending = GetUninstalledPluginSources();
             if (pending.Length == 0)
             {
+                ImGui.Spacing();
+                ImGui.TextDisabled(L.T(
+                    "settings.plugin.catalog.empty",
+                    "Every plugin from the catalog is installed. \"Check for updates\" refreshes the catalog."));
                 return;
             }
 
             ImGui.Spacing();
-            ImGui.PushStyleColor(ImGuiCol.Text, ImGuiTheme.TextMuted);
-            ImGui.TextUnformatted(L.T("settings.plugin.updates.not_installed_title", "From GitHub, not installed"));
-            ImGui.PopStyleColor();
-            if (!ImGui.BeginTable("pluginSourceTable", 2, ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersOuter | ImGuiTableFlags.BordersInnerV))
+            if (!ImGui.BeginTable("pluginSourceTable", 2, ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersOuter | ImGuiTableFlags.BordersInnerV | ImGuiTableFlags.ScrollY))
             {
                 return;
             }
@@ -163,7 +195,6 @@ namespace GameHelper.Settings
             }
 
             ImGui.EndTable();
-            ImGui.Spacing();
         }
 
         /// <summary>Draws the Version and Updates cells of a loaded plugin's row.</summary>
@@ -213,6 +244,18 @@ namespace GameHelper.Settings
             var row = PluginUpdateService.GetRow(source);
             var phase = row.Phase;
             ImGui.AlignTextToFramePadding();
+
+            // The files are already replaced; the new version loads at the next start. Nothing else is offered.
+            if (PManager.IsPendingRestart(source.PluginName))
+            {
+                ImGui.TextColored(
+                    UpdateAvailableColor,
+                    L.F("settings.plugin.updates.st_restart_pending", "restart GameHelper to load {0}", source.InstalledTag));
+                ImGui.SameLine();
+                DrawRemoveLinkButton(source, row);
+                return;
+            }
+
             switch (phase)
             {
                 case PluginUpdatePhase.Unknown:
@@ -277,19 +320,29 @@ namespace GameHelper.Settings
             }
 
             ImGui.EndDisabled();
-            if (phase == PluginUpdatePhase.UpdateAvailable)
+            // Not installed: Install is always offered (it looks up the latest release itself).
+            // Installed: Update appears once a check found a newer release.
+            if (!installed || phase == PluginUpdatePhase.UpdateAvailable)
             {
                 ImGui.SameLine();
                 var updateLabel = installed
                     ? L.Label("settings.plugin.updates.update", "Update", "Update")
                     : L.Label("settings.plugin.updates.install", "Install", "Update");
+                ImGui.BeginDisabled(row.IsBusy);
                 if (PluginButton(updateLabel, primary: true))
                 {
                     PluginUpdateService.StartUpdate(source);
                     InvalidateManifest(source.PluginName);
                 }
+
+                ImGui.EndDisabled();
             }
             ImGui.SameLine();
+            DrawRemoveLinkButton(source, row);
+        }
+
+        private static void DrawRemoveLinkButton(PluginSource source, PluginUpdateRow row)
+        {
             ImGui.BeginDisabled(row.IsBusy);
             if (PluginButton(L.Label("settings.plugin.updates.remove", "Remove link", "Remove")))
             {

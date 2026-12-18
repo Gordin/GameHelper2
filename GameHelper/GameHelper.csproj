@@ -51,6 +51,10 @@
     <None Include="fonts\unifont.ttf">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+    <!-- Plugins offered for one-click install (Settings -> Plugins); also downloaded fresh on "Check for updates". -->
+    <None Include="plugin-catalog.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
     <None Include="Localization\*.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>

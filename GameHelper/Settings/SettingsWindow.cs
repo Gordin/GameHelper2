@@ -274,6 +274,32 @@ namespace GameHelper.Settings
                     "settings.plugin.subtitle",
                     "Enable or disable plugins. Enabled plugins get their own settings page. Changes are saved automatically."));
 
+            DrawPluginUpdateToolbar();
+            ImGui.Spacing();
+
+            if (!ImGui.BeginTabBar("pluginManagerTabs"))
+            {
+                return;
+            }
+
+            var catalogCount = CountUninstalledPluginSources();
+            if (ImGui.BeginTabItem(L.F("settings.plugin.tab.installed", "Installed ({0})", PManager.Plugins.Count) + "###PluginTabInstalled"))
+            {
+                DrawInstalledPlugins();
+                ImGui.EndTabItem();
+            }
+
+            if (ImGui.BeginTabItem(L.F("settings.plugin.tab.catalog", "Catalog ({0})", catalogCount) + "###PluginTabCatalog"))
+            {
+                DrawUninstalledPluginSources();
+                ImGui.EndTabItem();
+            }
+
+            ImGui.EndTabBar();
+        }
+
+        private static void DrawInstalledPlugins()
+        {
             var enabledCount = PManager.Plugins.Count(p => p.Metadata.Enable);
             ImGui.TextDisabled(L.F("settings.plugin.active_count", "Active: {0} / {1}", enabledCount, PManager.Plugins.Count));
             ImGui.SameLine();
@@ -302,8 +328,6 @@ namespace GameHelper.Settings
                 ImGui.PopStyleColor();
             }
 
-            DrawPluginUpdateToolbar();
-            DrawUninstalledPluginSources();
             ImGui.Spacing();
 
             if (!ImGui.BeginTable(
@@ -402,8 +426,8 @@ namespace GameHelper.Settings
             {
                 pluginReloadStatus = L.T(
                     "settings.plugin.reload_failed",
-                    "Reload failed; check console/log output.");
-                Console.WriteLine($"[SettingsWindow.ReloadAllPlugins] {ex}");
+                    "Reload failed; check the log (Settings \u2192 Plugins \u2192 Open log).");
+                Log.Error("Reloading all plugins failed.", ex, "SettingsWindow.ReloadAllPlugins");
             }
         }
 

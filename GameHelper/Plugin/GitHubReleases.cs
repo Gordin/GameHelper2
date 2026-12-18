@@ -159,6 +159,35 @@ namespace GameHelper.Plugin
                 new($"The release archive is larger than {MaxDownloadBytes / (1024 * 1024)} MB; not downloading it.");
         }
 
+        /// <summary>
+        ///     Downloads a small text file (catalog, manifest). Returns null when the server answers with an
+        ///     error status or the body exceeds <paramref name="maxBytes" />.
+        /// </summary>
+        public static async Task<string?> GetTextAsync(string url, long maxBytes, CancellationToken ct)
+        {
+            using var response = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode || response.Content.Headers.ContentLength > maxBytes)
+            {
+                return null;
+            }
+
+            await using var source = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+            using var buffer = new MemoryStream();
+            var chunk = new byte[16384];
+            int read;
+            while ((read = await source.ReadAsync(chunk, ct).ConfigureAwait(false)) > 0)
+            {
+                if (buffer.Length + read > maxBytes)
+                {
+                    return null;
+                }
+
+                buffer.Write(chunk, 0, read);
+            }
+
+            return System.Text.Encoding.UTF8.GetString(buffer.GetBuffer(), 0, (int)buffer.Length).TrimStart('\uFEFF');
+        }
+
         private static HttpClient CreateClient()
         {
             var client = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };

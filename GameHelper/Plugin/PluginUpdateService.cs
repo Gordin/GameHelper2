@@ -13,6 +13,7 @@ namespace GameHelper.Plugin
     using Coroutine;
     using CoroutineEvents;
     using Settings;
+    using Utils;
 
     /// <summary>A GitHub repository a plugin is installed / updated from (persisted in core settings).</summary>
     public sealed class PluginSource
@@ -31,6 +32,12 @@ namespace GameHelper.Plugin
 
         /// <summary>Gets or sets the release tag that was installed from this source (empty if unknown).</summary>
         public string InstalledTag { get; set; } = string.Empty;
+
+        /// <summary>
+        ///     Gets or sets a value indicating whether the entry comes from the plugin catalog: its name and
+        ///     description follow the catalog, and it is dropped when the catalog drops it while not installed.
+        /// </summary>
+        public bool FromCatalog { get; set; }
     }
 
     /// <summary>Progress of a source's check / update.</summary>
@@ -103,6 +110,9 @@ namespace GameHelper.Plugin
         private static readonly CancellationTokenSource Cts = new();
         private static volatile bool saveRequested;
 
+        // A downloaded catalog waiting to be merged on the render thread (Sources is drawn there).
+        private static volatile IReadOnlyList<PluginCatalogEntry>? downloadedCatalog;
+
         /// <summary>Gets the configured sources.</summary>
         internal static List<PluginSource> Sources => Core.GHSettings.PluginSources;
 
@@ -124,17 +134,26 @@ namespace GameHelper.Plugin
             CoroutineHandler.Start(SaveWhenRequestedCoroutine());
             try
             {
+                ApplyCatalog(PluginCatalog.LoadLocal());
+            }
+            catch (Exception ex)
+            {
+                Log.Warning($"Reading the plugin catalog failed: {ex.Message}", "PluginUpdates");
+            }
+
+            try
+            {
                 LinkSourcesFromManifests();
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"[PluginUpdates] Reading plugin manifests failed: {ex.Message}");
+                Log.Warning($"Reading plugin manifests failed: {ex.Message}", "PluginUpdates");
             }
 
             // The time is recorded only when a check gets an answer (see StartCheck), so a start without
             // network or with GitHub down does not postpone the next automatic check by a day.
             var settings = Core.GHSettings;
-            if (settings.AutoCheckPluginUpdates && Sources.Count > 0 &&
+            if (settings.AutoCheckPluginUpdates &&
                 DateTime.UtcNow - settings.LastPluginUpdateCheckUtc >= AutoCheckInterval)
             {
                 CheckAll();
@@ -205,9 +224,25 @@ namespace GameHelper.Plugin
             RequestSave();
         }
 
-        /// <summary>Checks every source.</summary>
+        /// <summary>Downloads the current plugin catalog and checks every source (new catalog entries too).</summary>
         internal static void CheckAll()
         {
+            var url = Core.GHSettings.PluginCatalogUrl;
+            if (!string.IsNullOrWhiteSpace(url))
+            {
+                var token = Cts.Token;
+                Task.Run(
+                    async () =>
+                    {
+                        var entries = await PluginCatalog.FetchAsync(url, token).ConfigureAwait(false);
+                        if (entries != null)
+                        {
+                            downloadedCatalog = entries;
+                        }
+                    },
+                    token);
+            }
+
             foreach (var source in Sources.ToArray())
             {
                 StartCheck(source);
@@ -218,7 +253,7 @@ namespace GameHelper.Plugin
         internal static void StartCheck(PluginSource source)
         {
             var row = GetRow(source);
-            if (row.IsBusy)
+            if (row.IsBusy || PManager.IsPendingRestart(source.PluginName))
             {
                 return;
             }
@@ -261,21 +296,32 @@ namespace GameHelper.Plugin
         internal static void StartUpdate(PluginSource source)
         {
             var row = GetRow(source);
-            var release = row.Release;
-            if (release == null || row.IsBusy)
+            if (row.IsBusy || PManager.IsPendingRestart(source.PluginName) ||
+                !GitHubReleases.TryParseRepoUrl(source.Url, out var owner, out var repo, out _))
             {
                 return;
             }
 
-            GitHubReleases.TryParseRepoUrl(source.Url, out _, out var repo, out _);
-            row.Set(PluginUpdatePhase.Updating, "downloading...");
+            // Install works in one click: without a checked release, ask GitHub for the latest one first.
+            var known = row.Release;
+            row.Set(PluginUpdatePhase.Updating, known == null ? "checking..." : "downloading...");
             var token = Cts.Token;
             var work = Path.Join(Path.GetTempPath(), "GameHelperPluginUpdates", Guid.NewGuid().ToString("N"));
             Task.Run(
                 async () =>
                 {
+                    var release = known;
                     try
                     {
+                        if (release == null)
+                        {
+                            release = await GitHubReleases.GetLatestReleaseAsync(owner, repo, token, source.PluginName, source.Name, repo)
+                                                          .ConfigureAwait(false);
+                            row.Release = release;
+                            row.ReleaseManifest = await GitHubReleases.TryGetManifestAsync(owner, repo, release.Tag, token).ConfigureAwait(false);
+                            row.Set(PluginUpdatePhase.Updating, "downloading...");
+                        }
+
                         if (release.AssetSize > GitHubReleases.MaxDownloadBytes)
                         {
                             throw new InvalidOperationException(
@@ -312,7 +358,8 @@ namespace GameHelper.Plugin
 
                         row.ReleaseManifest ??= PluginManifest.TryLoad(stagedDir);
                         row.Set(PluginUpdatePhase.Updating, "installing...");
-                        PluginInstaller.Install(pluginName, stagedDir, result => OnInstalled(source, release, work, row, result));
+                        var installed = release;
+                        PluginInstaller.Install(pluginName, stagedDir, result => OnInstalled(source, installed, work, row, result));
                     }
                     catch (Exception ex)
                     {
@@ -408,6 +455,68 @@ namespace GameHelper.Plugin
             }
         }
 
+        /// <summary>
+        ///     Merges catalog entries into the sources: new ones are added (unless the user removed that
+        ///     repository before), catalog-owned ones follow the catalog's name / description, and catalog-owned
+        ///     ones that are not installed and no longer listed are dropped.
+        /// </summary>
+        /// <returns>The sources that were added.</returns>
+        private static List<PluginSource> ApplyCatalog(IReadOnlyList<PluginCatalogEntry> entries)
+        {
+            var added = new List<PluginSource>();
+            var listed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var ignored = Core.GHSettings.IgnoredPluginSources;
+            var changed = false;
+            foreach (var entry in entries)
+            {
+                if (!GitHubReleases.TryParseRepoUrl(entry.Repository, out _, out var repo, out var url))
+                {
+                    continue;
+                }
+
+                listed.Add(url);
+                var name = string.IsNullOrWhiteSpace(entry.Name) ? repo : entry.Name.Trim();
+                var description = entry.Description?.Trim() ?? string.Empty;
+                var existing = Sources.FirstOrDefault(s => string.Equals(s.Url, url, StringComparison.OrdinalIgnoreCase));
+                if (existing == null)
+                {
+                    if (ignored.Contains(url, StringComparer.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    existing = new PluginSource { Url = url, FromCatalog = true };
+                    Sources.Add(existing);
+                    added.Add(existing);
+                    changed = true;
+                }
+
+                if (existing.FromCatalog && (existing.Name != name || existing.Description != description))
+                {
+                    existing.Name = name;
+                    existing.Description = description;
+                    changed = true;
+                }
+
+                // A copy installed by hand (no plugin.json) is recognised by its directory name.
+                var plugin = entry.Plugin?.Trim() ?? string.Empty;
+                if (string.IsNullOrEmpty(existing.PluginName) && plugin.Length > 0 && PluginInstaller.IsInstalled(plugin))
+                {
+                    existing.PluginName = plugin;
+                    changed = true;
+                }
+            }
+
+            changed |= Sources.RemoveAll(s => s.FromCatalog && !listed.Contains(s.Url) &&
+                                              !PluginInstaller.IsInstalled(s.PluginName)) > 0;
+            if (changed)
+            {
+                RequestSave();
+            }
+
+            return added;
+        }
+
         private static void RequestSave() => saveRequested = true;
 
         // Settings are saved on the render thread through the normal save event.
@@ -416,6 +525,22 @@ namespace GameHelper.Plugin
             while (true)
             {
                 yield return new Wait(GameHelperEvents.OnPostRender);
+                if (downloadedCatalog is { } catalog)
+                {
+                    downloadedCatalog = null;
+                    try
+                    {
+                        foreach (var source in ApplyCatalog(catalog))
+                        {
+                            StartCheck(source);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Warning($"Applying the plugin catalog failed: {ex.Message}", "PluginUpdates");
+                    }
+                }
+
                 if (saveRequested)
                 {
                     saveRequested = false;

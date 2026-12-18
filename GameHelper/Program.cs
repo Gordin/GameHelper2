@@ -19,10 +19,14 @@ namespace GameHelper
         /// </summary>
         private static async Task Main()
         {
+            Log.InstallConsoleTee();
+            Log.Info($"GameHelper {typeof(Program).Assembly.GetName().Version} starting.", "Program");
             AppDomain.CurrentDomain.UnhandledException += (sender, exceptionArgs) =>
             {
                 var errorText = "Program exited with message:\n " + exceptionArgs.ExceptionObject;
                 File.AppendAllText("Error.log", $"{DateTime.Now:g} {errorText}\r\n{new string('-', 30)}\r\n");
+                Log.Error(errorText);
+                Log.Flush();
 
                 // Do NOT call Environment.Exit — it skips `using` Dispose and leaks
                 // the SafeMemoryHandle (audit F-061). The runtime will terminate

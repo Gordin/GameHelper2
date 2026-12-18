@@ -15,7 +15,7 @@ namespace GameHelper.Plugin
         /// <summary>The new files are in place and the plugin is loaded (and re-enabled if it was enabled).</summary>
         Installed,
 
-        /// <summary>The old version could not be released; the files are staged and applied on the next GameHelper start.</summary>
+        /// <summary>The new files are in place or staged; they load when GameHelper restarts.</summary>
         PendingRestart,
 
         /// <summary>Nothing usable was installed; see the message.</summary>
