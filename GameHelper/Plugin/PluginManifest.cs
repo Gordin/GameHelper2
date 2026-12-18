@@ -42,6 +42,13 @@ namespace GameHelper.Plugin
         [JsonProperty("gameHelper")]
         public VersionRange? GameHelper { get; set; }
 
+        /// <summary>
+        ///     Gets or sets the directory names of plugins that cannot be enabled together with this one
+        ///     (case-insensitive). Optional; one side declaring the conflict is enough.
+        /// </summary>
+        [JsonProperty("conflicts")]
+        public System.Collections.Generic.List<string?>? Conflicts { get; set; }
+
         /// <summary>Reads Plugins/&lt;name&gt;/plugin.json, or returns null when it is missing or unreadable.</summary>
         /// <param name="pluginDirectory">The plugin's directory.</param>
         /// <returns>The manifest or null.</returns>

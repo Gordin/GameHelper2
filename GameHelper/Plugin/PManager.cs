@@ -19,7 +19,13 @@ namespace GameHelper.Plugin
 
     internal record PluginWithName(string Name, IPCore Plugin, PluginAssemblyLoadContext Alc);
 
-    internal record PluginContainer(string Name, IPCore Plugin, PluginMetadata Metadata, PluginAssemblyLoadContext Alc);
+    /// <summary>A loaded plugin. <c>ManifestConflicts</c> is the plugin.json "conflicts" list read once at load.</summary>
+    internal record PluginContainer(
+        string Name,
+        IPCore Plugin,
+        PluginMetadata Metadata,
+        PluginAssemblyLoadContext Alc,
+        IReadOnlyList<string>? ManifestConflicts = null);
 
     /// <summary>
     ///     Finds, loads and unloads the plugins.
@@ -316,7 +322,11 @@ namespace GameHelper.Plugin
                         PluginMetadataByName[x.Name] = metadata;
                     }
 
-                    return new PluginContainer(x.Name, x.Plugin, metadata, x.Alc);
+                    var declared = PluginManifest.TryLoad(PluginDirectoryPath(x.Name))?.Conflicts?
+                        .Where(name => !string.IsNullOrWhiteSpace(name))
+                        .Select(name => name!.Trim())
+                        .ToArray();
+                    return new PluginContainer(x.Name, x.Plugin, metadata, x.Alc, declared ?? Array.Empty<string>());
                 }).ToList();
 
                 Plugins.AddRange(newContainers);
@@ -364,11 +374,13 @@ namespace GameHelper.Plugin
         ///     Changes a plugin's enabled state. Enabling a plugin first disables every active
         ///     conflicting plugin, ensuring its cleanup completes before the selected plugin loads.
         /// </summary>
-        internal static void SetPluginEnabled(PluginContainer container, bool enabled)
+        /// <returns>Names of the plugins that were disabled because they conflict with the enabled one.</returns>
+        internal static IReadOnlyList<string> SetPluginEnabled(PluginContainer container, bool enabled)
         {
+            var disabled = new List<string>();
             if (container.Metadata.Enable == enabled)
             {
-                return;
+                return disabled;
             }
 
             try
@@ -387,6 +399,8 @@ namespace GameHelper.Plugin
                     foreach (var conflict in conflicts)
                     {
                         DisablePlugin(conflict);
+                        disabled.Add(conflict.Name);
+                        Log.Info($"Disabled {conflict.Name} because it conflicts with {container.Name}.", "PManager");
                     }
 
                     container.Metadata.Enable = true;
@@ -410,6 +424,8 @@ namespace GameHelper.Plugin
             {
                 SavePluginMetadata();
             }
+
+            return disabled;
         }
 
         /// <summary>
@@ -574,11 +590,77 @@ namespace GameHelper.Plugin
         }
 
         private static bool PluginsConflict(PluginContainer first, PluginContainer second) =>
-            DeclaresConflict(first.Plugin, second.Name) || DeclaresConflict(second.Plugin, first.Name);
+            DeclaresConflict(first, second.Name) || DeclaresConflict(second, first.Name);
 
-        private static bool DeclaresConflict(IPCore plugin, string otherName) =>
-            plugin.ConflictsWith.Any(name =>
+        // Effective list = code ConflictsWith plus the plugin.json "conflicts" read at load.
+        private static bool DeclaresConflict(PluginContainer container, string otherName) =>
+            container.Plugin.ConflictsWith.Concat(container.ManifestConflicts ?? Array.Empty<string>()).Any(name =>
                 string.Equals(name, otherName, StringComparison.OrdinalIgnoreCase));
+
+        /// <summary>Names of the other loaded plugins that conflict with this one (either side declaring it).</summary>
+        internal static string[] GetConflictingPluginNames(PluginContainer container)
+        {
+            lock (Plugins)
+            {
+                return Plugins.Where(other => other != container && PluginsConflict(container, other))
+                              .Select(other => other.Name)
+                              .ToArray();
+            }
+        }
+
+        /// <summary>
+        ///     Names of loaded plugins that conflict with a plugin that is not loaded (catalog entry): either
+        ///     <paramref name="declared" /> names them, or they declare <paramref name="pluginName" />.
+        /// </summary>
+        internal static string[] GetConflictingInstalledNames(string pluginName, IEnumerable<string?>? declared)
+        {
+            var declaredSet = new HashSet<string>(
+                (declared ?? Array.Empty<string?>()).Where(n => !string.IsNullOrWhiteSpace(n)).Select(n => n!.Trim()),
+                StringComparer.OrdinalIgnoreCase);
+            lock (Plugins)
+            {
+                return Plugins.Where(other =>
+                                  declaredSet.Contains(other.Name) ||
+                                  (!string.IsNullOrWhiteSpace(pluginName) && DeclaresConflict(other, pluginName)))
+                              .Select(other => other.Name)
+                              .ToArray();
+            }
+        }
+
+        /// <summary>
+        ///     Enables every plugin deterministically: higher <see cref="IPCore.ConflictPriority" /> first, then
+        ///     name; a plugin that conflicts with one already kept is left off.
+        /// </summary>
+        /// <returns>The plugins left off or turned off (name, and the plugin it lost to).</returns>
+        internal static List<(string Name, string Winner)> EnableAllPlugins()
+        {
+            PluginContainer[] ordered;
+            lock (Plugins)
+            {
+                ordered = Plugins.OrderByDescending(p => p.Plugin.ConflictPriority)
+                                 .ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
+                                 .ToArray();
+            }
+
+            var accepted = new List<PluginContainer>();
+            var leftOff = new List<(string Name, string Winner)>();
+            foreach (var candidate in ordered)
+            {
+                var winner = accepted.FirstOrDefault(active => PluginsConflict(active, candidate));
+                if (winner != null)
+                {
+                    DisablePlugin(candidate);
+                    leftOff.Add((candidate.Name, winner.Name));
+                    Log.Info($"Left {candidate.Name} off because it conflicts with {winner.Name}.", "PManager");
+                    continue;
+                }
+
+                accepted.Add(candidate);
+                SetPluginEnabled(candidate, true);
+            }
+
+            return leftOff;
+        }
 
         private static void SavePluginMetadata()
         {

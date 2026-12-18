@@ -353,6 +353,19 @@ namespace GameHelper.Settings
                 ImGui.TableNextColumn();
                 ImGui.AlignTextToFramePadding();
                 ImGui.Text(container.Name);
+                var conflictNames = PManager.GetConflictingPluginNames(container);
+                if (conflictNames.Length > 0)
+                {
+                    ImGui.SameLine();
+                    ImGui.TextColored(UpdateAvailableColor, "(!)");
+                    if (ImGui.IsItemHovered())
+                    {
+                        ImGui.SetTooltip(L.F(
+                            "settings.plugin.conflict.tooltip",
+                            "Cannot be enabled together with: {0}. Enabling one disables the others.",
+                            string.Join(", ", conflictNames)));
+                    }
+                }
 
                 ImGui.TableNextColumn();
                 ImGui.AlignTextToFramePadding();
@@ -401,16 +414,41 @@ namespace GameHelper.Settings
 
         private static void SetAllPlugins(bool enabled)
         {
-            foreach (var container in PManager.Plugins)
+            if (!enabled)
             {
-                SetPluginEnabled(container, enabled);
+                foreach (var container in PManager.Plugins)
+                {
+                    SetPluginEnabled(container, false);
+                }
+
+                return;
             }
+
+            var leftOff = PManager.EnableAllPlugins();
+            CoroutineHandler.RaiseEvent(GameHelperEvents.TimeToSaveAllSettings);
+            pluginReloadStatus = leftOff.Count == 0
+                ? string.Empty
+                : string.Join(
+                    " ",
+                    leftOff.Select(x => L.F(
+                        "settings.plugin.conflict.disabled",
+                        "Disabled {0} because it conflicts with {1}.",
+                        x.Name,
+                        x.Winner)));
         }
 
         private static void SetPluginEnabled(PluginContainer container, bool enabled)
         {
-            PManager.SetPluginEnabled(container, enabled);
+            var disabled = PManager.SetPluginEnabled(container, enabled);
             CoroutineHandler.RaiseEvent(GameHelperEvents.TimeToSaveAllSettings);
+            if (disabled.Count > 0)
+            {
+                pluginReloadStatus = L.F(
+                    "settings.plugin.conflict.disabled",
+                    "Disabled {0} because it conflicts with {1}.",
+                    string.Join(", ", disabled),
+                    container.Name);
+            }
         }
 
         private static void ReloadAllPlugins()

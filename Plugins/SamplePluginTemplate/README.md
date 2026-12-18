@@ -39,6 +39,7 @@ repository). It is copied next to your DLL on every build.
 | `repository` | Your GitHub repository. With it, GameHelper checks your releases for updates even when the user installed the plugin by hand. |
 | `gameHelper.min` | Lowest GameHelper version the plugin works with (inclusive). Leave it as `""` and the first build fills in the version you build against. |
 | `gameHelper.max` | Optional highest version (inclusive). The last part may be `*`: `3.0.*` means any 3.0.x. Leave it out unless you know a newer GameHelper breaks the plugin. |
+| `conflicts` | Optional list of plugin folder names that cannot be enabled together with this one (case-insensitive). Enabling this plugin disables the listed ones, and the plugin list shows a warning. Declaring it on one side is enough. |
 
 All fields except `name` are optional. A plugin without `plugin.json`, or without a
 `gameHelper` range, is treated as compatible with every GameHelper version. A plugin outside

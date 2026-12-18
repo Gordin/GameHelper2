@@ -336,6 +336,23 @@ namespace GameHelper.Settings
                 }
 
                 ImGui.EndDisabled();
+                if (!installed)
+                {
+                    var conflicting = PManager.GetConflictingInstalledNames(source.PluginName, row.ReleaseManifest?.Conflicts);
+                    if (conflicting.Length > 0)
+                    {
+                        var names = string.Join(", ", conflicting);
+                        ImGui.SameLine();
+                        ImGui.TextColored(UpdateAvailableColor, "(!)");
+                        if (ImGui.IsItemHovered())
+                        {
+                            ImGui.SetTooltip(L.F(
+                                "settings.plugin.conflict.catalog",
+                                "Conflicts with installed: {0} — enabling it will disable {0}.",
+                                names));
+                        }
+                    }
+                }
             }
             ImGui.SameLine();
             DrawRemoveLinkButton(source, row);
