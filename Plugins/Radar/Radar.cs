@@ -454,10 +454,6 @@ namespace Radar
                 {
                     ObserveSupplyOpening(this.trackedNodes, entity, suppliesRender);
                 }
-                else if (suppliesEnabled && entity.Path == SupplyDoodadPath && entity.IsValid)
-                {
-                    RecordSupplyDecoration(this.trackedNodes, entity);
-                }
             }
 
             if (this.IsLocalCoopActive(playerRender, playerOther != null))
@@ -2208,11 +2204,15 @@ namespace Radar
 
         // The same model appears in several rotated room templates. Use its actual position
         // as an approximate target and never infer an opened state from a decoration.
-        private static void RecordSupplyDecoration(ConcurrentDictionary<string, TrackedNode> target, Entity entity)
+        private static void RecordSupplyDecoration(ConcurrentDictionary<string, TrackedNode> target, Entity entity, SupplyRooms rooms)
         {
-            if (!entity.TryGetComponent<Animated>(out var animated) ||
-                !animated.ModelPath.StartsWith(SupplyModelPrefix, StringComparison.OrdinalIgnoreCase) ||
-                !entity.TryGetComponent<Render>(out var render))
+            if (!entity.TryGetComponent<Animated>(out var animated))
+            {
+                return;
+            }
+
+            var dedicated = animated.ModelPath.StartsWith(SupplyModelPrefix, StringComparison.OrdinalIgnoreCase);
+            if ((!dedicated && !SupplyRooms.Uses(animated.ModelPath)) || !entity.TryGetComponent<Render>(out var render))
             {
                 return;
             }
@@ -2224,7 +2224,19 @@ namespace Radar
             }
 
             var pos = new Vector2(grid.X, grid.Y);
-            var key = $"supplies|{RadarSettings.SuppliesChestKey}|{(int)grid.X}|{(int)grid.Y}";
+            if (dedicated)
+            {
+                RecordSupplyLocation(target, pos, render.TerrainHeight);
+            }
+            else
+            {
+                rooms.Add(animated.ModelPath, pos, render.TerrainHeight);
+            }
+        }
+
+        private static void RecordSupplyLocation(ConcurrentDictionary<string, TrackedNode> target, Vector2 pos, float height)
+        {
+            var key = $"supplies|{RadarSettings.SuppliesChestKey}|{(int)pos.X}|{(int)pos.Y}";
             if (target.ContainsKey(key))
             {
                 return;
@@ -2234,9 +2246,9 @@ namespace Radar
             // can be observed before its decoration, especially on an area revisit.
             lock (target)
             {
-                if (!target.Any(pair => pair.Value.IsOpened && MatchesSupply(pair.Value, pos)))
+                if (!target.Any(pair => MatchesSupply(pair.Value, pos)))
                 {
-                    target.TryAdd(key, new TrackedNode(pos, render.TerrainHeight, "supplies", RadarSettings.SuppliesChestKey));
+                    target.TryAdd(key, new TrackedNode(pos, height, "supplies", RadarSettings.SuppliesChestKey));
                 }
             }
         }
@@ -2360,16 +2372,24 @@ namespace Radar
             var target = this.trackedNodes;
             // Reading animated models for hundreds of generic decorations is more expensive
             // than classifying by entity path. Retry periodically as the area loads.
-            var scanDecorations = suppliesEnabled && now >= this.nextSupplyScanTime;
-            if (scanDecorations)
+            SupplyRooms? rooms = null;
+            if (suppliesEnabled && now >= this.nextSupplyScanTime)
             {
                 this.nextSupplyScanTime = now + 5000;
+                rooms = new SupplyRooms();
+                foreach (var entry in areaInstance.AwakeEntities)
+                {
+                    if (entry.Value.IsValid && entry.Value.Path == SupplyDoodadPath)
+                    {
+                        RecordSupplyDecoration(target, entry.Value, rooms);
+                    }
+                }
             }
 
             this.pendingTrackedScanTask = Task.Run(() =>
             {
                 areaInstance.ScanSleepingEntities(
-                    p => (scanDecorations && p == SupplyDoodadPath) ||
+                    p => (rooms != null && p == SupplyDoodadPath) ||
                          ClassifyTrackedPath(p) != null || (findPois && pois.MayMatch(p)),
                     (key, entity) =>
                     {
@@ -2378,9 +2398,9 @@ namespace Radar
                             pois.Observe(entity);
                         }
 
-                        if (scanDecorations && entity.Path == SupplyDoodadPath)
+                        if (rooms != null && entity.Path == SupplyDoodadPath)
                         {
-                            RecordSupplyDecoration(target, entity);
+                            RecordSupplyDecoration(target, entity, rooms);
                             return;
                         }
 
@@ -2406,6 +2426,7 @@ namespace Radar
                         var k = $"{category}|{iconKey}|{(int)gridPos.X}|{(int)gridPos.Y}";
                         target[k] = new TrackedNode(gridPos, r.TerrainHeight, category, iconKey);
                     });
+                rooms?.Find((pos, height) => RecordSupplyLocation(target, pos, height));
             });
         }
 
