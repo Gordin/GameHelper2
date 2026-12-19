@@ -1,7 +1,7 @@
 <Project>
   <Target Name="CopyPluginLocalizationFiles"
           AfterTargets="Build"
-          Condition="'$(Fork)' != 'Legacy' And Exists('$(MSBuildProjectDirectory)\Localization')">
+          Condition="'$(PluginRepository)' == '' And '$(Fork)' != 'Legacy' And Exists('$(MSBuildProjectDirectory)\Localization')">
     <ItemGroup>
       <_PluginLocalizationFiles Include="$(MSBuildProjectDirectory)\Localization\*.json" />
     </ItemGroup>
@@ -14,5 +14,46 @@
           DestinationFolder="$(MSBuildProjectDirectory)\..\..\GameHelper\$(OutDir)Plugins\$(ProjectName)\Localization"
           SkipUnchangedFiles="true"
           Condition="'@(_PluginLocalizationFiles)' != ''" />
+  </Target>
+
+  <!-- A locally linked checkout without a PluginRepository can still stage a Debug
+       DLL and fresh manifest. Keep the project's own packaging rules for Release. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug' And '$(PluginRepository)' == '' And Exists('$(MSBuildProjectDirectory)\.git')">
+    <_SourceLink>$(MSBuildThisFileDirectory)..\configs\plugin-sources\$(MSBuildProjectName).txt</_SourceLink>
+    <PluginRepository Condition="Exists('$(_SourceLink)')">$([System.IO.File]::ReadAllText('$(_SourceLink)').Trim())</PluginRepository>
+  </PropertyGroup>
+
+  <!-- Opt in per plugin. Never scrape the running overlay's directory for release files. -->
+  <PropertyGroup Condition="'$(PluginRepository)' != ''">
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(PluginRepository)' != ''">
+    <None Update="Assets\**\*;Localization\*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <Target Name="StageGameHelperPlugin" AfterTargets="Build"
+          Condition="'$(PluginRepository)' != '' And '$(DesignTimeBuild)' != 'true'">
+    <Error Condition="'$(MSBuildProjectName)' != '$(AssemblyName)'"
+           Text="The plugin project and assembly names must match." />
+    <ItemGroup>
+      <_PluginHost Include="@(_ResolvedProjectReferencePaths)"
+                   Condition="'%(_ResolvedProjectReferencePaths.Filename)' == 'GameHelper'" />
+      <_PluginContent Include="@(ContentWithTargetPath);@(_NoneWithTargetPath)" />
+      <_PluginContent Remove="@(_PluginContent)"
+                      Condition="'%(_PluginContent.CopyToOutputDirectory)' == '' Or '%(_PluginContent.CopyToOutputDirectory)' == 'Never'" />
+      <_PluginLibraries Include="@(ReferenceCopyLocalPaths)"
+                        Condition="'%(ReferenceCopyLocalPaths.Extension)' == '.dll'" />
+      <_PluginConflicts Include="$(PluginConflicts)" />
+      <_PluginBounds Include="min:$(PluginGameHelperMin)" Condition="'$(PluginGameHelperMin)' != ''" />
+      <_PluginBounds Include="max:$(PluginGameHelperMax)" Condition="'$(PluginGameHelperMax)' != ''" />
+    </ItemGroup>
+    <Error Condition="'@(_PluginHost->Count())' != '1'"
+           Text="Add a project reference to GameHelper to build an updater-compatible plugin." />
+    <PropertyGroup>
+      <_PluginInputs>$(IntermediateOutputPath)plugin-inputs.txt</_PluginInputs>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(_PluginInputs)" Overwrite="true" Encoding="UTF-8"
+        Lines="$(TargetPath);$(PluginRepository);$(Version);$(Configuration);@(_PluginBounds);@(_PluginConflicts->'conflict:%(Identity)');@(_PluginContent->'%(TargetPath)');@(_PluginLibraries->'%(DestinationSubDirectory)%(Filename)%(Extension)')" />
+    <Exec Command="dotnet &quot;@(_PluginHost)&quot; --pack-plugin &quot;$(_PluginInputs)&quot;" />
   </Target>
 </Project>

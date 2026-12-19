@@ -17,7 +17,27 @@ namespace GameHelper
         /// <summary>
         ///     function executed when the application starts.
         /// </summary>
-        private static async Task Main()
+        private static Task Main(string[] args)
+        {
+            if (args is ["--pack-plugin", var inputs])
+            {
+                try
+                {
+                    Plugin.PluginBuilder.Build(inputs);
+                }
+                catch (Exception ex)
+                {
+                    Console.Error.WriteLine($"Plugin packaging failed: {ex.Message}");
+                    Environment.ExitCode = 1;
+                }
+
+                return Task.CompletedTask;
+            }
+
+            return RunOverlayAsync();
+        }
+
+        private static async Task RunOverlayAsync()
         {
             AppDomain.CurrentDomain.UnhandledException += (sender, exceptionArgs) =>
             {

@@ -2,7 +2,7 @@
 
 GameHelper2 is a Windows x64 .NET overlay application with a plugin-based architecture. The main executable reads data from a running game process, renders an ImGui/ClickableTransparentOverlay UI, and loads plugins from the runtime `Plugins` directory.
 
-This guide is written for users who want to build and run the project from Visual Studio without using command-line tools.
+This guide covers building and running GameHelper in Visual Studio, [installing third-party plugins](#third-party-plugins), and [developing and publishing plugins](#developing-a-plugin).
 
 ## Required Tools
 
@@ -106,17 +106,173 @@ Do not run `Launcher.exe` from `Launcher\bin\...` unless you know what you are d
 
 If the target game is running as administrator, start GameHelper as administrator too. The application manifest requests administrator privileges for the main executable.
 
+## Third-party plugins
+
+1. Open **Settings → Plugins → Add from GitHub**. Paste the public repository URL, such as `https://github.com/YourGitHubName/Example`, then choose **Add**. If prompted, select **Use DLL** to install a published release.
+2. Read the name, version and repository in the confirmation window before installing. Only install releases from authors you trust. Plugins can execute code with GameHelper's permissions during loading, even before you enable them.
+3. Enable the plugin in its row. Later, choose **Check for updates** and use **Update** on each plugin you want to replace. Each install or update requires confirmation.
+
+- **Check for updates** queries the latest stable GitHub release for DLL installs and fetches changes for Git checkouts. **Check on start** is optional and runs at most once every 24 hours. Neither action installs anything.
+- **Remove link** stops update checks and keeps the installed plugin. Bundled plugins update with GameHelper.
+- DLL updates preserve `config/` and replace the rest of the plugin folder. GameHelper keeps the previous installation under `PluginInstallWork/previous-<name>/` and attempts to restore it if the replacement fails to load or start.
+- If checks, installs or updates fail together, the Plugins tab lists the reasons in one popup. Click **Blocked** or **Failed** to reopen a plugin's details, or choose **Open log** for diagnostics.
+- **GH version** shows the version the DLL was built against. A match with the running GameHelper is green. A different build version turns the row yellow. Red **unknown** means no build version is available.
+- For Git plugins, a second number in parentheses shows `gameHelper.min` from the checkout's `plugin.json`, when present. Its color is independent. For example, on GameHelper 3.0.8, a green `3.0.8` followed by a yellow `(3.0.7)` means the DLL matches and the author supports versions starting at 3.0.7.
+- Installing, updating and loading use the compatibility range in `plugin.json`. A different build version alone triggers a warning. A plugin that explicitly excludes the running GameHelper version stays unloaded, and you can still check for a compatible release.
+
+### Working from plugin source
+
+Run a **Debug** build from inside your GameHelper Git checkout with Git for Windows and the .NET SDK on `PATH`. Under **Settings → Plugins → Add from GitHub**, enter the repository URL and choose **Use DLL** for the release workflow or **Use Git** to build from source. For an existing updater link, click **Use Git** in its Updates column. Release builds and standalone Debug copies keep the DLL workflow.
+
+At startup and on **Reload all plugins**, GameHelper also discovers existing projects listed in `GameOverlay.sln` as `Plugins\<Name>\<Name>.csproj`. Each needs its own Git checkout with a GitHub `origin` (HTTPS or SSH). Discovery reads local metadata only. It skips bundled projects and junctions, and respects links you added manually. **Remove link** keeps a discovered repository out of future scans. To restore it, use **Add from GitHub → Use Git**.
+
+**Only link projects you trust.** Opening or building a project can execute code. A release is optional for Git installs. The repository needs one root-level `.csproj` that references `GameHelper.csproj`. Its project name determines the plugin folder. GameHelper clones into `Plugins\<Name>` or reuses a matching Git checkout, then adds the project to `GameOverlay.sln`. Keep that solution change local. For older projects without `PluginRepository`, the shared Debug build uses the URL saved under `configs\plugin-sources\` in the main checkout to stage a fresh manifest.
+
+1. After adding or switching, build `GameOverlay.sln` in Debug and choose **Reload all plugins**. The existing DLL and settings stay in place until you build.
+2. **Check** and **Check for updates** run `git fetch` for linked source projects. A count shows how many commits the current branch is behind its upstream on `origin`.
+3. **Pull** fast-forwards that branch. GameHelper never stashes or discards your edits. If Git refuses the pull, the popup shows Git's reason. Resolve the issue in the plugin checkout and check again.
+4. Build and reload again after pulling. **Remove link** stops updater checks and leaves the checkout, solution entry and local build settings in place.
+
+## Developing a plugin
+
+A plugin lives in its own repository at `Plugins/<Name>/`. The [sample template](Plugins/SamplePluginTemplate/Changeme) supplies a working settings page, a small overlay, localization, and automatic packaging. You need the GameHelper source tree and .NET 10 SDK. Run the commands below in PowerShell from the GameHelper repository root.
+
+### Create and run your first plugin
+
+With Git and the .NET SDK on `PATH`, run this command from the GameHelper root. Replace `Example` with a unique C# class name and `YourGitHubName` with your GitHub user or organization.
+
+```powershell
+.\tools\New-Plugin.ps1 Example -Owner YourGitHubName
+```
+
+The [setup script](tools/New-Plugin.ps1) installs this checkout's template, creates `Plugins\Example`, initializes its own Git repository, sets `origin` to `https://github.com/YourGitHubName/Example.git`, adds the project to the local solution and builds Debug. It leaves all changes local. If just the build fails, fix the error and rerun `dotnet build GameOverlay.sln -c Debug`. The script refuses to overwrite an existing folder.
+
+1. Launch `GameHelper\bin\Debug\net10.0-windows\win-x64\Launcher.exe`.
+2. Open **Settings → Plugins**, enable **Example**, then open **Example** in the sidebar. Turn on **Show greeting** to see the plugin draw text.
+3. Edit `Plugins\Example\ExampleCore.cs`, rebuild the solution, and choose **Reload all plugins**. GameHelper loads managed DLLs from memory so you can replace them between reloads. A change to GameHelper itself requires a rebuild and restart.
+
+Keep the solution entry local to your GameHelper checkout. Create the corresponding empty public GitHub repository before the first push. If its name differs from the plugin's, update both `PluginRepository` in the project file and the plugin's Git `origin`. Run plugin Git commands inside `Plugins\Example` or use `git -C .\Plugins\Example` from the GameHelper root.
+
+For an existing repository, use [the Git workflow](#working-from-plugin-source) or clone into `Plugins\Example` and run `dotnet sln GameOverlay.sln add .\Plugins\Example\Example.csproj --solution-folder Plugins` followed by `dotnet build GameOverlay.sln -c Debug`.
+
+### Implement the plugin
+
+Keep one sealed class derived from `PCore<TSettings>` per plugin assembly. The settings class implements `IPSettings` and needs a public parameterless constructor. Keep the plugin constructor free of side effects. GameHelper creates instances even when a plugin is disabled.
+
+| Hook | What to do |
+| --- | --- |
+| `OnEnable(bool isGameOpened)` | Load settings and start work. The game may still be closed. |
+| `DrawUI()` | Draw the overlay each frame. Read game state through `GameHelper.Core` and avoid blocking I/O. |
+| `DrawSettings()` | Draw ImGui controls for the selected settings page. |
+| `SaveSettings()` | Persist user data under `Path.Join(DllDirectory, "config")`. Only this folder survives updates. |
+| `OnDisable()` | Unsubscribe events and release resources so the plugin can reload. |
+
+Use `DllDirectory` for asset paths. In-memory assemblies have an empty `Location`. Use `StartCoroutine` on the render thread and pass `DisableToken` to background work. The host cancels both during disable or reload. `Logger.Info`, `Logger.Warning`, and `Logger.Error` write to **Plugins → Open log**.
+
+Keep English text in `Localization/en-US.json`. The `plugin.description` key supplies the plugin description in the settings window and release metadata. Use `PluginText.T`, `F`, `Label`, and `Title` with matching English fallbacks. See the [localization guide](GameHelper/Localization/README.md).
+
+### Enable automatic packaging on an existing project
+
+The template already sets this up. For another plugin, keep the project directly under `Plugins\<Name>` with matching folder, project, and assembly names. Include these settings in its SDK-style project file.
+
+```xml
+<PropertyGroup>
+  <TargetFramework>net10.0-windows</TargetFramework>
+  <PlatformTarget>x64</PlatformTarget>
+  <Version>1.0.0</Version>
+  <PluginRepository>https://github.com/YourGitHubName/Example</PluginRepository>
+</PropertyGroup>
+<ItemGroup>
+  <ProjectReference Include="..\..\GameHelper\GameHelper.csproj" Private="false" />
+</ItemGroup>
+```
+
+`PluginRepository` opts the project into [the shared build targets](Plugins/Directory.Build.targets). Remove the old runtime `CopyFiles` target and any hand-maintained manifest copy steps. Keep the SDK's default assembly version derived from `Version`. Optionally set `<PluginConflicts>OtherPlugin;AnotherPlugin</PluginConflicts>` to prevent simultaneous activation.
+
+- Put static files under `Assets/` and translations under `Localization/`. The build includes these automatically. The build also picks up private copy-local DLLs. GameHelper supplies shared assemblies. Use managed dependencies.
+- For other paths, declare the files as project items copied to output. For example, put `<None Update="Data\**\*" CopyToOutputDirectory="PreserveNewest" />` inside an `ItemGroup`.
+- Packaging uses the current build's file list. It excludes the root `config/`, old manifests, host DLLs, logs, and debug symbols. Review the ZIP before publishing, especially if you add broad file patterns.
+
+### Build and publish a release
+
+**Change the plugin project's `Version` once per release.** Use `major.minor` or `major.minor.patch`. For example, `1.2` and `1.2.0` are the same release. The next update needs a higher version, such as `1.2.1`. The build generates the manifest, checks the DLL's assembly name and version, and validates the finished ZIP using the updater's own code. Changing only the version in `plugin.json` fails validation.
+
+| Value | Set it in | Example |
+| --- | --- | --- |
+| Plugin version | `<Version>` in the plugin project | `1.2` generates manifest version `1.2.0`, assembly version `1.2.0.0` and release tag `v1.2.0` with the publishing helper |
+| GameHelper build version | Recorded automatically in the DLL's assembly references | A DLL built against GH 3.0.8 can still run on GH 3.0.9 |
+| Supported GameHelper versions | Optional project properties below | Set a minimum when you start using a newer API |
+
+By default, the build sets `gameHelper.min` to the GameHelper version used for the build and leaves `gameHelper.max` open. To declare a different tested range, set either or both properties in the plugin project's `PropertyGroup`.
+
+```xml
+<PluginGameHelperMin>3.0.8</PluginGameHelperMin>
+<PluginGameHelperMax>3.0.999</PluginGameHelperMax>
+```
+
+Both bounds are inclusive. The example allows GameHelper 3.0.8 through 3.0.999. Omit the maximum to allow later versions, including 3.1.0. A two-part maximum such as `3.0` means exactly `3.0.0` as the upper limit. Wildcards such as `3.0.*`, prerelease suffixes and four-part manifest versions are unsupported. In a hand-written manifest, a missing or empty bound leaves that side unrestricted.
+
+```powershell
+dotnet build GameOverlay.sln -c Release
+```
+
+Both configurations stage the plugin for local use. Release also produces two files under `Plugins\Example\bin\PluginRelease\`.
+
+| Release asset | Purpose |
+| --- | --- |
+| `plugin.json` | Lets the updater check compatibility without downloading the full package. |
+| `Example.zip` | Contains the DLL, the same manifest, private dependencies, and assets. |
+
+**Publish with GitHub CLI.** Commit the source and version bump in the plugin repository. Keep `bin/` and `obj/` ignored. The [publishing helper](tools/Publish-Plugin.ps1) requires a clean plugin commit, builds the full solution, and checks that both files were freshly generated. The preview runs locally. Before publishing, push the plugin commit and sign in with `gh auth login`. The helper checks the commit on GitHub, then creates the tag and release with both assets. Run the preview and choose one publication mode.
+
+```powershell
+# Preview locally without creating a tag or release
+.\tools\Publish-Plugin.ps1 Example -WhatIf
+
+# Create a draft on GitHub for review
+.\tools\Publish-Plugin.ps1 Example -Draft
+
+# Or publish directly
+.\tools\Publish-Plugin.ps1 Example
+```
+
+**Publish manually.** Create a stable GitHub release on the plugin commit with a matching tag such as `v1.2` or `1.2.0`. Attach both generated files, with exactly one ZIP, and publish it as the latest release. Drafts and prereleases are for testing and will not be selected by the updater.
+
+### Migrating a hand-packaged plugin
+
+1. Move the version from `plugin.json` into the project file and set `PluginRepository` to the public GitHub URL. Remove any pinned `AssemblyVersion` that prevents the DLL from following `Version`.
+2. Transfer any supported bounds, conflicts and asset copy rules to the project as described above. Replace wildcard maxima with a tested numeric limit or leave the upper bound open.
+3. Remove obsolete packaging targets and build Release. Use the generated files directly. If you keep a source `plugin.json`, Git users see its declared minimum in parentheses, so keep it current.
+
+For custom packaging, the updater accepts a manifest attached to the release or, if absent, `plugin.json` in the root of the **tagged commit**. The ZIP must contain a matching manifest and `<Name>.dll`, either at the archive root or together inside `<Name>/`. The manifest must include `name`, `version` and `repository`. A package may include private dependencies and assets. Exclude `config/`. GitHub must report the ZIP's SHA-256 digest. Limits are 100 MiB compressed, 256 MiB expanded, 4,096 entries and 64 KiB per manifest.
+
+### Verify installation and updates
+
+Use a separate GameHelper installation with the same core version to avoid replacing your development build. Add the public repository URL under **Settings → Plugins → Add from GitHub**, confirm the installation, and enable the plugin. Save a setting. After the next release, choose **Check for updates → Update** and verify the setting survives.
+
+Test your plugin after GameHelper updates. An open range allows loading across versions, but API changes can still cause runtime errors. If you need a fix, rebuild and publish with a new plugin version. The updater checks the latest stable release only. The tag, manifest and plugin DLL versions must agree. GitHub's SHA-256 digest verifies the downloaded ZIP's integrity. Authors remain responsible for their releases.
+
+### Verify changes to GameHelper's updater
+
+If you change the updater or shared build targets, run these checks from the GameHelper root with PowerShell 7.6 or later and Git. Each script runs in a fresh process with disposable plugins or local Git repositories. No GitHub account or running game is needed.
+
+```powershell
+dotnet build GameOverlay.sln -c Release
+pwsh -NoProfile -File .\tools\Test-PluginUpdater.ps1
+pwsh -NoProfile -File .\tools\Test-PluginGit.ps1 -Configuration Release
+dotnet build GameOverlay.sln -c Debug
+pwsh -NoProfile -File .\tools\Test-PluginGit.ps1 -Configuration Debug
+```
+
 ## Solution Projects
 
-The Visual Studio solution builds these projects:
+The default solution builds the following projects. Keep third-party plugin entries in your local solution.
 
 - `GameHelper` - main overlay executable.
 - `GameOffsets` - game offset/native structure definitions.
 - `Launcher` - launcher/update wrapper copied into the main output folder.
-- `AutoHotKeyTrigger` - plugin.
-- `HealthBars` - plugin.
-- `PreloadAlert` - plugin.
-- `Radar` - plugin and plugin assets.
+- `ClickableTransparentOverlay` - overlay library.
+- Bundled plugins include `Atlas2`, `AutoHotKeyTrigger`, `Conquerors`, `HealthBars`, `LootValue`, `PickupHelper`, `PlayerBuffBar`, `PreloadAlert`, `Radar` and `RitualWispAlert`. These names are reserved by the updater.
 
 Additional folders such as `Plugins/SamplePluginTemplate` and `Plugins/WorldDrawing` are present in the repository but are not included in the solution build by default.
 

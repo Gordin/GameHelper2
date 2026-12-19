@@ -1,0 +1,21 @@
+{
+  "author": "GameHelper",
+  "identity": "GameHelper.Plugin",
+  "name": "GameHelper plugin",
+  "shortName": "gh-plugin",
+  "sourceName": "Changeme",
+  "preferNameDirectory": true,
+  "tags": {
+    "language": "C#",
+    "type": "project"
+  },
+  "symbols": {
+    "owner": {
+      "type": "parameter",
+      "datatype": "text",
+      "isRequired": true,
+      "replaces": "OWNER",
+      "description": "GitHub user or organization publishing the plugin"
+    }
+  }
+}

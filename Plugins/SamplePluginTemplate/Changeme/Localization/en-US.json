@@ -1,0 +1,5 @@
+{
+  "plugin.description": "Changeme plugin for GameHelper",
+  "example.show": "Show greeting",
+  "example.greeting": "Hello from {0}!"
+}
