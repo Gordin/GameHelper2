@@ -5,6 +5,36 @@ Path of Exile 2. Game patch numbers in the entries refer to the targeted game ve
 
 Sections marked **For plugin devs** cover plugin APIs, compatibility and tooling.
 
+## [3.0.10] - 2026-12-19
+
+### Added
+
+- **Radar** shows Map Content below the game's panel. Hover over an Azmeri
+  Spirit to see its type or an Essence encounter to see its rewards when
+  available. The panel also tracks Abysses, Breaches, Breach Strongholds,
+  Rituals and Runestones. Adjust icon size and position in Radar settings.
+- **Radar** can preview Supply Chests, Abyss pits and Breaches before you
+  get close. It marks individual Abyss pits and routes to the nearest open
+  one. For Breach Strongholds, the marker stays at the center while the
+  path leads to a reachable section of the ring.
+- **Conquerors** shows where to move troops already in the wrong slot.
+  A green border marks correctly placed stacks. Troops in the suggested
+  army now show their power estimates even before you move them.
+
+### Fixed
+
+- **Radar** hides opened Supply Chests and closed Abyss pits. Breach
+  previews recognize more terrain layouts. The panel can show multiple
+  Breaches based on area stats before Radar has located each one.
+- Fixed a loaded-file lookup that could miss map content after restarting
+  GameHelper or re-entering an area.
+
+### For plugin devs
+
+- Read area stat IDs and values with `AreaInstance.ReadAreaStats()`.
+  Use `LoadedFiles.ScannedAreaHash` to check whether the current area's
+  preload scan has finished.
+
 ## [3.0.9] - 2026-12-19
 
 ### Added
