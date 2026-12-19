@@ -3,8 +3,57 @@
 All notable changes to GameHelper2 are documented here. This project tracks
 Path of Exile 2. Game patch numbers in the entries refer to the targeted game version.
 
-Sections marked **For plugin devs** describe newly exposed APIs you can read
-from your own plugins via `Core.*`.
+Sections marked **For plugin devs** cover plugin APIs, compatibility and tooling.
+
+## [3.0.9] - 2026-12-19
+
+### Added
+
+- **Settings → Plugins** can install and update third-party plugins from a
+  GitHub repository URL. Check manually or once a day at startup. Each install
+  or update asks for confirmation. Bundled plugins still ship with GameHelper.
+- **Reload all plugins** picks up new DLLs without restarting GameHelper.
+  Open the plugins folder or log from the same screen. Failed operations
+  appear together in a popup with the reason for each failure.
+- Updates verify the downloaded ZIP, preserve `config/` and replace other
+  plugin files. GameHelper keeps the previous installation for recovery
+  and attempts to restore it if the new plugin fails to load or start.
+- **GH version** shows a matching build in green, a different build in
+  yellow and missing information in red. A different build alone is a
+  warning. The plugin's declared GameHelper range determines compatibility.
+- Debug builds in a GameHelper checkout can add plugin repositories to the
+  solution, discover existing Git projects, fetch updates and fast-forward
+  with **Pull**. Rebuild the solution and reload after pulling.
+
+Thanks to [yokkenUA](https://github.com/yokkenUA) for the plugin loader,
+lifecycle helpers, GitHub updater interface and packaging approach adapted
+from [their GameHelper2 fork](https://github.com/yokkenUA/GameHelper2).
+
+### Fixed
+
+- **Atlas2** Ritual hover previews and the planner now use the same selectable
+  starting nodes. Atlas2 recognizes Deadly and Pinnacle bosses, batches node
+  reads and reuses unchanged labels and routes. Thanks to
+  [yokkenUA](https://github.com/yokkenUA) for the Ritual fix, boss tier data
+  and incremental refresh approach in [Atlas](https://github.com/yokkenUA/Atlas).
+- **Conquerors** detects battles in Act 3 and on reordered mission panels.
+  Planning, power totals and card labels now reserve Back 2 for Menacing
+  Ritual Site and its endgame variant, keeping Back 3 for other missions.
+- Refreshed area names, area tags, monster categories and game stats for
+  **PoE2 1.0.0c**.
+
+### For plugin devs
+
+- [Create a plugin](README.md#developing-a-plugin) with `tools/New-Plugin.ps1`.
+  The shared build generates and validates `plugin.json` and the ZIP.
+  Use `tools/Publish-Plugin.ps1` to preview, draft or publish a GitHub release.
+- Set the plugin version in the project file. The release tag, manifest and
+  DLL must agree. `1.2` and `1.2.0` are equivalent. GameHelper bounds are
+  inclusive. Omit the maximum for an open range or use a numeric version.
+  Wildcards are unsupported.
+- Use `StartCoroutine`, `DisableToken` and `Logger` for work tied to a plugin's
+  lifetime. Resolve assets relative to `DllDirectory` and keep settings under
+  `config/`.
 
 ## [3.0.8] - 2026-12-17
 
