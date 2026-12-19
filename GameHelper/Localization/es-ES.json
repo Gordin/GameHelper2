@@ -19,6 +19,8 @@
   "settings.navigation.core": "Núcleo",
   "settings.navigation.plugin_settings": "Configuración de complementos",
   "settings.navigation.no_enabled_plugins": "No hay complementos habilitados",
+  "settings.plugin.open_folder": "Abrir carpeta de complementos",
+  "settings.plugin.folder_failed": "No se pudo abrir {0}",
   "settings.plugin.title": "Gestión de complementos",
   "settings.plugin.subtitle": "Habilite o deshabilite complementos. Los complementos habilitados tienen su propia página de configuración. Los cambios se guardan automáticamente.",
   "settings.plugin.active_count": "Activo: {0} / {1}",

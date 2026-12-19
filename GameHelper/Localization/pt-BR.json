@@ -19,6 +19,8 @@
   "settings.navigation.core": "Núcleo",
   "settings.navigation.plugin_settings": "Configurações dos plug-ins",
   "settings.navigation.no_enabled_plugins": "Nenhum plug-in habilitado",
+  "settings.plugin.open_folder": "Abrir pasta de plugins",
+  "settings.plugin.folder_failed": "Não foi possível abrir {0}",
   "settings.plugin.title": "Gerenciamento de plug-ins",
   "settings.plugin.subtitle": "Habilite ou desabilite plug-ins. Os plug-ins ativados têm sua própria página de configurações. As alterações são salvas automaticamente.",
   "settings.plugin.active_count": "Ativo: {0} / {1}",

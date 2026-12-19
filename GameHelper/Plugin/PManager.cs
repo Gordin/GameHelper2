@@ -8,8 +8,6 @@ namespace GameHelper.Plugin
     using System.Collections.Generic;
     using System.IO;
     using System.Linq;
-    using System.Reflection;
-    using System.Threading.Tasks;
     using Coroutine;
     using CoroutineEvents;
     using CTOUtils = ClickableTransparentOverlay.Win32.Utils;
@@ -17,14 +15,17 @@ namespace GameHelper.Plugin
     using Ui;
     using Utils;
 
-    internal record PluginWithName(string Name, IPCore Plugin, PluginAssemblyLoadContext Alc);
+    internal record PluginWithName(string Name, IPCore Plugin, PluginAssemblyLoadContext Alc, PluginManifest? Manifest);
 
-    internal record PluginContainer(string Name, IPCore Plugin, PluginMetadata Metadata, PluginAssemblyLoadContext Alc);
+    internal record PluginContainer(string Name, IPCore Plugin, PluginMetadata Metadata, PluginAssemblyLoadContext Alc, PluginManifest? Manifest)
+    {
+        internal PluginAssemblyInfo AssemblyInfo { get; } = PluginAssemblyInfo.FromAssembly(Plugin.GetType().Assembly);
+    }
 
     /// <summary>
     ///     Finds, loads and unloads the plugins.
     /// </summary>
-    internal static class PManager
+    internal static partial class PManager
     {
         private const int MaxUnloadGcAttempts = 10;
         private static bool disableRendering = false;
@@ -35,12 +36,15 @@ namespace GameHelper.Plugin
         internal static readonly List<string> PluginNames = new();
 #endif
         internal static readonly List<PluginContainer> Plugins = new();
+        private static int renderThreadId;
+        internal static bool IsRenderThread => Environment.CurrentManagedThreadId == renderThreadId;
 
         /// <summary>
         ///     Initlizes the plugin manager by loading all the plugins and their Metadata.
         /// </summary>
         internal static void InitializePlugins()
         {
+            renderThreadId = Environment.CurrentManagedThreadId;
             State.PluginsDirectory.Create(); // doesn't do anything if already exists.
             LoadPluginMetadata(LoadPlugins());
 #if DEBUG
@@ -64,6 +68,7 @@ namespace GameHelper.Plugin
             CoroutineHandler.Start(SavePluginSettingsCoroutine());
             CoroutineHandler.Start(SavePluginMetadataCoroutine());
             CoroutineHandler.Start(CollectUnloadedPluginAssembliesCoroutine());
+            PluginUpdateService.Initialize();
             Core.CoroutinesRegistrar.Add(CoroutineHandler.Start(
                 DrawPluginUiRenderCoroutine(), "[PManager] Draw Plugins UI"));
         }
@@ -135,7 +140,7 @@ namespace GameHelper.Plugin
             try
             {
                 var container = GetPluginsDirectories()
-                                .Where(x => x.Name.Contains(name))
+                                .Where(x => x.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
                                 .Select(LoadPlugin)
                                 .Where(y => y != null)
                                 .Select(y => y!)
@@ -178,82 +183,48 @@ namespace GameHelper.Plugin
                 x => (x.Attributes & FileAttributes.Hidden) == 0).ToList();
         }
 
-        private static (Assembly assembly, PluginAssemblyLoadContext alc)? ReadPluginFiles(DirectoryInfo pluginDirectory)
+        private static PluginWithName? LoadPlugin(DirectoryInfo directory)
         {
+            PluginAssemblyLoadContext? alc = null;
             try
             {
-                var dllFile = pluginDirectory.GetFiles(
-                    $"{pluginDirectory.Name}*.dll",
-                    SearchOption.TopDirectoryOnly).FirstOrDefault();
-                if (dllFile == null)
+                var name = directory.Name;
+                var dll = Path.Join(directory.FullName, name + ".dll");
+                PluginManifest? manifest = null;
+                if (!PluginManifest.IsBundled(name) && File.Exists(Path.Join(directory.FullName, PluginManifest.FileName)))
                 {
-                    Console.WriteLine($"Couldn't find plugin dll with name {pluginDirectory.Name}" +
-                                      $" in directory {pluginDirectory.FullName}." +
-                                      " Please make sure DLL & the plugin got same name.");
-                    return null;
+                    manifest = PluginManifest.Read(directory.FullName);
+                    if (!manifest.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+                    {
+                        throw new InvalidDataException("Manifest name differs from directory.");
+                    }
+
+                    // Recheck after a core upgrade, including when a repository link was removed.
+                    manifest.ValidateAssembly(directory.FullName);
+                }
+                else if (!File.Exists(dll))
+                {
+                    // Preserve discovery of legacy plugin DLLs with a filename suffix.
+                    dll = directory.GetFiles($"{name}*.dll").FirstOrDefault()?.FullName
+                        ?? throw new FileNotFoundException($"Missing {name}.dll");
                 }
 
-                var alc = new PluginAssemblyLoadContext(dllFile.FullName);
-                var assembly = alc.LoadFromAssemblyPath(dllFile.FullName);
-                return (assembly, alc);
-            }
-            catch (Exception e)
-            {
-                Console.WriteLine($"Failed to load plugin {pluginDirectory.FullName} due to {e}");
-                return null;
-            }
-        }
-
-
-        private static PluginWithName? LoadPlugin(DirectoryInfo pluginDirectory)
-        {
-            var loaded = ReadPluginFiles(pluginDirectory);
-            if (loaded != null)
-            {
-                var relativePluginDir = pluginDirectory.FullName.Replace(
-                    State.PluginsDirectory.FullName, State.PluginsDirectory.Name);
-                return LoadPlugin(loaded.Value.assembly, loaded.Value.alc, relativePluginDir);
-            }
-
-            return null;
-        }
-
-        private static PluginWithName? LoadPlugin(Assembly assembly, PluginAssemblyLoadContext alc, string pluginRootDirectory)
-        {
-            try
-            {
-                var types = assembly.GetTypes();
-                if (types.Length <= 0)
+                alc = new PluginAssemblyLoadContext(dll);
+                var assembly = PluginAssemblyLoadContext.LoadFromFiles(alc, dll);
+                var types = assembly.GetTypes().Where(type => type.IsSealed && typeof(IPCore).IsAssignableFrom(type)).ToArray();
+                if (types.Length != 1)
                 {
-                    Console.WriteLine($"Plugin (in {pluginRootDirectory}) {assembly} doesn't " +
-                                      "contain any types (i.e. classes/stuctures).");
-                    return null;
+                    throw new InvalidDataException($"Expected one sealed plugin class, found {types.Length}.");
                 }
 
-                var iPluginClasses = types.Where(
-                    type => typeof(IPCore).IsAssignableFrom(type) &&
-                            type.IsSealed).ToList();
-                if (iPluginClasses.Count != 1)
-                {
-                    Console.WriteLine($"Plugin (in {pluginRootDirectory}) {assembly} contains" +
-                                      $" {iPluginClasses.Count} sealed classes derived from CoreBase<TSettings>." +
-                                      " It should have one sealed class derived from IPlugin.");
-                    return null;
-                }
-
-                var pluginCore = Activator.CreateInstance(iPluginClasses[0]) as IPCore;
-                if (pluginCore == null)
-                {
-                    Console.WriteLine($"Plugin (in {pluginRootDirectory}) {assembly} failed to instantiate IPCore-derived class.");
-                    return null;
-                }
-
-                pluginCore.SetPluginDllLocation(pluginRootDirectory);
-                return new PluginWithName(assembly.GetName().Name ?? string.Empty, pluginCore, alc);
+                var plugin = (IPCore)Activator.CreateInstance(types[0])!;
+                plugin.SetPluginDllLocation(Path.Join(State.PluginsDirectory.Name, name));
+                return new PluginWithName(assembly.GetName().Name!, plugin, alc, manifest);
             }
-            catch (Exception e)
+            catch (Exception ex)
             {
-                Console.WriteLine($"Error loading plugin {assembly.FullName} due to {e}");
+                alc?.Unload();
+                PluginLog.Write($"Cannot load {directory.FullName}.", ex);
                 return null;
             }
         }
@@ -273,11 +244,11 @@ namespace GameHelper.Plugin
                 {
                     if (!PluginMetadataByName.TryGetValue(x.Name, out var metadata))
                     {
-                        metadata = new PluginMetadata();
+                        metadata = new PluginMetadata { Enable = x.Manifest == null };
                         PluginMetadataByName[x.Name] = metadata;
                     }
 
-                    return new PluginContainer(x.Name, x.Plugin, metadata, x.Alc);
+                    return new PluginContainer(x.Name, x.Plugin, metadata, x.Alc, x.Manifest);
                 }).ToList();
 
                 Plugins.AddRange(newContainers);
@@ -288,9 +259,34 @@ namespace GameHelper.Plugin
 
         private static void EnablePluginIfRequired(PluginContainer container)
         {
-            if (container.Metadata.Enable)
+            if (!container.Metadata.Enable)
             {
-                container.Plugin.OnEnable(Core.Process.Address != IntPtr.Zero);
+                return;
+            }
+
+            try
+            {
+                InvokeOnEnable(container.Plugin);
+            }
+            catch (Exception ex)
+            {
+                container.Metadata.Enable = false;
+                PluginLog.Write($"{container.Name} failed to start and was disabled.", ex);
+                SavePluginMetadata();
+            }
+        }
+
+        private static void InvokeOnEnable(IPCore plugin)
+        {
+            plugin.BeginEnabledWork();
+            try
+            {
+                plugin.OnEnable(Core.Process.Address != IntPtr.Zero);
+            }
+            catch
+            {
+                plugin.EndEnabledWork();
+                throw;
             }
         }
 
@@ -324,7 +320,7 @@ namespace GameHelper.Plugin
                     }
 
                     container.Metadata.Enable = true;
-                    container.Plugin.OnEnable(Core.Process.Address != IntPtr.Zero);
+                    InvokeOnEnable(container.Plugin);
                 }
                 else
                 {
@@ -408,15 +404,7 @@ namespace GameHelper.Plugin
 
             foreach (var container in newPlugins)
             {
-                try
-                {
-                    EnablePluginIfRequired(container);
-                }
-                catch (Exception ex)
-                {
-                    container.Metadata.Enable = false;
-                    Console.WriteLine($"[PManager.ReloadAllPlugins] {container.Name} threw on enable: {ex}");
-                }
+                EnablePluginIfRequired(container);
             }
 
 #if DEBUG
@@ -442,6 +430,7 @@ namespace GameHelper.Plugin
 
         private static void SaveAndDisablePlugin(PluginContainer container)
         {
+            container.Plugin.CancelDisableToken();
             Exception? saveException = null;
             try
             {
@@ -459,6 +448,10 @@ namespace GameHelper.Plugin
             catch (Exception disableException) when (saveException != null)
             {
                 throw new AggregateException(saveException, disableException);
+            }
+            finally
+            {
+                container.Plugin.EndEnabledWork();
             }
 
             if (saveException != null)
@@ -500,11 +493,11 @@ namespace GameHelper.Plugin
         }
 
         private static bool PluginsConflict(PluginContainer first, PluginContainer second) =>
-            DeclaresConflict(first.Plugin, second.Name) || DeclaresConflict(second.Plugin, first.Name);
+            DeclaresConflict(first, second.Name) || DeclaresConflict(second, first.Name);
 
-        private static bool DeclaresConflict(IPCore plugin, string otherName) =>
-            plugin.ConflictsWith.Any(name =>
-                string.Equals(name, otherName, StringComparison.OrdinalIgnoreCase));
+        private static bool DeclaresConflict(PluginContainer container, string otherName) =>
+            container.Plugin.ConflictsWith.Contains(otherName, StringComparer.OrdinalIgnoreCase) ||
+            container.Manifest?.Conflicts?.Contains(otherName, StringComparer.OrdinalIgnoreCase) == true;
 
         private static void SavePluginMetadata()
         {

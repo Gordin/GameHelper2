@@ -19,6 +19,8 @@
   "settings.navigation.core": "หลัก",
   "settings.navigation.plugin_settings": "การตั้งค่าปลั๊กอิน",
   "settings.navigation.no_enabled_plugins": "ไม่มีปลั๊กอินที่เปิดใช้งาน",
+  "settings.plugin.open_folder": "เปิดโฟลเดอร์ปลั๊กอิน",
+  "settings.plugin.folder_failed": "ไม่สามารถเปิด {0} ได้",
   "settings.plugin.title": "การจัดการปลั๊กอิน",
   "settings.plugin.subtitle": "เปิดหรือปิดการใช้งานปลั๊กอิน ปลั๊กอินที่เปิดใช้งานจะมีหน้าการตั้งค่าของตัวเอง การเปลี่ยนแปลงจะถูกบันทึกโดยอัตโนมัติ",
   "settings.plugin.active_count": "ใช้งานอยู่: {0} / {1}",

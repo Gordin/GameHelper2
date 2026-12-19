@@ -19,6 +19,8 @@
   "settings.navigation.core": "Kernfunktionen",
   "settings.navigation.plugin_settings": "Plugin-Einstellungen",
   "settings.navigation.no_enabled_plugins": "Keine aktivierten Plugins",
+  "settings.plugin.open_folder": "Plugin-Ordner öffnen",
+  "settings.plugin.folder_failed": "{0} konnte nicht geöffnet werden",
   "settings.plugin.title": "Plugin-Verwaltung",
   "settings.plugin.subtitle": "Plugins aktivieren oder deaktivieren. Aktivierte Plugins erhalten eine eigene Einstellungsseite. Änderungen werden automatisch gespeichert.",
   "settings.plugin.active_count": "Aktiv: {0} / {1}",

@@ -19,6 +19,8 @@
   "settings.navigation.core": "Cœur",
   "settings.navigation.plugin_settings": "Paramètres des plugins",
   "settings.navigation.no_enabled_plugins": "Aucun plugin activé",
+  "settings.plugin.open_folder": "Ouvrir le dossier des plugins",
+  "settings.plugin.folder_failed": "Impossible d’ouvrir {0}",
   "settings.plugin.title": "Gestion des plugins",
   "settings.plugin.subtitle": "Activez ou désactivez les plugins. Les plugins activés ont leur propre page de paramètres. Les modifications sont enregistrées automatiquement.",
   "settings.plugin.active_count": "Actif : {0} / {1}",

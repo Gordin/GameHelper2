@@ -19,6 +19,8 @@
   "settings.navigation.core": "核心",
   "settings.navigation.plugin_settings": "插件设置",
   "settings.navigation.no_enabled_plugins": "没有已启用的插件",
+  "settings.plugin.open_folder": "打开插件文件夹",
+  "settings.plugin.folder_failed": "无法打开 {0}",
   "settings.plugin.title": "插件管理",
   "settings.plugin.subtitle": "启用或禁用插件。启用后的插件会获得自己的设置页。更改会自动保存。",
   "settings.plugin.active_count": "已启用：{0} / {1}",

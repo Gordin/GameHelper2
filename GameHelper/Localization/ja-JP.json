@@ -19,6 +19,8 @@
   "settings.navigation.core": "コア",
   "settings.navigation.plugin_settings": "プラグイン設定",
   "settings.navigation.no_enabled_plugins": "有効なプラグインはありません",
+  "settings.plugin.open_folder": "プラグインフォルダーを開く",
+  "settings.plugin.folder_failed": "{0} を開けませんでした",
   "settings.plugin.title": "プラグイン管理",
   "settings.plugin.subtitle": "プラグインを有効または無効にします。有効なプラグインには独自の設定ページが表示されます。変更は自動的に保存されます。",
   "settings.plugin.active_count": "アクティブ: {0} / {1}",

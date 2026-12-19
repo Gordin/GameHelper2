@@ -19,6 +19,8 @@
   "settings.navigation.core": "Основные настройки",
   "settings.navigation.plugin_settings": "Настройки плагинов",
   "settings.navigation.no_enabled_plugins": "Нет включённых плагинов",
+  "settings.plugin.open_folder": "Открыть папку плагинов",
+  "settings.plugin.folder_failed": "Не удалось открыть {0}",
   "settings.plugin.title": "Управление плагинами",
   "settings.plugin.subtitle": "Включите или отключите плагины. У включённых плагинов есть собственная страница настроек. Изменения сохраняются автоматически.",
   "settings.plugin.active_count": "Активно: {0} / {1}",

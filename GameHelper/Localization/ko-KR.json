@@ -19,6 +19,8 @@
   "settings.navigation.core": "코어",
   "settings.navigation.plugin_settings": "플러그인 설정",
   "settings.navigation.no_enabled_plugins": "활성화된 플러그인이 없습니다",
+  "settings.plugin.open_folder": "플러그인 폴더 열기",
+  "settings.plugin.folder_failed": "{0}을(를) 열 수 없습니다",
   "settings.plugin.title": "플러그인 관리",
   "settings.plugin.subtitle": "플러그인을 활성화하거나 비활성화합니다. 활성화된 플러그인에는 자체 설정 페이지가 있습니다. 변경 사항은 자동으로 저장됩니다.",
   "settings.plugin.active_count": "활성: {0} / {1}",
