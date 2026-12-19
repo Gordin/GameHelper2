@@ -23,6 +23,9 @@ namespace GameHelper.RemoteObjects
     public class LoadedFiles : RemoteObjectBase
     {
         private bool areaAlreadyDone;
+        /// <summary>Area whose preload scan has finished, or empty while loading.</summary>
+        public string ScannedAreaHash { get; private set; } = string.Empty;
+
         private string areaHashCache = string.Empty;
         private string filename = string.Empty;
         private string searchText = string.Empty;
@@ -124,6 +127,7 @@ namespace GameHelper.RemoteObjects
         /// <inheritdoc />
         protected override void CleanUpData()
         {
+            this.ScannedAreaHash = string.Empty;
             this.PathNames.Clear();
             this.areaHashCache = string.Empty;
             this.areaAlreadyDone = false;
@@ -218,6 +222,7 @@ namespace GameHelper.RemoteObjects
 
                 try
                 {
+                    this.ScannedAreaHash = this.areaHashCache;
                     CoroutineHandler.RaiseEvent(HybridEvents.PreloadsUpdated);
                 }
                 catch (Exception ex)

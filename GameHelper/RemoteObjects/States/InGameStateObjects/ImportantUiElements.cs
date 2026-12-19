@@ -124,6 +124,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
 
             this.passiveskilltreenodes = new(IntPtr.Zero, this.rootCache);
             this.sekhemasTrialMapPanel = new(IntPtr.Zero, this.rootCache);
+            this.MapContentPanel = new(IntPtr.Zero, this.rootCache);
             this.LargeMap = new(IntPtr.Zero, this.rootCache);
             this.MiniMap = new(IntPtr.Zero, this.rootCache);
             this.WorldMapPanel = new(IntPtr.Zero, this.rootCache);
@@ -160,6 +161,9 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
         ///     UiRoot -> MainChild -> 3rd index -> 2nd index.
         /// </summary>
         public MapUiElement MiniMap { get; }
+
+        /// <summary>Map Content below Map Objectives. Child 0 holds the heading and child 1 the icons.</summary>
+        public UiElementBase MapContentPanel { get; }
 
         /// <summary>
         ///     Gets the checkpoint / world-travel map panel UiElement.
@@ -471,6 +475,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
         {
             this.passiveskilltreenodes.Address = IntPtr.Zero;
             this.sekhemasTrialMapPanel.Address = IntPtr.Zero;
+            this.MapContentPanel.Address = IntPtr.Zero;
             this.MiniMap.Address = IntPtr.Zero;
             this.LargeMap.Address = IntPtr.Zero;
             this.WorldMapPanel.Address = IntPtr.Zero;
@@ -500,6 +505,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
         protected override void UpdateData(bool hasAddressChanged)
         {
             this.UpdateParentsCache();
+            this.MapContentPanel.Address = ResolveChildAddress(this.Address, [7, 0, 1]);
             // Children are the toggle, full menu and compact banner. Their labels are localized.
             this.PauseMenu.Address = Core.GHSettings.EnableControllerMode
                 ? IntPtr.Zero

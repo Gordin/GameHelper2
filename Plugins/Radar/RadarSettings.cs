@@ -141,6 +141,10 @@ namespace Radar
         /// </summary>
         public bool DrawWhenNotPaused = true;
 
+        public bool ShowMapContent = true;
+        public Vector2 MapContentOffset = new(0, 24);
+        public float MapContentSize = 38;
+
         /// <summary>
         /// Hides all the entities that are outside the network bubble.
         /// </summary>
@@ -538,12 +542,6 @@ namespace Radar
         /// </summary>
         [JsonIgnore]
         public const int AbyssGroup = 105;
-
-        /// <summary>
-        /// The group number used for Breach initiators in SpecialMiscObjPaths.
-        /// </summary>
-        [JsonIgnore]
-        public const int BreachInitiatorGroup = 106;
 
         /// <summary>
         /// The group number used for Sanctum (Sekhemas) objects in SpecialMiscObjPaths.
