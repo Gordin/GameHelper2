@@ -16,10 +16,21 @@ namespace Radar
         private readonly record struct Prop(string Model, int X, int Y);
         private readonly record struct Observation(string Model, Vector2 Position, float Height);
 
-        // Distinct ordinary Doodad models from each .arm, relative to its first
+        // Distinct decoration models from each .arm, relative to its first
         // ServerDoodadNoBlocking placement. See SupplyChestInvestigation.md.
         private static readonly Prop[][] Rooms =
         [
+            // Mud Burrow, Act1/1_3/Rooms/Unique/Landmark_02.arm
+            [
+                new("Metadata/Terrain/Doodads/Leagues/Expedition/Encampment/ExpBox_01.ao", -11, 6),
+                new("Metadata/Terrain/Doodads/Leagues/Expedition/Encampment/ExpBarrel_01.ao", -10, 12),
+                new("Metadata/Terrain/Doodads/Islands/PirateBay/BrinerotProps/Crates07.ao", -12, -6),
+                new("Metadata/Terrain/Doodads/Islands/PirateBay/BrinerotProps/Crates10.ao", -29, -1),
+                new("Metadata/Terrain/Doodads/Islands/PirateBay/BrinerotProps/BarrelCrates01.ao", -18, 8),
+                new("Metadata/Terrain/Doodads/Woods/Mudburrow/SmallPile.ao", -27, -13),
+                new("Metadata/Terrain/Doodads/Woods/Mudburrow/LargePile.ao", -13, -5),
+                new("Metadata/Terrain/Doodads/Woods/Mudburrow/MediumPile.ao", -31, -3),
+            ],
             // act1_supplies_02.arm
             [
                 new("Metadata/Terrain/Doodads/Woods/Village/wreckedWagon07.ao", 23, 0),

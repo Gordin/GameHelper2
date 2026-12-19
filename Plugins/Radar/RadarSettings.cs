@@ -400,6 +400,7 @@ namespace Radar
         /// match specific paths; "Other" matches any other entity with "Abyss" in its path.
         /// </summary>
         public Dictionary<string, IconPicker> AbyssIcons = new();
+        internal const string AbyssPitKey = "Abyss Pit";
 
         /// <summary>
         /// Icons to display on the map for Sanctum (Trial of the Sekhemas) objects.
@@ -947,11 +948,10 @@ namespace Radar
 
         private void AddDefaultAbyssIcons(string iconPathName)
         {
-            var abyssCrack = new IconPicker(iconPathName, 5, 63, 40, IconSize,
-                showPath: false,
-                pathColor: new System.Numerics.Vector4(140f / 255f, 1f, 0f, 1f));
-            abyssCrack.Show = false; // hidden by default (icon + path off)
-            this.AbyssIcons.TryAdd("Abyss Crack", abyssCrack);
+            this.AbyssIcons.Remove("Abyss Encounter");
+            this.AbyssIcons.Remove("Abyss Preview");
+            this.AbyssIcons.TryAdd("Abyss Crack", new IconPicker(iconPathName, 5, 63, 40, IconSize,
+                showPath: false, pathColor: new Vector4(0.55f, 1f, 0f, 1f)) { Show = false });
             this.AbyssIcons.TryAdd("Abyss Pit", new IconPicker(iconPathName, 7, 63, 50, IconSize,
                 showPath: true,
                 pathColor: new System.Numerics.Vector4(140f / 255f, 1f, 0f, 1f)));

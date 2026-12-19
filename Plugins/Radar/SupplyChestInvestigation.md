@@ -15,6 +15,12 @@ The bridge's cached sleeping list can be empty even when AreaInstance.ScanSleepi
 
 The largest distance between a supply model and the first server placement across the 24 applicable templates is 20.6 grid units. Radar uses a 24-unit radius to allow for placement rounding. An opened chest suppresses any matching marker in that radius for the remainder of the instance, including decorations observed later. Test fresh entry, rotated rooms and adjacent encounters separately. One distant match does not establish full-area availability on entry.
 
+## Additional campaign placements
+
+Three rooms outside the 38 ExtraTerrainFeatures templates use Metadata/MiscellaneousObjects/Conquerors/Doodad_Conquerors. Both awake and sleeping scans accept that path. Act1/1_4/Rooms/RedVale.arm and Act2/2_9/Rooms/Unique/Landmark_01.arm use the dedicated Supplies model folder. Mud Burrow (Act1/1_3/Rooms/Unique/Landmark_02.arm) uses a pattern of expedition containers, crates and piles around the StandardCrate placement.
+
+Offline checks covered all 41 rooms in eight orientations. The Act 2 landmark has no explicit server chest placement in its room file, so only its decoration could be checked. Live validation of the three campaign placements is still pending.
+
 ## Installed room templates
 
 The 38 paths come from Exile Forge's room list under Metadata/Terrain/Gallows/Leagues/Conquerors/Encounters/. The table uses the installed game assets read through tools/export_game_data.py. Each room has one GenericGuardWerewolfSpawner and three ServerDoodadNoBlocking placements. The first server placement is a candidate chest anchor validated in only the room above. Coordinates are local to the room before rotation or reflection.

@@ -5,6 +5,7 @@
 namespace GameHelper.RemoteObjects.Components
 {
     using System;
+    using GameOffsets.Natives;
     using GameOffsets.Objects.Components;
     using GameOffsets.Objects.States.InGameState;
     using ImGuiNET;
@@ -31,6 +32,14 @@ namespace GameHelper.RemoteObjects.Components
         ///     Gets a value indicating whether the entity is friendly or not.
         /// </summary>
         public bool IsFriendly { get; private set; }
+
+        /// <summary>Reads placement even when a sleeping object's Render position is still zero.</summary>
+        public bool TryReadGridPosition(out StdTuple2D<int> grid)
+        {
+            grid = default;
+            return this.Address != IntPtr.Zero &&
+                Core.Process.Handle.TryReadMemory(this.Address + PositionedOffsets.GridPositionOffset, out grid);
+        }
 
         /// <summary>
         ///     Converts the <see cref="Positioned" /> class data to ImGui.
