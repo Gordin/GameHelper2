@@ -16,6 +16,7 @@ namespace Radar
     /// <summary>Encounter summary for one area, independent of marker visibility and completion.</summary>
     internal sealed class MapContent
     {
+        internal const string EssencePath = "Metadata/MiscellaneousObjects/Monolith";
         internal const string BreachInitiatorPath = "Metadata/MiscellaneousObjects/Brequel/BrequelInitiator";
         private readonly Dictionary<string, HashSet<uint>> spirits = new();
         private readonly List<(IconPicker Icon, string Label)> icons = new();
@@ -24,6 +25,7 @@ namespace Radar
         private volatile bool abyss;
         private bool ritual;
         private bool runestones;
+        private bool essence;
         private bool breach;
         private bool foundInitiator;
         private Vector2? breachCenter;
@@ -112,6 +114,12 @@ namespace Radar
             {
                 this.runestones = true;
             }
+            // Monolith and MiniMonolith are also loaded in areas without a known pack.
+            // Match the monster modifiers, excluding generic effects and BreachEssenceDaemon.
+            else if (path.StartsWith("Metadata/Monsters/EssenceModDaemons/MonsterEssenceMod", StringComparison.Ordinal))
+            {
+                this.essence = true;
+            }
             else if (path == BreachInitiatorPath)
             {
                 this.breach = true;
@@ -120,6 +128,14 @@ namespace Radar
 
         // The sleeping scan also reports pits inferred from static scatter.
         internal void ObserveAbyss() => this.abyss = true;
+
+        internal Dictionary<uint, (Vector2 Position, float Height)> Essences { get; } = new();
+
+        internal void ObserveEssence(uint id, Vector2 position, float height)
+        {
+            this.essence = true;
+            this.Essences[id] = (position, height);
+        }
 
         internal Dictionary<Vector2, float> Breaches { get; } = new();
 
@@ -132,6 +148,23 @@ namespace Radar
 
         internal void Observe(Entity entity)
         {
+            if (entity.Path == EssencePath)
+            {
+                this.essence = true;
+                // Monolith remains after activation. Useless entities skip normal component refresh.
+                if (entity.TryGetComponent<Targetable>(out var target))
+                {
+                    target.Address = target.Address;
+                    if (target.IsTargetable && entity.TryGetComponent<Render>(out var crystal))
+                    {
+                        var pos = crystal.GridPosition;
+                        this.ObserveEssence(entity.Id, new Vector2(pos.X, pos.Y), crystal.TerrainHeight);
+                    }
+                }
+
+                return;
+            }
+
             if (entity.Path == BreachInitiatorPath && entity.TryGetComponent<Render>(out var render))
             {
                 var grid = render.GridPosition;
@@ -179,6 +212,7 @@ namespace Radar
             }
 
             if (this.abyss) this.icons.Add((settings.AbyssIcons[RadarSettings.AbyssPitKey], text.T("content.abyss", "Abyss")));
+            if (this.essence) this.icons.Add((settings.EssenceIcons["Essence"], text.T("content.essence", "Essences")));
             if (this.ritual) this.icons.Add((settings.RitualIcons["Ritual"], text.T("content.ritual", "Ritual")));
             if (this.runestones) this.icons.Add((settings.RunestoneIcons["Runestone Encounter"], text.T("content.runestones", "Runestones")));
             if (this.breach) this.icons.Add((settings.BreachIcons["Breach"], text.T("content.breach", "Breach")));
@@ -191,17 +225,10 @@ namespace Radar
             float width = Math.Max(row, label.X) + 20;
             var bounds = ImGui.GetIO().DisplaySize;
             var panel = new Vector2(width, label.Y + size + 22);
-            // The native panel spans the entire objectives column. Its localized heading
-            // is centered on the icons, even when only one encounter has been revealed.
             var native = Core.States.InGameStateObject.GameUi.MapContentPanel;
-            var anchor = new Vector2(bounds.X / 2, 0);
-            if (native.IsVisible && native[0]?[0] is { IsVisible: true } heading &&
-                heading.Size.X > 0 && native.Size.Y > 0)
-            {
-                anchor = new Vector2(heading.Position.X + heading.Size.X / 2, native.Position.Y + native.Size.Y);
-            }
-
-            var origin = Vector2.Clamp(anchor - new Vector2(width / 2, 0) + settings.MapContentOffset,
+            var top = native.IsVisible && native.Size.Y > 0 ? native.Position.Y + native.Size.Y : 0f;
+            var offset = settings.MapContentOffset;
+            var origin = Vector2.Clamp(new Vector2(bounds.X - width - offset.X, top + offset.Y),
                 Vector2.Zero, Vector2.Max(Vector2.Zero, bounds - panel));
             var draw = ImGui.GetBackgroundDrawList();
             draw.AddRectFilled(origin, origin + panel, 0xD91F1711, 7);
@@ -216,6 +243,10 @@ namespace Radar
                 draw.AddImage(icon.TexturePtr, pos, pos + new Vector2(size), icon.UV0, icon.UV1);
                 if (ImGui.IsMouseHoveringRect(pos, pos + new Vector2(size), false))
                 {
+                    var mouse = ImGui.GetMousePos();
+                    var tooltipSize = ImGui.CalcTextSize(name) + 2f * ImGui.GetStyle().WindowPadding;
+                    var tooltipPos = new Vector2(mouse.X - tooltipSize.X / 2, mouse.Y - tooltipSize.Y - 12f);
+                    ImGui.SetNextWindowPos(Vector2.Clamp(tooltipPos, Vector2.Zero, Vector2.Max(Vector2.Zero, bounds - tooltipSize)));
                     ImGui.SetTooltip(name);
                 }
 

@@ -142,8 +142,8 @@ namespace Radar
         public bool DrawWhenNotPaused = true;
 
         public bool ShowMapContent = true;
-        public Vector2 MapContentOffset = new(0, 24);
-        public float MapContentSize = 38;
+        public Vector2 MapContentOffset = new(15, 15);
+        public float MapContentSize = 55;
 
         /// <summary>
         /// Hides all the entities that are outside the network bubble.
@@ -398,6 +398,8 @@ namespace Radar
         /// Icon to display on the map for Ritual rune objects.
         /// </summary>
         public Dictionary<string, IconPicker> RitualIcons = new();
+
+        public Dictionary<string, IconPicker> EssenceIcons = new();
 
         /// <summary>
         /// Icons to display on the map for Abyss nodes. "Abyss Crack" and "Abyss Pit"
@@ -756,6 +758,8 @@ namespace Radar
             this.AddDefaultExpeditionRemnantIcons(basicIconPathName);
             this.AddDefaultRunestoneIcons(basicIconPathName);
             this.AddDefaultRitualIcons(basicIconPathName);
+            this.EssenceIcons.TryAdd("Essence", new IconPicker(basicIconPathName, 13, 1, 50, IconSize,
+                showPath: true, pathColor: new Vector4(0.25f, 0.8f, 1f, 1f)));
             this.AddDefaultAbyssIcons(basicIconPathName);
             this.AddDefaultStrongboxIcons(basicIconPathName);
             this.SuppliesIcons.Remove("Supplies Preview"); // Retire the temporary comparison icon.

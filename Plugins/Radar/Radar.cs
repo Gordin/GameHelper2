@@ -340,6 +340,12 @@ namespace Radar
                     this.PluginText);
 
                 this.Settings.DrawIconsSettingToImGui(
+                    this.PluginText.T("icons.essence", "Essence Icons"),
+                    this.Settings.EssenceIcons,
+                    this.PluginText.T("icons.essence.help", "Show crystals and paths until the encounter is activated."),
+                    this.PluginText);
+
+                this.Settings.DrawIconsSettingToImGui(
                     this.PluginText.T("icons.ritual", "Ritual Icons"),
                     this.Settings.RitualIcons,
                     this.PluginText.T("icons.ritual.help", "Icon for Ritual rune objects."),
@@ -454,6 +460,7 @@ namespace Radar
             var content = this.Settings.ShowMapContent && !areaDetails.IsHideout && !areaDetails.IsTown
                 ? this.mapContent : null;
             this.mapContent.Breaches.Clear();
+            this.mapContent.Essences.Clear();
             // The Breach path also needs the preload signal when the summary is hidden.
             this.mapContent.ReadArea(currentAreaInstance, RunestoneTgtPrefix);
 
@@ -469,7 +476,7 @@ namespace Radar
                     this.entityPois.Observe(entity);
                 }
 
-                if (entity.IsValid && (content != null || entity.Path == MapContent.BreachInitiatorPath))
+                if (entity.IsValid && (content != null || entity.Path is MapContent.BreachInitiatorPath or MapContent.EssencePath))
                 {
                     this.mapContent.Observe(entity);
                 }
@@ -501,7 +508,15 @@ namespace Radar
 
             foreach (var marker in this.sleepingMarkers)
             {
-                if (marker.IconKey == "Breach")
+                if (marker.IconKey == "Essence")
+                {
+                    if (!this.Settings.HideOutsideNetworkBubble &&
+                        (!currentAreaInstance.AwakeEntities.TryGetValue(marker.Key, out var awake) || !awake.IsValid))
+                    {
+                        this.mapContent.ObserveEssence(marker.Key.id, marker.GridPos, marker.Height);
+                    }
+                }
+                else if (marker.IconKey == "Breach")
                 {
                     if (!this.Settings.HideOutsideNetworkBubble)
                     {
@@ -1601,6 +1616,14 @@ namespace Radar
                 }
             }
 
+            if (this.Settings.EssenceIcons.TryGetValue("Essence", out var essenceIcon) && essenceIcon.Draw)
+            {
+                foreach (var crystal in this.mapContent.Essences.Values)
+                {
+                    DrawMarker(crystal.Position, crystal.Height, essenceIcon, 0xFFFFFFFFu);
+                }
+            }
+
             if (breachIcons.TryGetValue("Breach", out var breachIcon) && breachIcon.Draw)
             {
                 foreach (var (position, height) in this.mapContent.Breaches)
@@ -1968,6 +1991,14 @@ namespace Radar
                             tgtKV.Value[i],
                             tileIcon.PathColor));
                     }
+                }
+            }
+
+            if (this.Settings.EssenceIcons.TryGetValue("Essence", out var essenceIcon))
+            {
+                foreach (var (id, crystal) in this.mapContent.Essences)
+                {
+                    TryAdd(id, crystal.Position, essenceIcon);
                 }
             }
 
@@ -2486,8 +2517,10 @@ namespace Radar
                 (!this.Settings.HideOutsideNetworkBubble && this.Settings.AzmeriSpiritIcons.Values.Any(i => i.Draw));
             var findBreaches = this.Settings.ShowMapContent || (!this.Settings.HideOutsideNetworkBubble &&
                 this.Settings.BreachIcons.TryGetValue("Breach", out var breach) && breach.Draw);
+            var findEssences = this.Settings.ShowMapContent || (!this.Settings.HideOutsideNetworkBubble &&
+                this.Settings.EssenceIcons.TryGetValue("Essence", out var essence) && essence.Draw);
             var anyEnabled =
-                findBreaches || findSpirits || findPois || findAbyss ||
+                findEssences || findBreaches || findSpirits || findPois || findAbyss ||
                 (this.Settings.AbyssIcons.TryGetValue("Abyss Crack", out var crackIcon) && crackIcon.Draw) ||
                 this.Settings.StrongboxIcons.Values.Any(i => i.Draw) ||
                 this.Settings.SuppliesIcons.Values.Any(i => i.Draw);
@@ -2546,7 +2579,8 @@ namespace Radar
             {
                 var markers = new ConcurrentBag<SleepingMarker>();
                 areaInstance.ScanSleepingEntities(
-                    p => (findBreaches && p == MapContent.BreachInitiatorPath) ||
+                    p => (findEssences && p == MapContent.EssencePath) ||
+                         (findBreaches && p == MapContent.BreachInitiatorPath) ||
                          (findSpirits && p.StartsWith(RadarSettings.AzmeriSpiritPathPrefix, StringComparison.Ordinal)) ||
                          (rooms != null && IsSupplyDoodad(p)) ||
                          (scatter != null && p == AbyssScatter.EntityPath) ||
@@ -2556,6 +2590,15 @@ namespace Radar
                         if (findPois)
                         {
                             pois.Observe(entity);
+                        }
+
+                        if (findEssences && entity.Path == MapContent.EssencePath &&
+                            entity.TryGetComponent<Targetable>(out var targetable) && targetable.IsTargetable &&
+                            entity.TryGetComponent<Render>(out var crystal))
+                        {
+                            var grid = crystal.GridPosition;
+                            markers.Add(new SleepingMarker(key, new Vector2(grid.X, grid.Y), crystal.TerrainHeight, "Essence"));
+                            return;
                         }
 
                         if (findBreaches && entity.Path == MapContent.BreachInitiatorPath &&
