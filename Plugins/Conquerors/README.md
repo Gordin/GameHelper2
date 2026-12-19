@@ -8,9 +8,11 @@ follow the selected fight again. Leaving the world map clears the selection.
 
 The enemy table lists the front row first (row I, at the bottom of the
 in-game enemy panel). Both rows run left to right as seen on screen. The
-second table shows the suggested army. A gold label tells you which troop
-belongs in a slot. Green means you have placed the right stack. A highlighted
-reserve card shows its destination, counting columns from one on the left.
+second table shows the suggested army. A green border means a stack is in
+the right slot. A stack that belongs elsewhere shows its destination at the
+top right, just like a highlighted reserve card. Columns count from one on
+the left. Empty slots and slots occupied by troops outside the suggested
+army show which troop belongs there.
 Card labels are read-only and do not move troops or start fights.
 
 The planner reads the mission grid before combat, including 2×2 and 2×3
@@ -23,7 +25,7 @@ the siege card on the Battlefield.
 
 ## Estimates
 
-Reserve cards and correctly placed troops show two numbers in the top left.
+Reserve cards and all troops in the suggested army show two numbers in the top left.
 The top number is the estimated **effective power** of the whole stack.
 It turns green above base power, red below it and white when the rounded
 values match.
