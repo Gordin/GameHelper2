@@ -759,6 +759,7 @@ namespace Radar
             this.AddDefaultRitualIcons(basicIconPathName);
             this.AddDefaultAbyssIcons(basicIconPathName);
             this.AddDefaultStrongboxIcons(basicIconPathName);
+            this.SuppliesIcons.Remove("Supplies Preview"); // Retire the temporary comparison icon.
             this.SuppliesIcons.TryAdd(SuppliesChestKey, new IconPicker(basicIconPathName, 5, 85, 50, IconSize, showPath: true));
             this.AddDefaultSekhemasIcons(basicIconPathName);
             this.AddDefaultTempleIcons(basicIconPathName);

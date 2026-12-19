@@ -102,6 +102,9 @@ namespace Radar
         // instance. Fed by the awake-entity pass and a throttled scan of the game's larger-range
         // SleepingEntities map, so they appear well beyond the network bubble and persist once seen.
         private const int TrackedScanIntervalMs = 1000;
+        private const string SupplyDoodadPath = "Metadata/MiscellaneousObjects/Doodad";
+        private const string SupplyModelPrefix = "Metadata/Terrain/Doodads/Leagues/Conquerors/Supplies/";
+        private long nextSupplyScanTime;
         private readonly record struct TrackedNode(Vector2 GridPos, float Height, string Category, string IconKey)
         {
             public bool IsOpened { get; init; }
@@ -432,6 +435,7 @@ namespace Radar
 
             // Remember supplies before path collection, even when neither map is visible.
             var findPois = this.Settings.ShowImportantPOI && this.entityPois.HasMissing;
+            var suppliesEnabled = this.Settings.SuppliesIcons.TryGetValue(RadarSettings.SuppliesChestKey, out var suppliesIcon) && suppliesIcon.Draw;
             Entity? playerOther = null;
             foreach (var entry in currentAreaInstance.AwakeEntities)
             {
@@ -448,7 +452,11 @@ namespace Radar
                 else if (entity.EntitySubtype == EntitySubtypes.SuppliesChest &&
                          entity.TryGetComponent<Render>(out var suppliesRender))
                 {
-                    RecordSuppliesChest(this.trackedNodes, entity, suppliesRender);
+                    ObserveSupplyOpening(this.trackedNodes, entity, suppliesRender);
+                }
+                else if (suppliesEnabled && entity.Path == SupplyDoodadPath && entity.IsValid)
+                {
+                    RecordSupplyDecoration(this.trackedNodes, entity);
                 }
             }
 
@@ -463,7 +471,7 @@ namespace Radar
 
             this.CollectEntityPaths();
             this.RebuildEntityPaths();
-            this.RebuildTrackedNodes();
+            this.RebuildTrackedNodes(suppliesEnabled);
 
             if (largeMap.IsVisible && !Core.States.InGameStateObject.GameUi.WorldMapPanel.IsVisible)
             {
@@ -915,7 +923,7 @@ namespace Radar
                 // Only launch if no previous task is still running
                 if (this.pendingPathTask == null || this.pendingPathTask.IsCompleted)
                 {
-                    // Skip reached POIs — see the note in RebuildEntityPaths. Safe because the
+                    // Skip reached POIs â€” see the note in RebuildEntityPaths. Safe because the
                     // previous task has completed and this is a private list for the new task.
                     var snap = this.poiSnapshot.Where(p => !this.IsReached(p.cacheKey)).ToList();
                     var wd = walkableData;
@@ -1274,7 +1282,7 @@ namespace Radar
                         if (strongboxKey != null)
                         {
                             // Record into the tracked cache (drawn from there so it persists and
-                            // merges with the sleeping scan — strongboxes are static).
+                            // merges with the sleeping scan â€” strongboxes are static).
                             this.RecordTrackedNode("strongbox", strongboxKey, ePos, entityRender.TerrainHeight);
                             break;
                         }
@@ -1868,7 +1876,7 @@ namespace Radar
 
                         break;
 
-                    // Renderable entities have no icon — skip
+                    // Renderable entities have no icon â€” skip
                 }
             }
 
@@ -1910,8 +1918,8 @@ namespace Radar
             }
 
             // --- Tracked-node paths (Abyss cracks/pit, Strongboxes) from the persisted cache ---
-            // Paths come from the cache rather than the awake-entity pass, so far nodes — which
-            // usually live only in SleepingEntities and never become awake — still get a path.
+            // Paths come from the cache rather than the awake-entity pass, so far nodes â€” which
+            // usually live only in SleepingEntities and never become awake â€” still get a path.
             // Reused through the tile-path machinery (computed + drawn the same way).
             foreach (var node in this.trackedNodes)
             {
@@ -1929,7 +1937,7 @@ namespace Radar
                     continue;
                 }
 
-                // Supplies stay routable until opened, even if the player walks past.
+                // Supplies stay routable while their icon is visible, even after reaching them.
                 if (category != "supplies")
                 {
                     this.MarkReachedIfClose(node.Key, pPos, gridPos);
@@ -2063,7 +2071,7 @@ namespace Radar
             foreach (var (entityId, _, color) in this.entityPathSnapshot)
             {
                 // Reached targets are excluded from recompute, so they fall out of the cache
-                // on the next swap and the lookup below skips them — no explicit check needed.
+                // on the next swap and the lookup below skips them â€” no explicit check needed.
                 if (!this.entityPathCache.TryGetValue(entityId, out var cachedPath) ||
                     cachedPath == null || cachedPath.Count <= 1)
                 {
@@ -2161,6 +2169,7 @@ namespace Radar
         /// </summary>
         private void SwitchReachedPathsToCurrentArea()
         {
+            this.nextSupplyScanTime = 0;
             var areaHash = Core.States.InGameStateObject.CurrentAreaInstance.AreaHash;
             if (string.IsNullOrEmpty(areaHash))
             {
@@ -2197,30 +2206,70 @@ namespace Radar
             this.trackedNodes[key] = new TrackedNode(gridPos, height, category, iconKey);
         }
 
-        private static void RecordSuppliesChest(ConcurrentDictionary<string, TrackedNode> target, Entity entity, Render render)
+        // The same model appears in several rotated room templates. Use its actual position
+        // as an approximate target and never infer an opened state from a decoration.
+        private static void RecordSupplyDecoration(ConcurrentDictionary<string, TrackedNode> target, Entity entity)
         {
-            if (!entity.TryGetComponent<Chest>(out var chest))
+            if (!entity.TryGetComponent<Animated>(out var animated) ||
+                !animated.ModelPath.StartsWith(SupplyModelPrefix, StringComparison.OrdinalIgnoreCase) ||
+                !entity.TryGetComponent<Render>(out var render))
+            {
+                return;
+            }
+
+            var grid = render.GridPosition;
+            if (grid.X <= 0 || grid.Y <= 0 || !float.IsFinite(grid.X) || !float.IsFinite(grid.Y))
+            {
+                return;
+            }
+
+            var pos = new Vector2(grid.X, grid.Y);
+            var key = $"supplies|{RadarSettings.SuppliesChestKey}|{(int)grid.X}|{(int)grid.Y}";
+            if (target.ContainsKey(key))
+            {
+                return;
+            }
+
+            // Serialize with opening observations from the other scan. An opened chest
+            // can be observed before its decoration, especially on an area revisit.
+            lock (target)
+            {
+                if (!target.Any(pair => pair.Value.IsOpened && MatchesSupply(pair.Value, pos)))
+                {
+                    target.TryAdd(key, new TrackedNode(pos, render.TerrainHeight, "supplies", RadarSettings.SuppliesChestKey));
+                }
+            }
+        }
+
+        // The chest and its decoration occupy different positions in the room.
+        private static bool MatchesSupply(TrackedNode node, Vector2 pos) =>
+            node.Category == "supplies" && Vector2.DistanceSquared(node.GridPos, pos) <= 24f * 24f;
+
+        private static void ObserveSupplyOpening(ConcurrentDictionary<string, TrackedNode> target, Entity entity, Render render)
+        {
+            if (!entity.TryGetComponent<Chest>(out var chest) || !chest.IsOpened)
             {
                 return;
             }
 
             var grid = render.GridPosition;
             var pos = new Vector2(grid.X, grid.Y);
-            var key = $"supplies|{RadarSettings.SuppliesChestKey}|{(int)pos.X}|{(int)pos.Y}";
-            if (target.TryGetValue(key, out var existing) && existing.IsOpened)
+            var key = $"opened|supplies|{(int)pos.X}|{(int)pos.Y}";
+            if (target.ContainsKey(key))
             {
                 return;
             }
 
-            var node = new TrackedNode(pos, render.TerrainHeight, "supplies", RadarSettings.SuppliesChestKey);
-            // Opening is permanent for this map. A late sleeping scan must not undo it.
-            if (chest.IsOpened)
+            lock (target)
             {
-                target[key] = node with { IsOpened = true };
-            }
-            else
-            {
-                target.TryAdd(key, node);
+                target[key] = new TrackedNode(pos, render.TerrainHeight, "supplies", RadarSettings.SuppliesChestKey) { IsOpened = true };
+                foreach (var pair in target)
+                {
+                    if (!pair.Value.IsOpened && MatchesSupply(pair.Value, pos))
+                    {
+                        target[pair.Key] = pair.Value with { IsOpened = true };
+                    }
+                }
             }
         }
 
@@ -2279,7 +2328,7 @@ namespace Radar
         /// Found nodes are merged into the per-map cache so they're revealed at the larger
         /// sleeping-entity radius and persist once seen.
         /// </summary>
-        private void RebuildTrackedNodes()
+        private void RebuildTrackedNodes(bool suppliesEnabled)
         {
             var pois = this.entityPois;
             var findPois = this.Settings.ShowImportantPOI && pois.HasMissing;
@@ -2309,15 +2358,30 @@ namespace Radar
 
             var areaInstance = Core.States.InGameStateObject.CurrentAreaInstance;
             var target = this.trackedNodes;
+            // Reading animated models for hundreds of generic decorations is more expensive
+            // than classifying by entity path. Retry periodically as the area loads.
+            var scanDecorations = suppliesEnabled && now >= this.nextSupplyScanTime;
+            if (scanDecorations)
+            {
+                this.nextSupplyScanTime = now + 5000;
+            }
+
             this.pendingTrackedScanTask = Task.Run(() =>
             {
                 areaInstance.ScanSleepingEntities(
-                    p => ClassifyTrackedPath(p) != null || (findPois && pois.MayMatch(p)),
+                    p => (scanDecorations && p == SupplyDoodadPath) ||
+                         ClassifyTrackedPath(p) != null || (findPois && pois.MayMatch(p)),
                     (key, entity) =>
                     {
                         if (findPois)
                         {
                             pois.Observe(entity);
+                        }
+
+                        if (scanDecorations && entity.Path == SupplyDoodadPath)
+                        {
+                            RecordSupplyDecoration(target, entity);
+                            return;
                         }
 
                         var classified = ClassifyTrackedPath(entity.Path);
@@ -2334,7 +2398,7 @@ namespace Radar
                         var (category, iconKey) = classified.Value;
                         if (category == "supplies")
                         {
-                            RecordSuppliesChest(target, entity, r);
+                            ObserveSupplyOpening(target, entity, r);
                             return;
                         }
 
@@ -2459,7 +2523,7 @@ namespace Radar
 
             if (partialPath == null || partialPath.Count == 0)
             {
-                // Partial path failed — fall back to full recompute
+                // Partial path failed â€” fall back to full recompute
                 var lineResult = LineWalker.CheckLine(walkableData, bytesPerRow, playerPos, targetPos, doorOverrides);
                 if (lineResult.IsClear)
                 {
