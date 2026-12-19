@@ -798,8 +798,11 @@ namespace Radar
             this.BaseIcons.TryAdd("Stairs", new IconPicker(iconPathName, 4, 1, 40, IconSize));
         }
 
+        internal const string UnknownSpiritKey = "Unidentified Spirit";
+
         private void AddDefaultAzmeriSpiritIcons(string iconPathName)
         {
+            this.AzmeriSpiritIcons.TryAdd(UnknownSpiritKey, new IconPicker(iconPathName, 6, 32, 40, IconSize));
             this.AddDefaultAzmeriSpiritIcon(
                 TormentedSpiritOfTheOxWildPath,
                 AzmeriSpiritPathMap[TormentedSpiritOfTheOxWildPath],

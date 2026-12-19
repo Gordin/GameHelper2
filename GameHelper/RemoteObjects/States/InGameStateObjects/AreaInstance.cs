@@ -45,6 +45,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
                 rawStage => Math.Max(0, ((int)rawStage - 15) / 3)),
         };
 
+        private StdVector areaStats;
         private int uselesssEntities;
         private int totalEntityRemoved;
         private string entityIdFilter;
@@ -104,6 +105,19 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
         ///     This value is sent to the client from the server.
         /// </summary>
         public string AreaHash { get; private set; }
+
+        /// <summary>Reads one snapshot of the current area's stat ID/value pairs.</summary>
+        public GameOffsets.Objects.Components.StatArrayStruct[] ReadAreaStats()
+        {
+            var stats = this.areaStats;
+            if (stats.First == IntPtr.Zero || stats.Last > stats.End ||
+                stats.TotalElements(2 * sizeof(int)) is <= 0 or > 4096)
+            {
+                return [];
+            }
+
+            return Core.Process.Handle.ReadStdVector<GameOffsets.Objects.Components.StatArrayStruct>(stats);
+        }
 
         /// <summary>
         ///     Gets the data related to the player the user is playing.
@@ -283,6 +297,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
                 }
             }
 
+            this.areaStats = data.AreaStats;
             this.UpdateEnvironmentAndCaches(data.Environments);
             this.ServerDataObject.Address = data.PlayerInfo.ServerDataPtr;
             this.Player.Address = data.PlayerInfo.LocalPlayerPtr;
@@ -720,6 +735,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
 
             if (!isAreaChange)
             {
+                this.areaStats = default;
                 this.environmentPtr = default;
                 this.environments.Clear();
                 this.CurrentAreaLevel = 0;

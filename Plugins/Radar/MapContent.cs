@@ -6,9 +6,11 @@ namespace Radar
 {
     using System;
     using System.Collections.Generic;
+    using System.Linq;
     using System.Numerics;
     using GameHelper;
     using GameHelper.Localization;
+    using GameHelper.RemoteEnums;
     using GameHelper.RemoteObjects.Components;
     using GameHelper.RemoteObjects.States.InGameStateObjects;
     using ImGuiNET;
@@ -18,6 +20,11 @@ namespace Radar
     {
         internal const string EssencePath = "Metadata/MiscellaneousObjects/Monolith";
         internal const string BreachInitiatorPath = "Metadata/MiscellaneousObjects/Brequel/BrequelInitiator";
+        internal const string BreachStabiliserPath = "Metadata/MiscellaneousObjects/Brequel/BrequelStabiliser";
+        internal const string BreachBlockerPath = "Metadata/MiscellaneousObjects/Brequel/BrequelBlocker";
+
+        internal static bool IsBreachTarget(string path) => path is BreachInitiatorPath or BreachStabiliserPath;
+
         private readonly Dictionary<string, HashSet<uint>> spirits = new();
         private readonly List<(IconPicker Icon, string Label)> icons = new();
         private bool checkedTiles;
@@ -27,50 +34,233 @@ namespace Radar
         private bool runestones;
         private bool essence;
         private bool breach;
-        private bool foundInitiator;
-        private Vector2? breachCenter;
+        private int additionalBreaches;
+        // Keep discoveries after they leave the network bubble. The per-frame Breaches
+        // dictionary also contains estimates, so it cannot be used to count encounters.
+        private readonly HashSet<(int X, int Y)> initiators = new();
+        private readonly HashSet<(int X, int Y)> stabilisers = new();
+        private bool stronghold;
+        private volatile Vector2[] strongholdCenters = [];
+        private volatile Vector2[] breachCenters = [];
+        private long nextCampCheck;
+        private long nextStatCheck;
+        private bool hasSpirit;
+        private readonly Dictionary<uint, string> essenceRewards = new();
 
-        internal Vector2? BreachPreview => this.breach && !this.foundInitiator ? this.breachCenter : null;
+        internal int StrongholdCount => Math.Max(this.stronghold ? 1 : 0, this.stabilisers.Count);
 
-        // Razed Fields had a single 3x3 forced blank centered exactly on the initiator.
-        // Ordinary Blank.tdt patches nearby had no initiator. Reject ambiguous layouts.
-        internal static Vector2? FindBreachCenter(List<Vector2> tiles)
+        // A Stronghold replaces a Breach. The atlas and area presence flags describe
+        // the same base encounter, and repeated stat snapshots are not additive.
+        internal int BreachCount => Math.Max(
+            (this.breach ? 1 : 0) + this.additionalBreaches,
+            this.StrongholdCount + this.initiators.Count);
+
+        internal bool NeedsStrongholdScan => this.stronghold && this.StrongholdApproaches == null;
+
+        internal volatile HashSet<(int, int)>? StrongholdApproaches;
+
+        internal bool IsStronghold(Vector2 position) =>
+            this.stabilisers.Contains(((int)position.X, (int)position.Y)) ||
+            Array.IndexOf(this.strongholdCenters, position) >= 0;
+
+        // Brequel_Established.arm puts the stabiliser at the center of a tile.
+        // Hive FDE711D1 had 25 blockers at radius 40, plus 176 other wall pieces.
+        // Vote for nearby tile centers and require coverage around the whole circle.
+        internal void ObserveStrongholdWalls(IEnumerable<Vector2> walls)
         {
-            if (tiles.Count != 9)
-            {
-                return null;
-            }
-
-            var origin = tiles[0];
-            foreach (var tile in tiles)
-            {
-                origin = Vector2.Min(origin, tile);
-            }
-
             var step = GameOffsets.Objects.States.InGameState.TileStructure.TileToGridConversion;
-            for (var y = 0; y < 3; y++)
+            var votes = new Dictionary<Vector2, (int Count, int Sectors)>();
+            var blockers = walls.Distinct().ToArray();
+            foreach (var wall in blockers)
             {
-                for (var x = 0; x < 3; x++)
+                if (!float.IsFinite(wall.X) || !float.IsFinite(wall.Y) || wall.X <= 0 || wall.Y <= 0)
                 {
-                    if (!tiles.Contains(origin + new Vector2(x, y) * step))
+                    continue;
+                }
+
+                var origin = new Vector2(MathF.Floor(wall.X / step) + 0.5f, MathF.Floor(wall.Y / step) + 0.5f);
+                for (var y = -2; y <= 2; y++)
+                {
+                    for (var x = -2; x <= 2; x++)
                     {
-                        return null;
+                        var center = (origin + new Vector2(x, y)) * step;
+                        var delta = wall - center;
+                        if (delta.LengthSquared() is < 38 * 38 or > 42 * 42)
+                        {
+                            continue;
+                        }
+
+                        var sector = (int)MathF.Floor(MathF.Atan2(delta.Y, delta.X) * 4 / MathF.PI) & 7;
+                        var vote = votes.GetValueOrDefault(center);
+                        votes[center] = (vote.Count + 1, vote.Sectors | (1 << sector));
                     }
                 }
             }
 
-            return origin + new Vector2(1.5f * step);
+            var matches = votes.Where(pair => pair.Value.Count >= 12 && pair.Value.Sectors == 0xff)
+                .Select(pair => pair.Key).ToArray();
+            if (matches.Length == 1)
+            {
+                // Publish once per area. A* can finish beside any layer of the walls,
+                // but only on a cell it actually reached from the player.
+                var approaches = new HashSet<(int, int)>();
+                foreach (var wall in blockers)
+                {
+                    if (!(Vector2.DistanceSquared(wall, matches[0]) <= 300 * 300))
+                    {
+                        continue;
+                    }
+
+                    for (int y = -8; y <= 8; y++)
+                    {
+                        for (int x = -8; x <= 8; x++)
+                        {
+                            if (x * x + y * y <= 64)
+                            {
+                                approaches.Add(((int)wall.X + x, (int)wall.Y + y));
+                            }
+                        }
+                    }
+                }
+
+                this.StrongholdApproaches = approaches;
+                this.strongholdCenters = matches;
+            }
+        }
+
+        internal bool ShouldCheckCamps(long now)
+        {
+            if (!this.breach || this.stronghold || this.initiators.Count > 0 || this.breachCenters.Length < 2 || now < this.nextCampCheck)
+            {
+                return false;
+            }
+
+            this.nextCampCheck = now + 5000;
+            return true;
+        }
+
+        // Plantation also reserves a 3x3 forced blank for the Expedition encampment.
+        // Publish the remaining candidates together after both entity lists have been read.
+        internal void ExcludeCamps(IEnumerable<Vector2> furniture)
+        {
+            var remaining = new List<Vector2>(this.breachCenters);
+            foreach (var piece in furniture)
+            {
+                remaining.RemoveAll(center => Vector2.DistanceSquared(center, piece) < 23f * 23f);
+            }
+
+            this.breachCenters = remaining.ToArray();
+        }
+
+        // Stronghold maps can also have normal Breaches. Only the matching live
+        // target supersedes the preview.
+        internal Vector2? BreachPreview => this.breach && (this.stronghold ? this.stabilisers : this.initiators).Count == 0 &&
+            (this.stronghold ? this.strongholdCenters : this.breachCenters) is [var center] ? center : null;
+
+        // A Breach occupies a 3x3 forced blank. Sinkhole also uses forced blanks
+        // for other features, including larger rectangles and a second 3x3 patch.
+        internal static Vector2[] FindBreachCenters(Dictionary<string, List<Vector2>> tiles)
+        {
+            const string halls = "Metadata/Terrain/Islands/Tiles/HallsOfTheDead/halls_";
+            const string forced = "forced_blank.tdtx:0-y:0";
+            var step = GameOffsets.Objects.States.InGameState.TileStructure.TileToGridConversion;
+            var right = Vector2.UnitX * step;
+            var down = Vector2.UnitY * step;
+            var blocks = new HashSet<Vector2>();
+            var isHalls = false;
+            var isSinterRift = false;
+            foreach (var (key, locations) in tiles)
+            {
+                isSinterRift |= key.StartsWith("Metadata/Terrain/Maps/SinterRift/", StringComparison.OrdinalIgnoreCase);
+                if (BreachTiles.IsForcedBlank(key))
+                {
+                    isHalls |= key.Equals(halls + forced, StringComparison.OrdinalIgnoreCase);
+                    blocks.UnionWith(locations);
+                }
+            }
+
+            var blanks = isHalls && tiles.TryGetValue(halls + "blank.tdtx:0-y:0", out var ordinary)
+                ? new HashSet<Vector2>(ordinary) : null;
+            var result = new List<Vector2>();
+            foreach (var center in blocks)
+            {
+                if (!FullLine(blocks, center - down, right) || !FullLine(blocks, center, right) ||
+                    !FullLine(blocks, center + down, right))
+                {
+                    continue;
+                }
+
+                // Reject 3x3 windows inside larger connected patches.
+                if (TouchesBlock(center, right, down) || TouchesBlock(center, down, right))
+                {
+                    continue;
+                }
+
+                // The verified Sinkhole block has ordinary blank rows on opposite sides.
+                if (isHalls && !Flanked(center, right, down) && !Flanked(center, down, right))
+                {
+                    continue;
+                }
+
+                result.Add(center + new Vector2(step / 2f));
+            }
+
+            // In Sinter Rift 8C75C567 the two competing rooms adjoined full
+            // 3x3 blank tiles. The confirmed portal only had partial blank strips.
+            if (isSinterRift && result.Count > 1 &&
+                tiles.TryGetValue("Metadata/Terrain/Blank.tdtx:0-y:0", out var fill))
+            {
+                var cells = new HashSet<Vector2>(fill);
+                bool FullBlank(Vector2 point) => FullLine(cells, point - down, right) &&
+                    FullLine(cells, point, right) && FullLine(cells, point + down, right);
+                var isolated = result.Where(position =>
+                {
+                    var point = position - new Vector2(step / 2f);
+                    return !FullBlank(point + 3 * right) && !FullBlank(point - 3 * right) &&
+                           !FullBlank(point + 3 * down) && !FullBlank(point - 3 * down);
+                }).ToArray();
+                if (isolated.Length == 1) return isolated;
+            }
+
+            return result.ToArray();
+
+            static bool FullLine(HashSet<Vector2> set, Vector2 middle, Vector2 axis) =>
+                set.Contains(middle) && set.Contains(middle - axis) && set.Contains(middle + axis);
+
+            bool Flanked(Vector2 point, Vector2 axis, Vector2 normal) =>
+                blanks != null && FullLine(blanks, point - 2 * normal, axis) && FullLine(blanks, point + 2 * normal, axis);
+
+            bool TouchesBlock(Vector2 point, Vector2 axis, Vector2 normal)
+            {
+                for (var i = -1; i <= 1; i++)
+                {
+                    var offset = point + i * axis;
+                    if (blocks.Contains(offset - 2 * normal) || blocks.Contains(offset + 2 * normal))
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
         }
 
         internal void ReadArea(AreaInstance area, string runePrefix)
         {
+            // Preloads can be missed on re-entry. Read all presence flags together,
+            // including late arrivals, independently of the discovery widget.
+            var now = Environment.TickCount64;
+            if (now >= this.nextStatCheck)
+            {
+                var stats = area.ReadAreaStats();
+                this.nextStatCheck = now + (stats.Length == 0 ? 500 : 3000);
+                this.ObserveStats(stats);
+            }
+
             if (!this.checkedTiles && area.TgtTilesLocations.Count > 0)
             {
                 this.checkedTiles = true;
-                if (area.TgtTilesLocations.TryGetValue("Metadata/Terrain/forced_blank.tdtx:0-y:0", out var tiles))
-                {
-                    this.breachCenter = FindBreachCenter(tiles);
-                }
+                this.breachCenters = FindBreachCenters(area.TgtTilesLocations);
 
                 foreach (var tile in area.TgtTilesLocations.Keys)
                 {
@@ -93,6 +283,59 @@ namespace Radar
             {
                 this.ObservePreload(entry.Key);
             }
+        }
+
+        internal void ObserveStats(GameOffsets.Objects.Components.StatArrayStruct[] stats)
+        {
+            bool essence = false, spirit = false, noEssences = false, noSpirits = false;
+            foreach (var entry in stats)
+            {
+                if (entry.value <= 0) continue;
+                switch ((GameStats)entry.key)
+                {
+                    // Bound the icon loop if a game update invalidates the stat layout.
+                    case GameStats.map_contains_additional_breaches when entry.value <= 100:
+                        this.additionalBreaches = entry.value;
+                        break;
+                    case GameStats.map_brequel_force_established_encounter:
+                        this.stronghold = true;
+                        this.breach = true;
+                        break;
+                    case GameStats.map_contains_breach:
+                    case GameStats.map_atlas_node_has_breach:
+                        this.breach = true;
+                        break;
+                    case GameStats.map_spawn_abysses:
+                    case GameStats.map_num_extra_abysses:
+                    case GameStats.map_atlas_node_has_abyss:
+                        this.abyss = true;
+                        break;
+                    case GameStats.map_area_contains_rituals:
+                    case GameStats.map_atlas_node_has_ritual:
+                        this.ritual = true;
+                        break;
+                    case GameStats.map_spawn_expedition2_encounter:
+                        this.runestones = true;
+                        break;
+                    // map_has_monoliths only permits spawns.
+                    case GameStats.map_extra_monoliths:
+                        essence = true;
+                        break;
+                    case GameStats.map_no_essences:
+                        noEssences = true;
+                        break;
+                    case GameStats.map_spawn_extra_torment_spirits:
+                    case GameStats.map_hidden_spawn_extra_torment_spirits:
+                        spirit = true;
+                        break;
+                    case GameStats.map_disable_torment_spirits:
+                        noSpirits = true;
+                        break;
+                }
+            }
+
+            this.essence |= essence && !noEssences;
+            this.hasSpirit |= spirit && !noSpirits;
         }
 
         internal void ObservePreload(string path)
@@ -120,8 +363,9 @@ namespace Radar
             {
                 this.essence = true;
             }
-            else if (path == BreachInitiatorPath)
+            else if (IsBreachTarget(path))
             {
+                this.stronghold |= path == BreachStabiliserPath;
                 this.breach = true;
             }
         }
@@ -131,19 +375,26 @@ namespace Radar
 
         internal Dictionary<uint, (Vector2 Position, float Height)> Essences { get; } = new();
 
-        internal void ObserveEssence(uint id, Vector2 position, float height)
+        internal void ObserveEssence(uint id, Vector2 position, float height, string? rewards)
         {
             this.essence = true;
             this.Essences[id] = (position, height);
+            if (!string.IsNullOrEmpty(rewards))
+            {
+                this.essenceRewards[id] = rewards;
+            }
         }
+
+        internal string? RewardsFor(uint id) => this.essenceRewards.GetValueOrDefault(id);
 
         internal Dictionary<Vector2, float> Breaches { get; } = new();
 
-        internal void ObserveBreach(Vector2 position, float height)
+        internal void ObserveBreach(Vector2 position, float height, bool stabiliser)
         {
             this.Breaches[position] = height;
             this.breach = true;
-            this.foundInitiator = true;
+            this.stronghold |= stabiliser;
+            (stabiliser ? this.stabilisers : this.initiators).Add(((int)position.X, (int)position.Y));
         }
 
         internal void Observe(Entity entity)
@@ -158,17 +409,18 @@ namespace Radar
                     if (target.IsTargetable && entity.TryGetComponent<Render>(out var crystal))
                     {
                         var pos = crystal.GridPosition;
-                        this.ObserveEssence(entity.Id, new Vector2(pos.X, pos.Y), crystal.TerrainHeight);
+                        entity.TryGetComponent<Monolith>(out var monolith);
+                        this.ObserveEssence(entity.Id, new Vector2(pos.X, pos.Y), crystal.TerrainHeight, monolith?.Rewards);
                     }
                 }
 
                 return;
             }
 
-            if (entity.Path == BreachInitiatorPath && entity.TryGetComponent<Render>(out var render))
+            if (IsBreachTarget(entity.Path) && entity.TryGetComponent<Render>(out var render))
             {
                 var grid = render.GridPosition;
-                this.ObserveBreach(new Vector2(grid.X, grid.Y), render.TerrainHeight);
+                this.ObserveBreach(new Vector2(grid.X, grid.Y), render.TerrainHeight, entity.Path == BreachStabiliserPath);
                 return;
             }
 
@@ -197,6 +449,16 @@ namespace Radar
             ids.Add(id);
         }
 
+        internal static void ShowTooltip(string name)
+        {
+            var mouse = ImGui.GetMousePos();
+            var tooltipSize = ImGui.CalcTextSize(name) + 2f * ImGui.GetStyle().WindowPadding;
+            var tooltipPos = new Vector2(mouse.X - tooltipSize.X / 2, mouse.Y - tooltipSize.Y - 12f);
+            var limit = Vector2.Max(Vector2.Zero, ImGui.GetIO().DisplaySize - tooltipSize);
+            ImGui.SetNextWindowPos(Vector2.Clamp(tooltipPos, Vector2.Zero, limit));
+            ImGui.SetTooltip(name);
+        }
+
         internal void Draw(RadarSettings settings, PluginLocalization text)
         {
             this.icons.Clear();
@@ -211,11 +473,24 @@ namespace Radar
                 }
             }
 
+            if (this.hasSpirit && this.spirits.Count == 0)
+            {
+                this.icons.Add((settings.AzmeriSpiritIcons[RadarSettings.UnknownSpiritKey],
+                    text.T("content.unknown_spirit", "Azmeri Spirit (type unknown)")));
+            }
+
             if (this.abyss) this.icons.Add((settings.AbyssIcons[RadarSettings.AbyssPitKey], text.T("content.abyss", "Abyss")));
             if (this.essence) this.icons.Add((settings.EssenceIcons["Essence"], text.T("content.essence", "Essences")));
             if (this.ritual) this.icons.Add((settings.RitualIcons["Ritual"], text.T("content.ritual", "Ritual")));
             if (this.runestones) this.icons.Add((settings.RunestoneIcons["Runestone Encounter"], text.T("content.runestones", "Runestones")));
-            if (this.breach) this.icons.Add((settings.BreachIcons["Breach"], text.T("content.breach", "Breach")));
+            for (var i = 0; i < this.BreachCount; i++)
+            {
+                var name = i < this.StrongholdCount
+                    ? text.T("content.breach_stronghold", "Breach Stronghold")
+                    : text.T("content.breach", "Breach");
+                this.icons.Add((settings.BreachIcons["Breach"], name));
+            }
+
             if (this.icons.Count == 0) return;
 
             var title = text.T("content.title", "Map Content");
@@ -243,11 +518,10 @@ namespace Radar
                 draw.AddImage(icon.TexturePtr, pos, pos + new Vector2(size), icon.UV0, icon.UV1);
                 if (ImGui.IsMouseHoveringRect(pos, pos + new Vector2(size), false))
                 {
-                    var mouse = ImGui.GetMousePos();
-                    var tooltipSize = ImGui.CalcTextSize(name) + 2f * ImGui.GetStyle().WindowPadding;
-                    var tooltipPos = new Vector2(mouse.X - tooltipSize.X / 2, mouse.Y - tooltipSize.Y - 12f);
-                    ImGui.SetNextWindowPos(Vector2.Clamp(tooltipPos, Vector2.Zero, Vector2.Max(Vector2.Zero, bounds - tooltipSize)));
-                    ImGui.SetTooltip(name);
+                    var details = this.essenceRewards.Count > 0 && ReferenceEquals(icon, settings.EssenceIcons["Essence"])
+                        ? name + "\n" + string.Join("\n\n", this.essenceRewards.Values)
+                        : name;
+                    ShowTooltip(details);
                 }
 
                 pos.X += size + 4;

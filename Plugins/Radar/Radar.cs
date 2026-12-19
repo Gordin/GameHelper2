@@ -123,7 +123,7 @@ namespace Radar
         private Task? pendingTrackedScanTask;
 
         // Sleeping markers only survive until the next scan, unlike cached static markers.
-        private readonly record struct SleepingMarker(EntityNodeKey Key, Vector2 GridPos, float Height, string IconKey);
+        private readonly record struct SleepingMarker(EntityNodeKey Key, Vector2 GridPos, float Height, string IconKey, string? Rewards = null);
         private volatile SleepingMarker[] sleepingMarkers = [];
 
         private string SettingPathname => Path.Join(this.DllDirectory, "config", "settings.txt");
@@ -476,7 +476,7 @@ namespace Radar
                     this.entityPois.Observe(entity);
                 }
 
-                if (entity.IsValid && (content != null || entity.Path is MapContent.BreachInitiatorPath or MapContent.EssencePath))
+                if (entity.IsValid && (content != null || MapContent.IsBreachTarget(entity.Path) || entity.Path == MapContent.EssencePath))
                 {
                     this.mapContent.Observe(entity);
                 }
@@ -513,14 +513,14 @@ namespace Radar
                     if (!this.Settings.HideOutsideNetworkBubble &&
                         (!currentAreaInstance.AwakeEntities.TryGetValue(marker.Key, out var awake) || !awake.IsValid))
                     {
-                        this.mapContent.ObserveEssence(marker.Key.id, marker.GridPos, marker.Height);
+                        this.mapContent.ObserveEssence(marker.Key.id, marker.GridPos, marker.Height, marker.Rewards);
                     }
                 }
-                else if (marker.IconKey == "Breach")
+                else if (MapContent.IsBreachTarget(marker.IconKey))
                 {
                     if (!this.Settings.HideOutsideNetworkBubble)
                     {
-                        this.mapContent.ObserveBreach(marker.GridPos, marker.Height);
+                        this.mapContent.ObserveBreach(marker.GridPos, marker.Height, marker.IconKey == MapContent.BreachStabiliserPath);
                     }
                 }
                 else
@@ -1618,9 +1618,9 @@ namespace Radar
 
             if (this.Settings.EssenceIcons.TryGetValue("Essence", out var essenceIcon) && essenceIcon.Draw)
             {
-                foreach (var crystal in this.mapContent.Essences.Values)
+                foreach (var (id, crystal) in this.mapContent.Essences)
                 {
-                    DrawMarker(crystal.Position, crystal.Height, essenceIcon, 0xFFFFFFFFu);
+                    DrawMarker(crystal.Position, crystal.Height, essenceIcon, 0xFFFFFFFFu, this.mapContent.RewardsFor(id));
                 }
             }
 
@@ -1628,7 +1628,7 @@ namespace Radar
             {
                 foreach (var (position, height) in this.mapContent.Breaches)
                 {
-                    DrawMarker(position, height, breachIcon, this.mapContent.BreachPreview.HasValue ? 0x99FFFFFFu : 0xFFFFFFFFu);
+                    DrawMarker(position, height, breachIcon, this.mapContent.BreachPreview == position ? 0x99FFFFFFu : 0xFFFFFFFFu);
                 }
             }
 
@@ -1652,7 +1652,7 @@ namespace Radar
                 DrawMarker(gridPos, height, icon, node.Value.IsEstimate ? 0x99FFFFFFu : 0xFFFFFFFFu);
             }
 
-            void DrawMarker(Vector2 gridPos, float height, IconPicker icon, uint tint)
+            void DrawMarker(Vector2 gridPos, float height, IconPicker icon, uint tint, string? rewards = null)
             {
                 var fpos = Helper.DeltaInWorldToMapDelta(gridPos - pPos, height - trackingHeight);
                 var sp = mapCenter + fpos;
@@ -1664,6 +1664,10 @@ namespace Radar
 
                 var scaled = Vector2.One * iconSizeMultiplier * icon.IconScale;
                 fgDraw.AddImage(icon.TexturePtr, sp - scaled, sp + scaled, icon.UV0, icon.UV1, tint);
+                if (rewards != null && ImGui.IsMouseHoveringRect(sp - scaled, sp + scaled, false))
+                {
+                    MapContent.ShowTooltip(rewards);
+                }
             }
         }
 
@@ -2006,8 +2010,12 @@ namespace Radar
             {
                 foreach (var position in this.mapContent.Breaches.Keys)
                 {
-                    var key = $"breach|{(int)position.X}|{(int)position.Y}";
-                    this.MarkReachedIfClose(key, pPos, position);
+                    var ring = this.mapContent.StrongholdApproaches != null && this.mapContent.IsStronghold(position);
+                    var prefix = ring ? "stronghold" : "breach";
+                    var key = $"{prefix}|{(int)position.X}|{(int)position.Y}";
+                    var destination = ring && this.tileIconPathCache.TryGetValue(key, out var route) && route is { Count: > 0 }
+                        ? route[^1] : position;
+                    this.MarkReachedIfClose(key, pPos, destination);
                     this.tileIconPathSnapshot.Add((key, position, breachIcon.PathColor));
                 }
             }
@@ -2119,6 +2127,7 @@ namespace Radar
             var segs = forceFull ? 0 : this.Settings.PathRecomputeSegments;
             var oldEntityCache = this.entityPathCache;
             var oldTileCache = this.tileIconPathCache;
+            var approaches = this.mapContent.StrongholdApproaches;
             var wd = walkableData;
             var bpr = bytesPerRow;
             var pp = pPos;
@@ -2137,6 +2146,18 @@ namespace Radar
                 foreach (var (key, pos, _) in tileSnap)
                 {
                     oldTileCache.TryGetValue(key, out var prev);
+                    if (approaches != null && key.StartsWith("stronghold|", StringComparison.Ordinal))
+                    {
+                        // Keep the selected wall even on full path refreshes.
+                        var route = prev is { Count: > 0 }
+                            ? ComputePath(wd, bpr, pp, prev[^1], doors, prev, segs, float.PositiveInfinity)
+                            : null;
+                        newTileCache[key] = route ?? Pathfinder.FindPath(
+                            wd, bpr, (int)Math.Round(pp.X), (int)Math.Round(pp.Y), (int)pos.X, (int)pos.Y,
+                            doors, maxDistance: float.PositiveInfinity, approachCells: approaches);
+                        continue;
+                    }
+
                     var maxDistance = key.StartsWith("supplies|", StringComparison.Ordinal)
                         ? float.PositiveInfinity
                         : Pathfinder.DefaultMaxDistance;
@@ -2575,12 +2596,50 @@ namespace Radar
 
             var areaHash = areaInstance.AreaHash;
             var content = this.mapContent;
+            const string doodad = "Metadata/MiscellaneousObjects/Doodad";
+            var camp = content.ShouldCheckCamps(now) ? new ConcurrentBag<Vector2>() : null;
+
+            var walls = content.NeedsStrongholdScan ? new ConcurrentBag<Vector2>() : null;
+
+            void ObserveBreachDecoration(Entity entity)
+            {
+                if (walls != null && entity.Path == MapContent.BreachBlockerPath &&
+                    entity.TryGetComponent<Render>(out var wall))
+                {
+                    var position = wall.GridPosition;
+                    walls.Add(new Vector2(position.X, position.Y));
+                    return;
+                }
+
+                if (camp != null && entity.Path == doodad &&
+                    entity.TryGetComponent<Animated>(out var animated) &&
+                    animated.ModelPath.StartsWith("Metadata/Terrain/Doodads/Leagues/Expedition/Encampment/", StringComparison.OrdinalIgnoreCase) &&
+                    entity.TryGetComponent<Render>(out var render))
+                {
+                    var grid = render.GridPosition;
+                    camp.Add(new Vector2(grid.X, grid.Y));
+                }
+            }
+
+            if (camp != null || walls != null)
+            {
+                foreach (var entry in areaInstance.AwakeEntities)
+                {
+                    if (entry.Value.IsValid)
+                    {
+                        ObserveBreachDecoration(entry.Value);
+                    }
+                }
+            }
+
             this.pendingTrackedScanTask = Task.Run(() =>
             {
                 var markers = new ConcurrentBag<SleepingMarker>();
                 areaInstance.ScanSleepingEntities(
-                    p => (findEssences && p == MapContent.EssencePath) ||
-                         (findBreaches && p == MapContent.BreachInitiatorPath) ||
+                    p => (camp != null && p == doodad) ||
+                         (findEssences && p == MapContent.EssencePath) ||
+                         (findBreaches && MapContent.IsBreachTarget(p)) ||
+                         (walls != null && p == MapContent.BreachBlockerPath) ||
                          (findSpirits && p.StartsWith(RadarSettings.AzmeriSpiritPathPrefix, StringComparison.Ordinal)) ||
                          (rooms != null && IsSupplyDoodad(p)) ||
                          (scatter != null && p == AbyssScatter.EntityPath) ||
@@ -2592,20 +2651,23 @@ namespace Radar
                             pois.Observe(entity);
                         }
 
+                        ObserveBreachDecoration(entity);
+
                         if (findEssences && entity.Path == MapContent.EssencePath &&
                             entity.TryGetComponent<Targetable>(out var targetable) && targetable.IsTargetable &&
                             entity.TryGetComponent<Render>(out var crystal))
                         {
                             var grid = crystal.GridPosition;
-                            markers.Add(new SleepingMarker(key, new Vector2(grid.X, grid.Y), crystal.TerrainHeight, "Essence"));
+                            entity.TryGetComponent<Monolith>(out var monolith);
+                            markers.Add(new SleepingMarker(key, new Vector2(grid.X, grid.Y), crystal.TerrainHeight, "Essence", monolith?.Rewards));
                             return;
                         }
 
-                        if (findBreaches && entity.Path == MapContent.BreachInitiatorPath &&
+                        if (findBreaches && MapContent.IsBreachTarget(entity.Path) &&
                             entity.TryGetComponent<Render>(out var initiator))
                         {
                             var grid = initiator.GridPosition;
-                            markers.Add(new SleepingMarker(key, new Vector2(grid.X, grid.Y), initiator.TerrainHeight, "Breach"));
+                            markers.Add(new SleepingMarker(key, new Vector2(grid.X, grid.Y), initiator.TerrainHeight, entity.Path));
                             return;
                         }
 
@@ -2665,6 +2727,16 @@ namespace Radar
                     });
                 if (areaHash == areaInstance.AreaHash && ReferenceEquals(target, this.trackedNodes))
                 {
+                    if (camp != null)
+                    {
+                        content.ExcludeCamps(camp);
+                    }
+
+                    if (walls != null)
+                    {
+                        content.ObserveStrongholdWalls(walls);
+                    }
+
                     this.sleepingMarkers = markers.ToArray();
                 }
 
