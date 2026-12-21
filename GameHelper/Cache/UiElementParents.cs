@@ -24,6 +24,7 @@ namespace GameHelper.Cache
         private readonly GameStateTypes ownerState1;
         private readonly GameStateTypes ownerState2;
         private readonly Dictionary<IntPtr, UiElementBase> cache;
+        private readonly HashSet<IntPtr> loading = new();
 
         /// <summary>
         ///     Initializes a new instance of the <see cref="UiElementParents" /> class.
@@ -70,19 +71,31 @@ namespace GameHelper.Cache
 
             lock (this.cache)
             {
-                if (!this.cache.ContainsKey(address))
+                // Construction follows ParentPtr recursively. A disappearing panel can leave
+                // an invalid parent or even a cycle while the game rebuilds the hierarchy.
+                if (!this.cache.ContainsKey(address) && this.loading.Add(address))
                 {
                     try
                     {
-                        this.cache.Add(address, new(address, this));
+                        if (TryReadParent(address, out var snapshot))
+                            this.cache.Add(address, new(address, this, snapshot));
                     }
                     catch (Exception e)
                     {
                         Console.WriteLine($"Failed to add the UiElement Parent in the cache. 0x{address.ToInt64():X} due to {e}");
                     }
+                    finally
+                    {
+                        this.loading.Remove(address);
+                    }
                 }
             }
         }
+
+        private static bool TryReadParent(IntPtr address, out UiElementBaseOffset snapshot) =>
+            Core.Process.TryRead(address, out snapshot) &&
+            (snapshot.Self == address || (snapshot.Self == IntPtr.Zero && snapshot.Vtable != IntPtr.Zero)) &&
+            snapshot.ParentPtr != address;
 
         public bool TryGetParent(IntPtr address, [NotNullWhen(true)] out UiElementBase? parent)
         {
@@ -134,14 +147,14 @@ namespace GameHelper.Cache
             {
                 try
                 {
-                    var offsets = Core.Process.Handle.ReadMemory<UiElementBaseOffset>(data.Key);
-                    if (offsets.Self != IntPtr.Zero && offsets.Self != data.Key)
+                    if (!TryReadParent(data.Key, out var offsets))
                     {
                         stale.Add(data.Key);
                         return;
                     }
 
-                    data.Value.Address = data.Key;
+                    // Reassigning Address reads memory a second time after validation.
+                    data.Value.UpdateData(offsets, false);
                 }
                 catch (Exception e)
                 {

@@ -56,6 +56,14 @@ namespace GameHelper.RemoteObjects.UiElement
             }
         }
 
+        /// <summary>Creates a cached parent from the same snapshot that passed validation.</summary>
+        internal UiElementBase(IntPtr address, UiElementParents parents, UiElementBaseOffset snapshot)
+            : base(address, true, true)
+        {
+            this.parents = parents;
+            this.UpdateData(snapshot, true);
+        }
+
         /// <summary>
         ///     Gets the scale factor of the UiElement (ratio of the current UiElement's height to the base UiElement's height).
         /// </summary>
@@ -139,17 +147,17 @@ namespace GameHelper.RemoteObjects.UiElement
         {
             get
             {
-                if (!UiElementBaseFuncs.IsVisibleChecker(this.flags))
+                // As with position lookup, a transient cycle must not recurse indefinitely.
+                var current = this;
+                for (var depth = 0; depth < MaxParentChainDepth; depth++)
                 {
-                    return false;
-                }
-                if (this.parentAddress == IntPtr.Zero)
-                {
-                    return true;
+                    if (!UiElementBaseFuncs.IsVisibleChecker(current.flags)) return false;
+                    if (current.parentAddress == IntPtr.Zero) return true;
+                    if (!current.TryGetParent(out var parent) || parent == null) return false;
+                    current = parent;
                 }
 
-                // During transitions, parent might not be cached yet; treat as not visible rather than throw
-                return this.TryGetParent(out var parent) && parent != null && parent.IsVisible;
+                return false;
             }
         }
 
@@ -264,7 +272,7 @@ namespace GameHelper.RemoteObjects.UiElement
         /// <param name="data">UiElementBaseOffset structure read from the game memory.</param>
         /// <param name="hasAddressChanged">has the address of this object changed or not.</param>
         /// <exception cref="Exception">Throws an exception if it detects invalid UiElement.</exception>
-        protected void UpdateData(UiElementBaseOffset data, bool hasAddressChanged)
+        protected internal void UpdateData(UiElementBaseOffset data, bool hasAddressChanged)
         {
             if (data.Self != IntPtr.Zero && data.Self != this.Address)
             {
