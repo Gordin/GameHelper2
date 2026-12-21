@@ -363,7 +363,7 @@
     "Metadata/Terrain/Oriath/Slums/HarbourFeatures/Warehouse_Landmark_01.tdtx:4-y:4": "Rare cannoneer",
     "Metadata/Terrain/Oriath/Harbour/Features/Boss_Arena_01.tdtx:9-y:8": "Odyg, the Watch Sergeant",
     "Metadata/Terrain/Oriath/Harbour/Features/Town_Exit_Lower_01.tdtx:10-y:10": "The Hideaway",
-    "Metadata/Terrain/Oriath/Harbour/Features/Town_Exit_Lower_02.tdtx:9-y:6": "The Hideaway"
+    "Metadata/Terrain/Oriath/Harbour/Features/Town_Exit_Lower_02.tdtx:11-y:2": "The Hideaway"
   },
   "G5_2": {
     "Metadata/Terrain/Oriath/Slums/Features/SlumEntrance.tdtx:3-y:4": "The Hideaway",

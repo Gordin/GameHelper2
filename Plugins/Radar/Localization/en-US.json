@@ -1,6 +1,11 @@
 {
   "plugin.description": "Draws map, minimap icons, POI markers, and optional paths over the game.",
   "settings.map_content": "Show map content",
+  "settings.path_window": "Show POI paths window",
+  "paths.title": "POI paths",
+  "paths.show": "Click to show this path",
+  "paths.hide": "Click to hide this path",
+  "paths.unavailable": "No route available",
   "settings.content_offset": "Map content offset",
   "settings.content_size": "Map content icon size",
   "content.title": "Map Content",

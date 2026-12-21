@@ -202,6 +202,9 @@ namespace Radar
         /// </summary>
         public bool ShowEntityPaths = true;
 
+        /// <summary>Show the interactive list of paths for the current area.</summary>
+        public bool ShowPathWindow = true;
+
         /// <summary>
         /// When enabled, once the player gets close to a target that has a path,
         /// that target is remembered for the current map and its path is no longer drawn.
