@@ -1,0 +1,126 @@
+-- <copyright file="gear.lua" company="None">
+-- Copyright (c) None. All rights reserved.
+-- </copyright>
+
+-- Resolve internal game mod ids against the same PoB data as the calculator.
+-- Reject an entire slot if any roll cannot be mapped, keeping its last good item.
+local function renderMod(mod, implicit)
+    local db = build.data.itemMods
+    local entry = db.Item[mod.id] or db.Exclusive[mod.id] or db.Corruption[mod.id]
+        or db.Desecrated[mod.id] or db.Bloodmarked[mod.id] or db.Flask[mod.id] or db.Charm[mod.id]
+        or db["Prospero's Coin"][mod.id] or db.Jewel[mod.id]
+    if not entry and implicit and mod.id == "DaggerImplicitGrantsOffHandParry1" then
+        return { "Grants Skill: Parry" }
+    end
+    assert(entry and entry[1], "Unknown modifier " .. mod.id)
+    local values = {}
+    for i, value in ipairs(mod.values) do
+        if mod.id:match("^LifeRegeneration%d+$") or mod.id:match("^NearbyAlliesLifeRegeneration%d+$")
+            or mod.id:match("^UniqueLifeRegeneration%d+$") then
+            -- Game stores life per minute, displayed to tenths per second.
+            value = math.floor(value / 6) / 10
+        elseif mod.id:match("FlaskChargeGeneration%d+$") or mod.id == "BeltImplicitFlaskPassiveChargeGain1" then
+            -- Charges are stored per minute, displayed to hundredths per second.
+            value = math.floor(value * 100 / 60) / 100
+        end
+        values[i] = value
+    end
+
+    local lines = {}
+    for _, template in ipairs(entry) do
+        -- Some hybrid affixes list their fixed component before the rolled one in memory.
+        local line = template:gsub("%((%-?%d+%.?%d*)%-(%-?%d+%.?%d*)%)", function(a, b)
+            local low, high = math.min(tonumber(a), tonumber(b)), math.max(tonumber(a), tonumber(b))
+            for _, scale in ipairs({1, 100, 10, 1000}) do
+                for i, raw in ipairs(values) do
+                    local value = raw / scale
+                    if value < 0 and low >= 0 and template:find(" reduced ", 1, true) then
+                        value = -value
+                    end
+                    if value >= low and value <= high then
+                        table.remove(values, i)
+                        return tostring(value)
+                    end
+                end
+            end
+            error("Unresolved roll " .. mod.id, 0)
+        end)
+        table.insert(lines, line)
+    end
+    return lines
+end
+
+local function sameLines(existing, actual)
+    if #existing ~= #actual then return false end
+    local expected = {}
+    for i, mod in ipairs(existing) do
+        expected[i] = mod.range and itemLib.applyRange(mod.line, mod.range) or mod.line
+    end
+    table.sort(expected)
+    table.sort(actual)
+    return table.concat(expected, "\n"):lower() == table.concat(actual, "\n"):lower()
+end
+
+function gearText(raw, slotName)
+    local gear = assert(require("dkjson").decode(raw))
+    local tab = build.itemsTab
+    local old = slotName and tab.items[tab.slots[slotName].selItemId]
+    local base = assert(build.data.itemBases[gear.metadata] or build.data.getItemBase(gear.baseName), "Unknown base " .. gear.baseName)
+    gear.baseName = base.name
+    local unique = gear.rarity == "Unique"
+    if unique then
+        assert(gear.name and gear.name ~= "" and #gear.explicitMods > 0, "Hover unique to read missing name or rolls")
+        -- Radius and timeless jewels require additional seed or radius metadata.
+        assert(base.subType ~= "Radius" and base.subType ~= "Timeless", "Hover unique to read jewel properties")
+    end
+    assert(gear.runes and gear.quality and #gear.enchantMods == 0, "Unsupported enchantment or incomplete item")
+    local implicit, explicit = {}, {}
+    for _, mod in ipairs(gear.explicitMods) do
+        for _, line in ipairs(renderMod(mod)) do table.insert(explicit, line) end
+    end
+    -- A trap's granted skill level isn't in its display-only implicit. Reuse an
+    -- exact equipped match on hover, otherwise ask for the visible grant text.
+    if not slotName and base.type == "Trap" and gear.rarity == "Rare" then
+        for _, slot in pairs(tab.slots) do
+            local candidate = tab.items[slot.selItemId]
+            if candidate and candidate.title == gear.name and candidate.baseName == base.name then
+                old = candidate
+                break
+            end
+        end
+    end
+    local same = old and old.baseName == gear.baseName and old.rarity == gear.rarity:upper()
+        and (not unique and gear.rarity ~= "Rare" or old.title == gear.name)
+        and (old.quality or 0) == gear.quality and sameLines(old.explicitModLines, explicit)
+    if same and base.type == "Trap" then return old.raw end
+    for _, mod in ipairs(gear.implicitMods) do
+        for _, line in ipairs(renderMod(mod, true)) do table.insert(implicit, line) end
+    end
+    local result = { "Rarity: " .. gear.rarity }
+    if gear.rarity == "Rare" or unique then table.insert(result, gear.name or "Live Item") end
+    table.insert(result, gear.baseName)
+    -- Match PoB's default for non-unique Time-Lost jewels. Radius upgrades
+    -- are applied by PoB when it parses the explicit modifiers below.
+    if base.type == "Jewel" and base.subType == "Radius" then
+        table.insert(result, "Radius: Small")
+    end
+    table.insert(result, "Quality: " .. gear.quality)
+    local sockets = gear.socketCount or #gear.runes
+    if sockets > 0 then
+        table.insert(result, "Sockets:" .. (" S"):rep(sockets))
+        for i = 1, sockets do
+            local rune = gear.runes[i] or "None"
+            assert(rune == "None" or build.data.itemMods.Runes[rune], "Unknown augment " .. rune)
+            table.insert(result, "Rune: " .. rune)
+            if same and (old.runes[i] or "None") ~= rune then same = false end
+        end
+    end
+    -- Keep imported catalyst, defence rolls and crafting metadata on unchanged items.
+    if same and (old.itemSocketCount or 0) == sockets and sameLines(old.implicitModLines, implicit) then
+        return old.raw
+    end
+    table.insert(result, "Implicits: " .. #implicit)
+    for _, line in ipairs(implicit) do table.insert(result, line) end
+    for _, line in ipairs(explicit) do table.insert(result, line) end
+    return table.concat(result, "\n")
+end

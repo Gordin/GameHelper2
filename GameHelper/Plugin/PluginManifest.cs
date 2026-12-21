@@ -27,7 +27,7 @@ namespace GameHelper.Plugin
         private static readonly HashSet<string> Bundled = new(StringComparer.OrdinalIgnoreCase)
         {
             "Atlas2", "AutoHotKeyTrigger", "Conquerors", "HealthBars", "LootValue",
-            "PickupHelper", "PlayerBuffBar", "PreloadAlert", "Radar", "RitualWispAlert",
+            "PickupHelper", "PlayerBuffBar", "PoBCompare", "PreloadAlert", "Radar", "RitualWispAlert",
         };
 
         private static readonly JsonSerializerOptions Options = new()

@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <PlatformTarget>x64</PlatformTarget>
+    <NoWarn>1591</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="Worker\**\*.cs" />
+    <ProjectReference Include="..\..\GameHelper\GameHelper.csproj" Private="false" />
+    <ProjectReference Include="Worker\PobWorker.csproj" ReferenceOutputAssembly="false" Private="false" />
+  </ItemGroup>
+  <Target Name="CopyFiles" AfterTargets="Build">
+    <ItemGroup>
+      <_PluginFiles Include="$(TargetPath);$(TargetDir)$(TargetName).pdb" />
+      <_WorkerFiles Include="Worker\$(OutDir)PobWorker.*;Worker\*.lua" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_PluginFiles)" DestinationFolder="..\..\GameHelper\$(OutDir)Plugins\$(ProjectName)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_WorkerFiles)" DestinationFolder="..\..\GameHelper\$(OutDir)Plugins\$(ProjectName)\Worker" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

@@ -1,0 +1,461 @@
+-- <copyright file="compare.lua" company="None">
+-- Copyright (c) None. All rights reserved.
+-- </copyright>
+
+-- This Lua state belongs to the worker. Keep the desktop application's settings
+-- and autosaves separate and reserve stdout and stdin for the host's protocol.
+local open = io.open
+function io.open(path, mode)
+    if path:lower():match("settings%.xml$") or path:lower():match("first%.run$") then
+        return nil, "No such file or directory"
+    end
+    if mode and mode:find("[wa+]") then
+        return nil, "PoBCompare is read-only"
+    end
+    return open(path, mode)
+end
+local function readOnly()
+    error("PoBCompare is read-only")
+end
+os.remove, os.rename, io.output = readOnly, readOnly, readOnly
+function print(...)
+    for i = 1, select("#", ...) do
+        io.stderr:write(i == 1 and "" or "\t", tostring(select(i, ...)))
+    end
+    io.stderr:write("\n")
+end
+function io.read()
+    -- HeadlessWrapper waits for a key when startup fails.
+    error(launch.promptMsg or "PoB initialization failed")
+end
+
+dofile("HeadlessWrapper.lua")
+local json = require("dkjson")
+local loaded = false
+local function request(fn, input)
+    local ok, result = pcall(fn, input)
+    if not ok then
+        return json.encode({ error = tostring(result) })
+    end
+    return json.encode(result)
+end
+
+local liveItems = {}
+local jewelErrors = {}
+local removedGroups, preferredMain
+local function description()
+    local skill = build.skillsTab.socketGroupList[build.mainSocketGroup]
+    local label = skill and skill.displayLabel
+    return {
+        build = "Level " .. build.characterLevel .. (label and " - " .. label or ""),
+        characterHash = build.importTab.lastCharacterHash,
+    }
+end
+
+local function loadXml(xml)
+    loaded = false
+    launch.promptMsg = nil
+    main.disableDevAutoSave = true
+    if not xml:find("<PathOfBuilding2[%s>]") or not xml:find("<Build[%s>]") then
+        error("Expected a Path of Building 2 XML build.", 0)
+    end
+    if GlobalCache and GlobalCache.cachedData then
+        wipeGlobalCache()
+    end
+    loadBuildFromXML(xml, "PoBCompare")
+    runCallback("OnFrame")
+    if launch.promptMsg then
+        error(launch.promptMsg, 0)
+    end
+    if main.mode ~= "BUILD" or not build.targetVersion or not build.calcsTab:GetMiscCalculator() then
+        error("Please open and save this build in the selected PoB version.", 0)
+    end
+    build.itemsTab.showStatDifferences = true
+    liveItems = {}
+    jewelErrors = {}
+    removedGroups = {}
+    preferredMain = build.skillsTab.socketGroupList[build.mainSocketGroup]
+    loaded = true
+    return description()
+end
+
+local function compareItem(text)
+    if not loaded then
+        error("No PoB build loaded.", 0)
+    end
+    if ("\n" .. text .. "\n"):find("\nUnidentified\r?\n") then
+        error("Unidentified item.", 0)
+    end
+    -- Hover snapshots arrive as a JSON string, separate from sync commands.
+    if text:sub(1, 1) == "{" then
+        local ok, raw = pcall(gearText, text)
+        if not ok then return { needsTooltip = true, error = tostring(raw) } end
+        text = raw
+    end
+    local item = new("Item"):Item(text)
+    if not item.base or not item.baseName then
+        error("PoB could not recognize this item base.", 0)
+    end
+
+    -- Let PoB choose slots, evaluate replacements and format gains/losses.
+    -- Only collect the native stat comparison section of the tooltip.
+    local lines = {}
+    local tooltip = { AddSeparator = function() end, AddLine = function() end }
+    local stats = {}
+    function stats:AddLine(size, text)
+        for line in text:gmatch("[^\r\n]+") do
+            lines[#lines + 1] = line
+        end
+    end
+    local compared = false
+    local addStats = build.AddStatComparesToTooltip
+    function build:AddStatComparesToTooltip(target, ...)
+        if target == tooltip then compared = true end
+        return addStats(self, target == tooltip and stats or target, ...)
+    end
+    local ok, err = pcall(build.itemsTab.AddItemTooltip, build.itemsTab, tooltip, item)
+    build.AddStatComparesToTooltip = addStats
+    if not ok then
+        error(err, 0)
+    end
+    return { lines = lines, compared = compared }
+end
+
+function loadBuild(xml)
+    return request(loadXml, xml)
+end
+
+function compare(itemText)
+    return request(compareItem, itemText)
+end
+
+-- Only replace worker-owned item IDs. Imported items may also be used by other
+-- loadouts, and replacing them in place would change those sets on export.
+local function equip(slotName, raw)
+    local tab = build.itemsTab
+    local slot = assert(tab.slots[slotName], "Unknown slot")
+    if raw == json.null then
+        slot:SetSelItemId(0)
+        return
+    end
+    if raw:sub(1, 1) == "{" then
+        raw = assert(gearText(raw, slotName))
+    end
+    local equipped = tab.items[slot.selItemId]
+    if equipped and equipped.raw == raw then return end
+    local item = new("Item"):Item(raw)
+    assert(item.base and item.baseName and tab:IsItemValidForSlot(item, slotName), "Incompatible item")
+    item.id = liveItems[slotName]
+    tab:AddItem(item, true)
+    liveItems[slotName] = item.id
+    slot:SetSelItemId(item.id)
+end
+
+-- Game metadata paths are not always PoB's internal variant keys.
+local function gemData(record)
+    local data = build.data
+    local id = record.gemId
+    if type(id) == "string" then
+        local variants = data.gemsByGameId[id] or data.gemsByGameId[(id:gsub("/Gems/", "/Gem/"))]
+            or data.gemsByGameId[(id:gsub("/Gem/", "/Gems/"))]
+        if variants then
+            local key, gem = next(variants)
+            if not next(variants, key) then return gem end
+        elseif data.gems[id] then
+            return data.gems[id]
+        end
+    end
+    if type(record.name) == "string" then
+        local name = record.name:lower()
+        local key = data.gemForBaseName[name] or data.gemForBaseName[name .. " support"]
+        return data.gems[key]
+    end
+end
+
+local function instance(data, record, old)
+    local gem = old or { gemId = data.id, enabled = true, count = 1 }
+    gem.level = tonumber(record.level) or gem.level or 1
+    gem.quality = tonumber(record.quality) or gem.quality or 0
+    return gem
+end
+
+local function updateSkills(skills, warnings)
+    local tab = build.skillsTab
+    local set = skills.weaponSet
+    if type(set) == "number" and set >= 1 and set <= build.itemsTab:GetWeaponSetCount() then
+        build.itemsTab.activeItemSet.weaponSet = set
+    end
+    local groups = tab.socketGroupList
+    local mainGroup = groups[build.mainSocketGroup]
+    local complete = skills.complete and skills.groups and #skills.groups > 0
+    local matched = {}
+    for _, record in ipairs(skills.groups or skills) do
+        local data = gemData(record)
+        local group
+        if data then
+            for _, candidate in ipairs(groups) do
+                local active = candidate.gemList[1]
+                local slot = candidate.slot and build.itemsTab.slots[candidate.slot]
+                local sourceSet = record.granted and slot and slot.weaponSet
+                -- Generated attack groups use skillId and resolve gemData without setting gemId.
+                if not matched[candidate] and active and active.gemData == data
+                    and (not record.slot or candidate.slot == record.slot)
+                    and (not sourceSet or type(record.setMask) ~= "number"
+                        or bit.band(record.setMask, 2 ^ (sourceSet - 1)) ~= 0)
+                    and (not record.granted or candidate.source) then
+                    if group and record.granted then
+                        group = nil -- Multiple weapon sets grant this skill, no reliable match.
+                        break
+                    end
+                    group = candidate
+                    if not record.granted then break end
+                end
+            end
+        end
+        if record.granted and not group then
+            table.insert(warnings, "Skipped granted skill: " .. tostring(record.name or record.gemId))
+        elseif not data or data.grantedEffect.support or (not group and not tonumber(record.level)) then
+            complete = false
+            table.insert(warnings, "Skipped skill: " .. tostring(record.name or record.gemId or "?"))
+        else
+            if not group then
+                group = removedGroups[data.id] or { label = "", enabled = true, gemList = {} }
+                removedGroups[data.id] = nil
+                table.insert(groups, group)
+            end
+            matched[group] = true
+            local gems = group.gemList
+            -- PoB derives the granted skill level from the weapon or passive.
+            if not group.source then gems[1] = instance(data, record, gems[1]) end
+            if record.supports and record.supports ~= json.null then
+                -- Resolve every support before dropping any previously known links.
+                local resolved, old = {}, {}
+                for i = 2, #gems do
+                    if gems[i].gemId then old[gems[i].gemId] = gems[i] end
+                end
+                for _, support in ipairs(record.supports) do
+                    local linked = gemData(support)
+                    if not linked then
+                        table.insert(warnings, "Unknown support on " .. data.name)
+                        break
+                    end
+                    table.insert(resolved, linked)
+                end
+                if #resolved == #record.supports then
+                    group.gemList = { gems[1] }
+                    for i, linked in ipairs(resolved) do
+                        table.insert(group.gemList, instance(linked, record.supports[i], old[linked.id]))
+                    end
+                end
+            end
+            -- The game stores one bit per weapon set. PoB still checks weapon
+            -- compatibility, e.g. a dagger skill cannot be used with a trap.
+            local mask = record.setMask
+            -- Persistent buffs store separate activation flags per set.
+            -- Minion reservations can encode counts, so leave those to the save.
+            if data.tags and data.tags.persistent and data.tags.buff and not data.tags.minion
+                and type(record.activeMask) == "number" then
+                mask = record.activeMask
+                group.enabled = bit.band(mask, 2 ^ build.itemsTab:GetWeaponSetCount() - 1) ~= 0
+            end
+            if type(mask) == "number" then
+                for index = 1, 3 do
+                    group["set" .. index] = bit.band(mask, 2 ^ (index - 1)) ~= 0
+                end
+            end
+            tab:ProcessSocketGroup(group)
+        end
+    end
+    if complete then
+        for i = #groups, 1, -1 do
+            local group = groups[i]
+            if not matched[group] and not group.source and group.gemList[1] then
+                if group == tab.displayGroup then tab:SetDisplayGroup(nil) end
+                local id = group.gemList[1].gemId
+                if id then removedGroups[id] = group end
+                table.remove(groups, i)
+            end
+        end
+        build.mainSocketGroup = isValueInArray(groups, preferredMain) or isValueInArray(groups, mainGroup)
+            or build.importTab:GuessMainSocketGroup()
+    end
+end
+
+-- Validate the complete snapshot before ImportFromNodeList resets the tree.
+-- JSON object keys are strings, but PoB indexes every override by numeric ID.
+local function preparePassives(snapshot)
+    local spec = build.spec
+    local hashes = snapshot.hashes
+    assert(snapshot.complete == true and type(hashes) == "table" and #hashes > 0,
+        "Incomplete passive tree")
+    local seen, sets, attributes, overrides, masteries = {}, {}, {}, {}, {}
+    for _, id in ipairs(hashes) do
+        local node = spec.nodes[id]
+        assert(node and not seen[id], "Unknown or duplicate passive " .. tostring(id))
+        seen[id] = true
+        assert(not node.ascendancyName or node.ascendancyName == spec.curAscendClassName
+            or node.ascendancyName == spec.curSecondaryAscendClassName, "Different ascendancy")
+        if node.isAttribute then
+            local index = spec:GetAttributeIndexForNodeId(id, snapshot.attributes[tostring(id)])
+            assert(index > 0, "Missing or invalid attribute on " .. id)
+            attributes[id] = index
+        elseif node.isMultipleChoiceVariant then
+            local effect = snapshot.variants[tostring(id)]
+            for _, option in ipairs(spec.tree.nodes[id].options) do
+                if effect and option.effectId == effect then
+                    overrides[id] = { variantEffectId = effect }
+                    break
+                end
+            end
+            assert(overrides[id], "Missing or invalid variant on " .. id)
+        elseif node.type == "Mastery" then
+            masteries[id] = assert(spec.masterySelections[id], "Missing mastery on " .. id)
+        end
+    end
+    for key, set in pairs(snapshot.specialisations) do
+        local id = tonumber(key)
+        assert(seen[id] and (set == 1 or set == 2 or set == 3), "Invalid weapon set on " .. key)
+        sets[id] = set
+    end
+    -- Match PoB's character import order. Some attribute options are unlocked
+    -- by other allocations, so they can only be selected after the import.
+    return function()
+        spec:ImportFromNodeList(nil, spec.curClassId, spec.curAscendClassId,
+            spec.curSecondaryAscendClassId or 0, hashes, sets, overrides, masteries)
+        for id, index in pairs(attributes) do
+            spec:SwitchAttributeNode(id, index)
+            spec:ReplaceNode(spec.nodes[id], assert(spec.hashOverrides[id], "Locked attribute on " .. id))
+        end
+        for _, id in ipairs(hashes) do
+            assert(spec.allocNodes[id], "PoB rejected passive " .. id)
+        end
+        return #hashes
+    end
+end
+
+-- Match ImportTab's PassiveJewels inventory mapping. Empty cells beyond the
+-- tree's socket list are normal. Omitted cells mean the last read was uncertain.
+local function updateJewels(changes)
+    for key, raw in pairs(changes) do
+        jewelErrors[key] = nil
+        local x = tonumber(key)
+        local node = x and build.latestTree.jewelSlots[x + 1]
+        local slot = node and build.itemsTab.sockets[node]
+        if not slot then
+            if raw ~= json.null then jewelErrors[key] = "Unknown jewel cell " .. key end
+        elseif raw ~= json.null or (slot.selItemId or 0) > 0 then
+            -- SetSelItemId also updates the active spec and its jewel graphs.
+            local ok, err = pcall(equip, slot.slotName, raw)
+            if not ok then
+                jewelErrors[key] = slot.slotName .. ": " .. tostring(err):gsub("^.-%]:%d+: ", "")
+            end
+        end
+    end
+    local warnings = {}
+    for _, message in pairs(jewelErrors) do table.insert(warnings, message) end
+    if #warnings > 0 then return table.concat(warnings, "; ") end
+end
+
+local function updateCampaign(progress)
+    if not progress or progress == json.null then return end
+    local config = build.configTab
+    local penalty, faces = progress.resistancePenalty, progress.brokenFaces
+    if type(penalty) == "number" and penalty >= -60 and penalty <= 0 and penalty % 10 == 0 then
+        config.input.resistancePenalty = penalty
+    end
+    if type(faces) == "number" and faces >= 0 and faces % 1 == 0 then
+        -- PoB imports this counter as a placeholder. Clear any manual override
+        -- only in the worker's active configuration so the live value wins.
+        config.input.configBossFaceBroken = nil
+        config.placeholder.configBossFaceBroken = faces
+    end
+    config:BuildModList()
+    config:UpdateControls()
+    config.modFlag = true
+end
+
+local function applySync(payload)
+    local warnings = {}
+    local jewelWarning
+    if payload.jewels and payload.jewels ~= json.null then
+        jewelWarning = updateJewels(payload.jewels)
+    end
+    local passiveCount
+    if payload.passives and payload.passives ~= json.null then
+        local ok, value = pcall(preparePassives, payload.passives)
+        if ok then
+            -- PoB can prune disconnected nodes during import. Restore just this
+            -- spec so the same update can still apply gear, skills and level.
+            local previous = build.spec:CreateUndoState()
+            ok, value = pcall(value)
+            if not ok then build.spec:RestoreUndoState(previous) end
+        end
+        if ok then
+            passiveCount = value
+        else
+            local reason = tostring(value):gsub("^.-%]:%d+: ", "")
+            table.insert(warnings, "Skipped passive tree: " .. reason)
+        end
+    end
+    local slots = {}
+    for slot in pairs(payload.gear or {}) do table.insert(slots, slot) end
+    table.sort(slots) -- Validate offhands against the new main hand.
+    for _, slot in ipairs(slots) do
+        local ok, err = pcall(equip, slot, payload.gear[slot])
+        if not ok then table.insert(warnings, slot .. ": " .. tostring(err)) end
+    end
+    if payload.skills and payload.skills ~= json.null then
+        -- PoB creates default attack groups during calculation. Match supports
+        -- against the new weapons when both changes arrive in the same scan.
+        for _, name in ipairs(slots) do
+            if name:match("^Weapon ") then
+                build.buildFlag = true
+                runCallback("OnFrame")
+                if launch.promptMsg then error(launch.promptMsg, 0) end
+                break
+            end
+        end
+        updateSkills(payload.skills, warnings)
+    end
+    if type(payload.level) == "number" and payload.level >= 1 and payload.level <= 100 then
+        build.characterLevel = payload.level
+        build.characterLevelAutoMode = false
+        build.configTab:UpdateLevel()
+        build.controls.characterLevel:SetText(payload.level)
+    end
+    updateCampaign(payload.campaign)
+    build.buildFlag = true
+    runCallback("OnFrame")
+    if launch.promptMsg then error(launch.promptMsg, 0) end
+    local result = description()
+    result.weaponSet = build.itemsTab.activeItemSet.weaponSet
+    result.skillSet = build.skillsTab:GetSocketGroupWeaponSet(build.skillsTab.socketGroupList[build.mainSocketGroup])
+    result.resistancePenalty = build.configTab.input.resistancePenalty
+    result.brokenFaces = build.configTab.placeholder.configBossFaceBroken
+    result.passiveCount = passiveCount
+    result.jewelWarning = jewelWarning
+    result.jewelCount = 0
+    for _, node in ipairs(build.latestTree.jewelSlots) do
+        if (build.spec.jewels[node] or 0) > 0 then result.jewelCount = result.jewelCount + 1 end
+    end
+    if #warnings > 0 then result.warning = table.concat(warnings, "; ") end
+    if payload.export then result.xml = assert(build:SaveDB("PoBCompare")) end
+    return result
+end
+
+local function syncJson(text)
+    assert(loaded, "No PoB build loaded")
+    local payload = assert(json.decode(text, 1, json.null))
+    -- Recover from calculation failures without leaving a half-applied build.
+    local previous = assert(build:SaveDB("PoBCompare"))
+    local ok, result = pcall(applySync, payload)
+    if not ok then
+        loadXml(previous)
+        error(result, 0)
+    end
+    return result
+end
+
+function sync(text)
+    return request(syncJson, text)
+end
