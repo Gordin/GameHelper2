@@ -23,7 +23,7 @@ namespace PoBCompare
         private sealed record Reply(string? Build, string[]? Lines, string? Error, bool Compared,
             string? CharacterHash, string? Xml, string? Warning, bool NeedsTooltip, int? PassiveCount,
             int? JewelCount, string? JewelWarning, int? WeaponSet, int? SkillSet,
-            int? ResistancePenalty, int? BrokenFaces);
+            int? ResistancePenalty, int? BrokenFaces, Dictionary<string, double>? Stats);
 
         internal sealed record Update(Dictionary<string, string?>? gear, object? skills, object? passives,
             Dictionary<string, string?>? jewels, Campaign? campaign, int level, bool export);
@@ -34,7 +34,10 @@ namespace PoBCompare
         internal sealed class LiveBuild(string? characterHash)
         {
             public string? CharacterHash { get; } = characterHash;
-            internal readonly ConcurrentQueue<Update> Updates = new();
+            internal readonly ConcurrentQueue<(int Revision, Update Data)> Updates = new();
+            internal int Revision;
+            internal volatile Baseline? Applied;
+            internal sealed record Baseline(int Revision, Dictionary<string, double>? Stats);
             internal volatile string TreeStatus = string.Empty;
             internal volatile string JewelStatus = string.Empty;
             internal volatile string SetStatus = string.Empty;
@@ -141,11 +144,13 @@ namespace PoBCompare
                                 checkAt = Environment.TickCount64 + 2500;
                             }
 
-                            if (live.Updates.TryDequeue(out var update))
+                            if (live.Updates.TryDequeue(out var queued))
                             {
+                                var (revision, update) = queued;
                                 var json = JsonConvert.SerializeObject(update);
                                 await worker.StandardInput.WriteLineAsync(json.AsMemory(), token);
                                 var sync = await ReadAsync(worker, token);
+                                live.Applied = new(revision, sync.Error == null ? sync.Stats : null);
                                 if (sync.WeaponSet is int active && sync.SkillSet is int main)
                                     live.SetStatus = this.text.F("status.weapon_sets", "PoB weapon set {0} · Main skill set {1}", active, main);
                                 if (update.campaign != null && sync.Error == null)

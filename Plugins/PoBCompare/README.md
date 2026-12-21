@@ -32,6 +32,14 @@ Changes stay in the background process. They do not update a running PoB window 
 
 The settings show readable gear slots (including empty slots), skill groups, socketed supports, passive nodes read, allocations applied by PoB, readable versus occupied jewel sockets, the number of jewels in PoB and the last sync result. An unsupported modifier or incomplete read may leave a slot at its previous value. New gear can lack exact base defence rolls, catalysts, enchants or granted skill levels. PoB only applies modifiers its parser understands. Save a fresh import in PoB to refresh the baseline.
 
+## Automatic stat check
+
+With live sync enabled, expand **Stat check** in PoBCompare settings to compare your character with the synced PoB build. The check runs every half second while the section is open and PoE2 has focus. Collapsing the section or leaving the settings page stops validation. Live sync continues independently. The check waits for the latest sync to finish and pauses when the main skill calculation uses a different weapon set.
+
+The table compares maximum life, mana and energy shield, total and unreserved Spirit, attributes, armour, evasion and uncapped resistances. The last column subtracts the game value from PoB's value. Resistance differences are in percentage points. Missing values appear as a dash and are excluded from the match count. The game can omit stats that are zero.
+
+For elemental resistances the game column removes the current area penalty and applies PoB's progression penalty. This adjustment is approximate for builds that scale or override resistance. Chaos resistance is unchanged. Check differences while standing still without temporary buffs and review PoB's Configuration. The check never changes your build or the item comparisons.
+
 ## Interpretation
 
 PoB calculates each valid slot using the current headless build. Hovering equipped gear can still show a change for the *other* ring or weapon slot. The result depends on PoB's support for the item and modifiers. Unsaved edits in the desktop PoB window are invisible to the worker.

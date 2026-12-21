@@ -57,12 +57,36 @@ end
 local liveItems = {}
 local jewelErrors = {}
 local removedGroups, preferredMain
+local validationKeys = {
+    "Life", "Mana", "Spirit", "SpiritUnreserved", "Str", "Dex", "Int",
+    "Armour", "Evasion", "EnergyShield",
+    "FireResistTotal", "ColdResistTotal", "LightningResistTotal", "ChaosResistTotal",
+}
+local function validationStats()
+    -- Read only the current player baseline, never a hover calculation.
+    local output = build.calcsTab.mainOutput or {}
+    local env = build.calcsTab.mainEnv or {}
+    local stats = {
+        WeaponSet = tonumber(env.weaponSet),
+        -- Same default as PoB's CalcSetup when no penalty is selected.
+        ResistancePenalty = tonumber((env.configInput or build.configTab.input).resistancePenalty) or -60,
+    }
+    for _, key in ipairs(validationKeys) do
+        local value = output[key]
+        if type(value) == "number" and value > -math.huge and value < math.huge then
+            stats[key] = value
+        end
+    end
+    return stats
+end
+
 local function description()
     local skill = build.skillsTab.socketGroupList[build.mainSocketGroup]
     local label = skill and skill.displayLabel
     return {
         build = "Level " .. build.characterLevel .. (label and " - " .. label or ""),
         characterHash = build.importTab.lastCharacterHash,
+        stats = validationStats(),
     }
 end
 

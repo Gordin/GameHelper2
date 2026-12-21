@@ -35,6 +35,8 @@ namespace PoBCompare
         private ComparisonSession.LiveBuild? activeBuild;
         private string? character;
         private string syncInfo = string.Empty;
+        private StatValidation? validation;
+        private bool validationDue;
         private long nextScan;
         private int lastLevel;
         private long lastSeen;
@@ -75,6 +77,21 @@ namespace PoBCompare
             var action = CompareUi.DrawSettings(this.Settings, this.PluginText, this.session, ref this.folderInput,
                 string.Join("\n", this.session?.Status, this.syncInfo, this.session?.SyncStatus, this.reader.Status));
             if (this.session == null) return;
+            if (this.Settings.LiveSync && ImGui.CollapsingHeader(this.PluginText.Title("validation.title", "Stat check", "pobValidation")))
+            {
+                var live = this.session.Live;
+                if (live == null || live != this.activeBuild)
+                    this.validation = null;
+                else if (this.validationDue && Core.Process.Foreground && Core.States.GameCurrentState == GameStateTypes.InGameState)
+                {
+                    this.validationDue = false;
+                    this.validation = live.Applied is { Stats: { } stats } applied && applied.Revision == live.Revision
+                        ? StatValidation.Compare(ValidationReader.Read(), stats, this.skills.WeaponSet)
+                        : null;
+                }
+
+                StatValidation.Draw(this.PluginText, this.validation);
+            }
             if (action == CompareUi.Action.Find) this.Reload(string.Empty);
             else if (action == CompareUi.Action.Apply) this.Reload(this.folderInput);
             else if (action == CompareUi.Action.Reload) this.Reload();
@@ -150,10 +167,15 @@ namespace PoBCompare
 
         private void Scan()
         {
+            this.validationDue = false;
             var live = this.session?.Live;
             var player = Core.States.InGameStateObject.CurrentAreaInstance.Player;
             if (live == null || !player.IsValid || !player.TryGetComponent<Player>(out var info)
-                || string.IsNullOrEmpty(info.Name) || info.Level is < 1 or > 100) return;
+                || string.IsNullOrEmpty(info.Name) || info.Level is < 1 or > 100)
+            {
+                this.validation = null;
+                return;
+            }
 
             if (this.character != null && this.character != info.Name)
             {
@@ -163,6 +185,7 @@ namespace PoBCompare
 
             if (this.activeBuild != live)
             {
+                this.validation = null;
                 // PoB stores SHA-1 of the UTF-8 character name on imported builds.
                 var id = Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(info.Name)));
                 if (!string.Equals(id, live.CharacterHash, StringComparison.OrdinalIgnoreCase))
@@ -204,9 +227,15 @@ namespace PoBCompare
             if (live.SetStatus.Length > 0) this.syncInfo += "\n" + live.SetStatus;
             if (live.CampaignStatus.Length > 0) this.syncInfo += "\n" + live.CampaignStatus;
             if (gear == null && skills == null && passives == null && jewels == null && campaign == null &&
-                (this.lastLevel == info.Level || this.lastLevel == 0)) return;
+                (this.lastLevel == info.Level || this.lastLevel == 0))
+            {
+                // Only the expanded settings section consumes this tick. Missed ticks never queue up.
+                this.validationDue = true;
+                return;
+            }
+            this.validation = null;
             this.lastLevel = info.Level;
-            live.Updates.Enqueue(new(gear, skills, passives, jewels, campaign, info.Level, this.Settings.ExportLiveBuild));
+            live.Updates.Enqueue((++live.Revision, new(gear, skills, passives, jewels, campaign, info.Level, this.Settings.ExportLiveBuild)));
         }
 
         private static int? ReadProgressionPenalty(int visited)
@@ -275,6 +304,8 @@ namespace PoBCompare
         {
             this.session?.Dispose();
             this.activeBuild = null;
+            this.validation = null;
+            this.validationDue = false;
             this.character = null;
             this.nextScan = 0;
             this.syncInfo = string.Empty;
