@@ -359,6 +359,7 @@
     "Metadata/Terrain/Islands/Tiles/BloodFever/Features/ArenaCombined/ArenaCombined_01.tdtx:9-y:8": "Boss"
   },
   "G5_1": {
+    "Metadata/Terrain/Oriath/Harbour/Features/Pier_Feature_Boat_01_metatile.tdtx:6-y:6": "The Fair Marylene",
     "Metadata/Terrain/Oriath/Slums/HarbourFeatures/Warehouse_Landmark_01.tdtx:4-y:4": "Rare cannoneer",
     "Metadata/Terrain/Oriath/Harbour/Features/Boss_Arena_01.tdtx:9-y:8": "Odyg, the Watch Sergeant",
     "Metadata/Terrain/Oriath/Harbour/Features/Town_Exit_Lower_01.tdtx:10-y:10": "The Hideaway",
