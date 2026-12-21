@@ -56,7 +56,7 @@ end
 
 local liveItems = {}
 local jewelErrors = {}
-local removedGroups, preferredMain
+local removedGroups, preferredMain, latestSkills
 local validationKeys = {
     "Life", "Mana", "Spirit", "SpiritUnreserved", "Str", "Dex", "Int",
     "Armour", "Evasion", "EnergyShield",
@@ -112,6 +112,7 @@ local function loadXml(xml)
     liveItems = {}
     jewelErrors = {}
     removedGroups = {}
+    latestSkills = nil
     preferredMain = build.skillsTab.socketGroupList[build.mainSocketGroup]
     loaded = true
     return description()
@@ -125,12 +126,13 @@ local function compareItem(text)
         error("Unidentified item.", 0)
     end
     -- Hover snapshots arrive as a JSON string, separate from sync commands.
+    local defences
     if text:sub(1, 1) == "{" then
-        local ok, raw = pcall(gearText, text)
+        local ok, raw, row = pcall(gearText, text)
         if not ok then return { needsTooltip = true, error = tostring(raw) } end
-        text = raw
+        text, defences = raw, row
     end
-    local item = new("Item"):Item(text)
+    local item = liveItem(text, defences)
     if not item.base or not item.baseName then
         error("PoB could not recognize this item base.", 0)
     end
@@ -176,12 +178,13 @@ local function equip(slotName, raw)
         slot:SetSelItemId(0)
         return
     end
+    local defences
     if raw:sub(1, 1) == "{" then
-        raw = assert(gearText(raw, slotName))
+        raw, defences = gearText(raw, slotName)
     end
     local equipped = tab.items[slot.selItemId]
-    if equipped and equipped.raw == raw then return end
-    local item = new("Item"):Item(raw)
+    if equipped and equipped.raw == raw and type(defences) ~= "table" then return end
+    local item = liveItem(raw, defences)
     assert(item.base and item.baseName and tab:IsItemValidForSlot(item, slotName), "Incompatible item")
     item.id = liveItems[slotName]
     tab:AddItem(item, true)
@@ -217,6 +220,50 @@ local function instance(data, record, old)
     return gem
 end
 
+-- PoB gives each socket group a single count. Select the live weapon set's
+-- requested number, not the current number of surviving minions.
+local function summonSettings(group, data, record, set, summons)
+    if data.gemType ~= "Minion" or not data.tags or not data.tags.persistent or type(record.reservations) ~= "table"
+        or type(set) ~= "number" or not record.reservations[set] then return end
+    local mask = 0
+    for i, count in ipairs(record.reservations) do
+        if count > 0 then mask = mask + 2 ^ (i - 1) end
+    end
+    if type(record.setMask) == "number" then mask = bit.band(mask, record.setMask) end
+    group.enabled = mask ~= 0
+    summons[group] = record.reservations
+    return mask
+end
+
+local function findGroup(groups, matched, record, data)
+    local best, score, tied
+    for _, candidate in ipairs(groups) do
+        local active = candidate.gemList[1]
+        local slot = candidate.slot and build.itemsTab.slots[candidate.slot]
+        local sourceSet = slot and slot.weaponSet
+        local tree = candidate.sourceNode or (candidate.source and candidate.source:match("^Tree:"))
+        -- Generated groups may carry only a skillId. Never steal the normal
+        -- socket group of a gem with the same effect as a granted skill.
+        if not matched[candidate] and active and (active.gemData == data
+                or record.granted and active.skillId and active.skillId == data.grantedEffectId)
+            and (not record.slot or candidate.slot == record.slot)
+            and (record.granted and candidate.source or not record.granted and not candidate.source)
+            and (record.grantSource ~= "tree" or tree)
+            and (record.grantSource ~= "weapon" or not tree)
+            and (not sourceSet or type(record.setMask) ~= "number"
+                or bit.band(record.setMask, 2 ^ (sourceSet - 1)) ~= 0) then
+            if not record.granted then return candidate end
+            local rank = (active.gemData == data and 2 or 0) + (active.level == record.level and 1 or 0)
+            if not score or rank > score then
+                best, score, tied = candidate, rank, false
+            elseif rank == score then
+                tied = true
+            end
+        end
+    end
+    if not tied then return best end
+end
+
 local function updateSkills(skills, warnings)
     local tab = build.skillsTab
     local set = skills.weaponSet
@@ -226,30 +273,10 @@ local function updateSkills(skills, warnings)
     local groups = tab.socketGroupList
     local mainGroup = groups[build.mainSocketGroup]
     local complete = skills.complete and skills.groups and #skills.groups > 0
-    local matched = {}
+    local matched, summons = {}, {}
     for _, record in ipairs(skills.groups or skills) do
         local data = gemData(record)
-        local group
-        if data then
-            for _, candidate in ipairs(groups) do
-                local active = candidate.gemList[1]
-                local slot = candidate.slot and build.itemsTab.slots[candidate.slot]
-                local sourceSet = record.granted and slot and slot.weaponSet
-                -- Generated attack groups use skillId and resolve gemData without setting gemId.
-                if not matched[candidate] and active and active.gemData == data
-                    and (not record.slot or candidate.slot == record.slot)
-                    and (not sourceSet or type(record.setMask) ~= "number"
-                        or bit.band(record.setMask, 2 ^ (sourceSet - 1)) ~= 0)
-                    and (not record.granted or candidate.source) then
-                    if group and record.granted then
-                        group = nil -- Multiple weapon sets grant this skill, no reliable match.
-                        break
-                    end
-                    group = candidate
-                    if not record.granted then break end
-                end
-            end
-        end
+        local group = data and findGroup(groups, matched, record, data)
         if record.granted and not group then
             table.insert(warnings, "Skipped granted skill: " .. tostring(record.name or record.gemId))
         elseif not data or data.grantedEffect.support or (not group and not tonumber(record.level)) then
@@ -288,10 +315,9 @@ local function updateSkills(skills, warnings)
             end
             -- The game stores one bit per weapon set. PoB still checks weapon
             -- compatibility, e.g. a dagger skill cannot be used with a trap.
-            local mask = record.setMask
+            local mask = summonSettings(group, data, record, set, summons) or record.setMask
             -- Persistent buffs store separate activation flags per set.
-            -- Minion reservations can encode counts, so leave those to the save.
-            if data.tags and data.tags.persistent and data.tags.buff and not data.tags.minion
+            if data.tags and data.tags.persistent and data.tags.buff and data.gemType ~= "Minion"
                 and type(record.activeMask) == "number" then
                 mask = record.activeMask
                 group.enabled = bit.band(mask, 2 ^ build.itemsTab:GetWeaponSetCount() - 1) ~= 0
@@ -317,6 +343,11 @@ local function updateSkills(skills, warnings)
         build.mainSocketGroup = isValueInArray(groups, preferredMain) or isValueInArray(groups, mainGroup)
             or build.importTab:GuessMainSocketGroup()
     end
+    -- The selected main skill can force PoB to calculate the other set.
+    local calculatedSet = tab:GetSocketGroupWeaponSet(groups[build.mainSocketGroup])
+    for group, counts in pairs(summons) do
+        group.groupCount = counts[calculatedSet] or counts[set]
+    end
 end
 
 -- Validate the complete snapshot before ImportFromNodeList resets the tree.
@@ -327,12 +358,21 @@ local function preparePassives(snapshot)
     assert(snapshot.complete == true and type(hashes) == "table" and #hashes > 0,
         "Incomplete passive tree")
     local seen, sets, attributes, overrides, masteries = {}, {}, {}, {}, {}
+    local ascendancy
     for _, id in ipairs(hashes) do
         local node = spec.nodes[id]
         assert(node and not seen[id], "Unknown or duplicate passive " .. tostring(id))
         seen[id] = true
-        assert(not node.ascendancyName or node.ascendancyName == spec.curAscendClassName
-            or node.ascendancyName == spec.curSecondaryAscendClassName, "Different ascendancy")
+        -- Infer the class from allocated nodes. Switchable nodes can represent
+        -- multiple ascendancies and their current display depends on the save.
+        local original = spec.tree.nodes[id] or node
+        local name = original.ascendancyName
+        if name and not original.isSwitchable and name ~= spec.curSecondaryAscendClassName then
+            local entry = spec.tree.ascendNameMap[name]
+            assert(entry and entry.classId == spec.curClassId, "Ascendancy outside saved class: " .. name)
+            assert(not ascendancy or ascendancy == entry.ascendClassId, "Conflicting ascendancy nodes")
+            ascendancy = entry.ascendClassId
+        end
         if node.isAttribute then
             local index = spec:GetAttributeIndexForNodeId(id, snapshot.attributes[tostring(id)])
             assert(index > 0, "Missing or invalid attribute on " .. id)
@@ -358,7 +398,7 @@ local function preparePassives(snapshot)
     -- Match PoB's character import order. Some attribute options are unlocked
     -- by other allocations, so they can only be selected after the import.
     return function()
-        spec:ImportFromNodeList(nil, spec.curClassId, spec.curAscendClassId,
+        spec:ImportFromNodeList(nil, spec.curClassId, ascendancy or spec.curAscendClassId,
             spec.curSecondaryAscendClassId or 0, hashes, sets, overrides, masteries)
         for id, index in pairs(attributes) do
             spec:SwitchAttributeNode(id, index)
@@ -366,6 +406,7 @@ local function preparePassives(snapshot)
         end
         for _, id in ipairs(hashes) do
             assert(spec.allocNodes[id], "PoB rejected passive " .. id)
+            assert((spec.nodes[id].allocMode or 0) == (sets[id] or 0), "PoB changed weapon set on " .. id)
         end
         return #hashes
     end
@@ -442,18 +483,17 @@ local function applySync(payload)
         local ok, err = pcall(equip, slot, payload.gear[slot])
         if not ok then table.insert(warnings, slot .. ": " .. tostring(err)) end
     end
-    if payload.skills and payload.skills ~= json.null then
-        -- PoB creates default attack groups during calculation. Match supports
-        -- against the new weapons when both changes arrive in the same scan.
-        for _, name in ipairs(slots) do
-            if name:match("^Weapon ") then
-                build.buildFlag = true
-                runCallback("OnFrame")
-                if launch.promptMsg then error(launch.promptMsg, 0) end
-                break
-            end
+    if payload.skills and payload.skills ~= json.null then latestSkills = payload.skills end
+    local grantsChanged = #slots > 0 or passiveCount ~= nil
+    if latestSkills and (grantsChanged or payload.skills and payload.skills ~= json.null) then
+        -- PoB generates grants during calculation. Reapply the supports even
+        -- when the gear/tree snapshot stabilized later than the skill snapshot.
+        if grantsChanged then
+            build.buildFlag = true
+            runCallback("OnFrame")
+            if launch.promptMsg then error(launch.promptMsg, 0) end
         end
-        updateSkills(payload.skills, warnings)
+        updateSkills(latestSkills, warnings)
     end
     if type(payload.level) == "number" and payload.level >= 1 and payload.level <= 100 then
         build.characterLevel = payload.level

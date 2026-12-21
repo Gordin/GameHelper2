@@ -33,7 +33,7 @@ namespace PoBCompare
 
         private sealed record Gem(string gemId, int level, int quality);
         private sealed record Group(string gemId, int level, int quality, bool granted, List<Gem> supports,
-            int? setMask, int? activeMask);
+            int? setMask, int? activeMask, int[]? reservations, string? grantSource);
 
         // Server-side configuration persists when a buff temporarily disappears.
         // Normal socket skill IDs use 0x86, the inventory index, then the subskill ID.
@@ -145,11 +145,16 @@ namespace PoBCompare
                     // the player's assignment, independent of eligible weapons.
                     int? mask = null;
                     int? activeMask = null;
+                    int[]? reservations = null;
                     if (row.InventoryId == NormalSkills)
                     {
                         if (activation != null && activation.TryGetValue(j, out var state))
                         {
                             mask = state.Assignment;
+                            // Persistent summon settings use these bytes as requested counts.
+                            // Preserve the per-set values until PoB identifies the gem type.
+                            if (state.Set1 <= 100 && state.Set2 <= 100)
+                                reservations = [state.Set1, state.Set2];
                             if (state.Set1 <= 1 && state.Set2 <= 1 && state.Set3 <= 1)
                                 activeMask = state.Set1 | (state.Set2 << 1) | (state.Set3 << 2);
                         }
@@ -158,7 +163,9 @@ namespace PoBCompare
                     {
                         mask = bits;
                     }
-                    groups.Add(new Group(active.gemId, active.level, active.quality, row.InventoryId != NormalSkills, supports, mask, activeMask));
+                    var source = row.InventoryId == WeaponSkills ? "weapon" : row.InventoryId == AscendancySkills ? "tree" : null;
+                    groups.Add(new Group(active.gemId, active.level, active.quality, source != null, supports, mask,
+                        activeMask, reservations, source));
                 }
             }
 

@@ -52,7 +52,7 @@
   "status.source": "Select a different source build before exporting.",
   "status.mismatch": "Sync paused. Select a build imported from this character.",
   "status.readers": "Gear slots read {0} · Skills / supports {1} · Passives / choices {2}",
-  "settings.live_help": "Sync uses the active weapon set and campaign stats. Hover an unsupported unique to try its tooltip. Unreadable slots keep their previous PoB values. Sync never edits the source file.",
+  "settings.live_help": "Sync uses the active weapon set and campaign stats. Hover an unsupported item to try its tooltip. Unreadable slots keep their previous PoB values. Sync never edits the source file.",
   "status.helpers": "Checking headless files for PoB {0}…",
   "status.download_failed": "Could not verify the files for PoB {0}. Check your connection or use a PoB source checkout. {1}",
   "status.upstream": "Upstream helpers changed. Using the verified release files.",

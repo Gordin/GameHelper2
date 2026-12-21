@@ -2,6 +2,15 @@
 -- Copyright (c) None. All rights reserved.
 -- </copyright>
 
+-- PoB's Exclusive templates only include the first conqueror / ring variant.
+-- Use the selectors from advanced_mod_stat_descriptions instead of silently
+-- giving every seed to Vorana or Amanamu.
+local historic = {
+    UniqueJewelAlternateTreeInRadiusKalguur = { version = 6, "Vorana", "Medved", "Olroth" },
+    UniqueJewelAlternateTreeInRadiusAbyssal = { version = 7, "Amanamu", "Kulemak", "Kurgal", "Tecrod", "Ulaman" },
+}
+local rings = { "Very Small", "Small", "Medium-Small", "Medium", "Medium-Large", "Large", "Very Large", "Massive" }
+
 -- Resolve internal game mod ids against the same PoB data as the calculator.
 -- Reject an entire slot if any roll cannot be mapped, keeping its last good item.
 local function renderMod(mod, implicit)
@@ -12,7 +21,24 @@ local function renderMod(mod, implicit)
     if not entry and implicit and mod.id == "DaggerImplicitGrantsOffHandParry1" then
         return { "Grants Skill: Parry" }
     end
+    if not entry and implicit and mod.id == "TrapImplicitDisplayShrapnelTrap1" then
+        return { "Grants Skill: Shrapnel Trap" }
+    end
     assert(entry and entry[1], "Unknown modifier " .. mod.id)
+    if mod.id:match("^JewelRingRadiusValuesUnique__%d+$") then
+        local ring = assert(rings[mod.values[1]], "Unknown jewel ring size")
+        return { "Only affects Passives in " .. ring .. " Ring" }
+    end
+    local family = historic[mod.id]
+    if family then
+        local version, seed, keystone = unpack(mod.values)
+        local low, high = entry[1]:match("%((%d+)%-(%d+)%)")
+        assert(version == family.version and seed and low and seed >= tonumber(low) and seed <= tonumber(high)
+            and family[keystone] and entry[1]:find(family[1], 1, true), "Unknown timeless jewel seed or conqueror")
+        local lines = { unpack(entry) }
+        lines[1] = lines[1]:gsub("%(%d+%-%d+%)", tostring(seed)):gsub(family[1], family[keystone])
+        return lines
+    end
     local values = {}
     for i, value in ipairs(mod.values) do
         if mod.id:match("^LifeRegeneration%d+$") or mod.id:match("^NearbyAlliesLifeRegeneration%d+$")
@@ -70,13 +96,17 @@ function gearText(raw, slotName)
     local unique = gear.rarity == "Unique"
     if unique then
         assert(gear.name and gear.name ~= "" and #gear.explicitMods > 0, "Hover unique to read missing name or rolls")
-        -- Radius and timeless jewels require additional seed or radius metadata.
-        assert(base.subType ~= "Radius" and base.subType ~= "Timeless", "Hover unique to read jewel properties")
     end
-    assert(gear.runes and gear.quality and #gear.enchantMods == 0, "Unsupported enchantment or incomplete item")
-    local implicit, explicit = {}, {}
+    assert(gear.runes and gear.quality and gear.enchantMods, "Incomplete item")
+    local implicit, explicit, enchants = {}, {}, {}
+    for _, mod in ipairs(gear.enchantMods) do
+        for _, line in ipairs(renderMod(mod)) do table.insert(enchants, line) end
+    end
+    local corrupted = false
     for _, mod in ipairs(gear.explicitMods) do
-        for _, line in ipairs(renderMod(mod)) do table.insert(explicit, line) end
+        if build.data.itemMods.Corruption[mod.id] then corrupted = true end
+        local mark = build.data.itemMods.Desecrated[mod.id] and "{desecrated}" or ""
+        for _, line in ipairs(renderMod(mod)) do table.insert(explicit, mark .. line) end
     end
     -- A trap's granted skill level isn't in its display-only implicit. Reuse an
     -- exact equipped match on hover, otherwise ask for the visible grant text.
@@ -92,16 +122,46 @@ function gearText(raw, slotName)
     local same = old and old.baseName == gear.baseName and old.rarity == gear.rarity:upper()
         and (not unique and gear.rarity ~= "Rare" or old.title == gear.name)
         and (old.quality or 0) == gear.quality and sameLines(old.explicitModLines, explicit)
-    if same and base.type == "Trap" then return old.raw end
+        and sameLines(old.enchantModLines or {}, enchants)
+    if not same and gear.quality > 0 and (base.type == "Ring" or base.type == "Amulet" or base.type == "Belt") then
+        error("Hover jewellery to identify the catalyst", 0)
+    end
     for _, mod in ipairs(gear.implicitMods) do
+        if build.data.itemMods.Corruption[mod.id] then corrupted = true end
         for _, line in ipairs(renderMod(mod, true)) do table.insert(implicit, line) end
+    end
+    -- Display-only grants can have no roll at all. Never let PoB choose a default level.
+    for grant in (base.implicit or ""):gmatch("Grants Skill: Level %([%d%-]+%) ([^\n]+)") do
+        local found = false
+        for _, line in ipairs(implicit) do
+            if line:match("^Grants Skill: Level %d+ (.+)$") == grant then found = true end
+        end
+        if not found and same then
+            for _, mod in ipairs(old.implicitModLines) do
+                if mod.line:match("^Grants Skill: Level %d+ (.+)$") == grant then
+                    table.insert(implicit, mod.line)
+                    found = true
+                    break
+                end
+            end
+        end
+        assert(found, "Hover item to read the granted skill level for " .. grant)
     end
     local result = { "Rarity: " .. gear.rarity }
     if gear.rarity == "Rare" or unique then table.insert(result, gear.name or "Live Item") end
     table.insert(result, gear.baseName)
-    -- Match PoB's default for non-unique Time-Lost jewels. Radius upgrades
-    -- are applied by PoB when it parses the explicit modifiers below.
-    if base.type == "Jewel" and base.subType == "Radius" then
+    if base.subType == "Timeless" then
+        local found = false
+        for _, mod in ipairs(gear.explicitMods) do
+            if historic[mod.id] then found = true end
+        end
+        assert(found, "Missing timeless jewel seed")
+        table.insert(result, "Radius: Very Large")
+    elseif base.type == "Jewel" and gear.name == "Controlled Metamorphosis" then
+        assert(table.concat(explicit, "\n"):find("Only affects Passives in ", 1, true), "Missing jewel ring size")
+        table.insert(result, "Radius: Variable")
+    elseif base.type == "Jewel" and base.subType == "Radius" then
+        -- Radius upgrades are applied by PoB from the explicit modifiers.
         table.insert(result, "Radius: Small")
     end
     table.insert(result, "Quality: " .. gear.quality)
@@ -117,10 +177,33 @@ function gearText(raw, slotName)
     end
     -- Keep imported catalyst, defence rolls and crafting metadata on unchanged items.
     if same and (old.itemSocketCount or 0) == sockets and sameLines(old.implicitModLines, implicit) then
-        return old.raw
+        return old.raw, gear.defences
     end
-    table.insert(result, "Implicits: " .. #implicit)
+    table.insert(result, "Implicits: " .. (#implicit + #enchants))
+    for _, line in ipairs(enchants) do table.insert(result, "{enchant}" .. line) end
     for _, line in ipairs(implicit) do table.insert(result, line) end
     for _, line in ipairs(explicit) do table.insert(result, line) end
-    return table.concat(result, "\n")
+    if corrupted then table.insert(result, "Corrupted") end
+    return table.concat(result, "\n"), gear.defences
+end
+
+-- A PoB base is shared across all instances. Isolate a differing game row
+-- before rebuilding the item's local modifiers, including socketed runes.
+local function liveItem(raw, defences)
+    local item = new("Item"):Item(raw)
+    if type(defences) == "table" and item.base and item.base.armour then
+        for key, value in pairs(defences) do
+            if value ~= (item.base.armour[key] or 0) then
+                local base, armour = {}, {}
+                for k, v in pairs(item.base) do base[k] = v end
+                for k, v in pairs(base.armour) do armour[k] = v end
+                for k, v in pairs(defences) do armour[k] = v end
+                base.armour, item.base = armour, base
+                item:BuildModList()
+                item.raw = item:BuildRaw()
+                break
+            end
+        end
+    end
+    return item
 end

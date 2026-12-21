@@ -81,7 +81,7 @@ namespace PoBCompare
             var changed = ImGui.Checkbox(text.Label("settings.live", "Sync equipment, gems, passives, jewels and level from the imported character", "live"), ref settings.LiveSync);
             if (settings.LiveSync)
             {
-                ImGui.TextWrapped(text.T("settings.live_help", "Sync uses the active weapon set and campaign stats. Hover an unsupported unique to try its tooltip. Unreadable slots keep their previous PoB values. Sync never edits the source file."));
+                ImGui.TextWrapped(text.T("settings.live_help", "Sync uses the active weapon set and campaign stats. Hover an unsupported item to try its tooltip. Unreadable slots keep their previous PoB values. Sync never edits the source file."));
                 changed |= ImGui.Checkbox(text.Label("settings.export", "Save a separate copy to PoBCompare/config/Live.xml", "export"), ref settings.ExportLiveBuild);
             }
             ImGui.Spacing();

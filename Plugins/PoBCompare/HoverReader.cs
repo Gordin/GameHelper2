@@ -30,6 +30,7 @@ namespace PoBCompare
         private IntPtr cachedOwner;
         private IntPtr cachedEntity;
         private string? fallbackRaw;
+        private string? checkedJewellery;
         private long refreshAt;
         private string cachedText = string.Empty;
 
@@ -59,6 +60,7 @@ namespace PoBCompare
             if (entity != this.cachedEntity || owner != this.cachedOwner || tooltip != this.cachedTooltip ||
                 now >= this.refreshAt || session.NeedsTooltip(this.cachedText))
             {
+                if (tooltip != this.cachedTooltip || entity != this.cachedEntity) this.checkedJewellery = null;
                 this.cachedText = string.Empty;
                 this.cachedOwner = owner;
                 this.cachedTooltip = tooltip;
@@ -66,13 +68,23 @@ namespace PoBCompare
                 this.refreshAt = now + 16;
                 if (!GearReader.TryDescribe(entity, out var raw, out var baseName, out var rarity)) return false;
 
-                // Only consult rendered lines when the PoB data has no mapping.
+                // Jewellery can lack a Quality component even when the tooltip
+                // describes a catalyst. Prefer raw rolls unless that line is present.
+                var jewellery = raw.Contains("Metadata/Items/Rings/", StringComparison.Ordinal)
+                    || raw.Contains("Metadata/Items/Amulets/", StringComparison.Ordinal)
+                    || raw.Contains("Metadata/Items/Belts/", StringComparison.Ordinal);
                 // Keep using that fallback until the item's actual rolls change.
                 if (raw == this.fallbackRaw || session.NeedsTooltip(raw))
                 {
                     this.fallbackRaw = raw;
                     if (!TryReadFallback(header, baseName, rarity, out itemText)) return false;
-                    if (rarity == Rarity.Unique) gear.ObserveUnique(entity, raw, itemText);
+                }
+                else if (jewellery && raw != this.checkedJewellery &&
+                    TryReadFallback(header, baseName, rarity, out var jewelleryText))
+                {
+                    this.checkedJewellery = raw;
+                    this.fallbackRaw = jewelleryText.Contains("\nQuality (", StringComparison.Ordinal) ? raw : null;
+                    itemText = this.fallbackRaw == null ? raw : jewelleryText;
                 }
                 else
                 {
@@ -81,6 +93,7 @@ namespace PoBCompare
                 }
 
                 if (!Pointer(owner, TileEntity, out var current) || current != entity) return false;
+                if (raw == this.fallbackRaw) gear.ObserveFallback(entity, raw, itemText);
                 this.Status = baseName;
                 this.cachedText = itemText;
                 this.refreshAt = now + 250;
@@ -131,11 +144,13 @@ namespace PoBCompare
                     var colon = line.IndexOf(':');
                     switch (colon > 0 ? line[..colon] : "")
                     {
+                        case string property when property.StartsWith("Quality (", StringComparison.Ordinal)
+                            && property.EndsWith(" Modifiers)", StringComparison.Ordinal):
                         case "Quality":
                             quality = line;
                             break;
                         case "Armour" or "Evasion" or "Evasion Rating" or "Energy Shield" or "Ward" or "Runic Ward"
-                            or "Spirit" or "Charm Slots" or "Requires" or "Item Level":
+                            or "Radius" or "Spirit" or "Charm Slots" or "Requires" or "Item Level":
                             properties.Add(line);
                             break;
                         case "Physical Damage" or "Fire Damage" or "Cold Damage" or "Lightning Damage"

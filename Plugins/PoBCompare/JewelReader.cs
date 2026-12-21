@@ -94,8 +94,8 @@ namespace PoBCompare
                 occupied++;
                 if (!ReadAt(entry, out InventoryItemStruct item) || item.Item == 0 ||
                     item.SlotStart.X != x || item.SlotStart.Y != 0 || item.SlotEnd.X != x + 1 || item.SlotEnd.Y != 1 ||
-                    !TryDescribe(item.Item, out var raw, out _, out var rarity)) continue;
-                if (!gear.TryResolve(item.Item, raw, rarity, out var value)) continue;
+                    !TryDescribe(item.Item, out var raw, out _, out _)) continue;
+                if (!gear.TryResolve(item.Item, raw, out var value)) continue;
                 snapshot[x] = value;
                 readable++;
             }

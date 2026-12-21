@@ -25,6 +25,7 @@ namespace PoBCompare
             [InventoryName.Amulet1] = "Amulet",
             [InventoryName.Ring1] = "Ring 1",
             [InventoryName.Ring2] = "Ring 2",
+            [InventoryName.Ring3] = "Ring 3",
             [InventoryName.Gloves1] = "Gloves",
             [InventoryName.Boots1] = "Boots",
             [InventoryName.Belt1] = "Belt",
@@ -46,7 +47,9 @@ namespace PoBCompare
         [InlineArray(128)] private struct WideName { private char first; }
 
         private sealed record Roll(string id, int[] values);
-        private sealed record GearSample(nint Entity, nint Entry, int Revision, string Data, Rarity Rarity, long RefreshAt);
+        // PoE2 1.0 Armour points to the immutable base row. Local affixes and quality are applied by PoB.
+        private readonly record struct BaseDefences(int Evasion, int Armour, int EnergyShield, int Ward);
+        private sealed record GearSample(nint Entity, nint Entry, int Revision, string Data, long RefreshAt);
         private readonly Dictionary<string, GearSample> samples = new();
         private Dictionary<string, string?> previous = new();
         private readonly Dictionary<string, string?> emitted = new();
@@ -55,19 +58,19 @@ namespace PoBCompare
         public string Status { get; private set; } = "";
         public int SharedWeapons { get; private set; }
 
-        // Only use visible text for uniques. Require an exact roll
+        // Use visible text only for unsupported items. Require an exact roll
         // fingerprint as well as a matching entity so a reused address cannot inherit stale text.
-        internal void ObserveUnique(nint entity, string raw, string itemText)
+        internal void ObserveFallback(nint entity, string raw, string itemText)
         {
             if (this.observed.Count >= 128) this.observed.Clear();
             this.observed[entity] = (raw, itemText);
         }
 
         // A tooltip is only needed when the worker cannot translate the raw rolls.
-        internal bool TryResolve(nint entity, string raw, Rarity rarity, out string text)
+        internal bool TryResolve(nint entity, string raw, out string text)
         {
             text = raw;
-            if (rarity == Rarity.Unique && this.observed.TryGetValue(entity, out var known) && known.Data == raw)
+            if (this.observed.TryGetValue(entity, out var known) && known.Data == raw)
                 text = known.Text;
             return text.Length != 0;
         }
@@ -91,12 +94,16 @@ namespace PoBCompare
 
             var snapshot = new Dictionary<string, string?>();
             var seen = 0;
+            var expected = Slots.Count - 1;
             var equipped = 0;
             var now = Environment.TickCount64;
             for (var index = 0; index < count && seen < Slots.Count; index++)
             {
                 if (!ReadAt(inventories.First + index * Unsafe.SizeOf<InventoryArrayStruct>(), out InventoryArrayStruct row) ||
                     !Slots.TryGetValue((InventoryName)row.InventoryId, out var slot)) continue;
+                // The optional third ring may have no inventory row. Only a readable
+                // empty slot can clear it, and its absence must not block other gear.
+                if (row.InventoryId == (int)InventoryName.Ring3) expected = Slots.Count;
                 seen++;
                 if (row.InventoryPtr0 == 0 || row.InventoryPtr1 + 16 != row.InventoryPtr0 ||
                     !TrySlot(row.InventoryPtr0, out var entity, out var entry, out var revision)) continue;
@@ -113,17 +120,17 @@ namespace PoBCompare
                 if (!this.samples.TryGetValue(slot, out var sample) || sample.Entity != entity ||
                     sample.Entry != entry || sample.Revision != revision || now >= sample.RefreshAt)
                 {
-                    if (!TryDescribe(entity, out var raw, out _, out var rarity)) continue;
+                    if (!TryDescribe(entity, out var raw, out _, out _)) continue;
                     var refresh = now + (sample == null ? seen : Slots.Count) * 500;
-                    this.samples[slot] = sample = new GearSample(entity, entry, revision, raw, rarity, refresh);
+                    this.samples[slot] = sample = new GearSample(entity, entry, revision, raw, refresh);
                 }
 
-                if (this.TryResolve(entity, sample.Data, sample.Rarity, out var text)) snapshot[slot] = text;
+                if (this.TryResolve(entity, sample.Data, out var text)) snapshot[slot] = text;
             }
 
             // Reject incomplete inventory tables and loading screens. Accept removals only after
             // two consistent complete cell scans. A failed component read never counts as empty.
-            if (seen != Slots.Count || equipped == 0 || !ApplyWeaponLinks(player, snapshot, out var linked))
+            if (seen != expected || equipped == 0 || !ApplyWeaponLinks(player, snapshot, out var linked))
             {
                 this.previous.Clear();
                 return null;
@@ -139,7 +146,7 @@ namespace PoBCompare
 
             this.previous = snapshot;
             this.SharedWeapons = linked;
-            this.Status = $"{snapshot.Count}/{Slots.Count}";
+            this.Status = $"{snapshot.Count}/{expected}";
             return changes.Count == 0 ? null : changes;
         }
 
@@ -247,6 +254,14 @@ namespace PoBCompare
             if (rarity is Rarity.Magic or Rarity.Rare && explicitMods.Count == 0) return false;
 
             var runes = new List<string>();
+            BaseDefences? defences = null;
+            if (components.TryGetValue("Armour", out var armour) &&
+                ReadAt(armour + 0x10, out nint rowPtr) && rowPtr != 0 &&
+                ReadAt(rowPtr + 0x10, out BaseDefences rowData) &&
+                rowData.Evasion is >= 0 and <= 10000 && rowData.Armour is >= 0 and <= 10000 &&
+                rowData.EnergyShield is >= 0 and <= 10000 && rowData.Ward is >= 0 and <= 10000 &&
+                rowData != default)
+                defences = rowData;
             var socketCount = 0;
             if (components.TryGetValue("Sockets", out var sockets))
             {
@@ -256,13 +271,17 @@ namespace PoBCompare
                     if (kind == 0) continue;
                     socketCount++;
                     if (!ReadAt(sockets + SocketItems + 8 * j, out nint rune)) return false;
-                    if (rune == 0) continue;
+                    if (rune == 0)
+                    {
+                        runes.Add("None");
+                        continue;
+                    }
                     if (!Components(rune, out var parts) || !BaseName(parts, out var runeName)) return false;
                     runes.Add(runeName);
                 }
             }
 
-            raw = JsonConvert.SerializeObject(new { name, baseName, metadata, rarity = rarity.ToString(), quality, implicitMods, explicitMods, enchantMods, runes, socketCount });
+            raw = JsonConvert.SerializeObject(new { name, baseName, metadata, rarity = rarity.ToString(), quality, implicitMods, explicitMods, enchantMods, runes, socketCount, defences });
             return true;
         }
 
@@ -299,7 +318,7 @@ namespace PoBCompare
                 var end = buffer.IndexOf((byte)0);
                 if (end < 1) continue;
                 var name = Encoding.ASCII.GetString(buffer[..end]);
-                if (name is not ("Base" or "Mods" or "Quality" or "Sockets" or "SkillGem")) continue;
+                if (name is not ("Base" or "Mods" or "Quality" or "Sockets" or "SkillGem" or "Armour")) continue;
                 if (part.Index < 0 || part.Index >= length ||
                     !ReadAt(item.ComponentListPtr.First + 8 * part.Index, out nint component) ||
                     !ReadAt(component, out ComponentHeader header) || header.EntityPtr != entity) return false;
