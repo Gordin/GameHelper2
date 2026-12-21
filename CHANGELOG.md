@@ -5,6 +5,49 @@ Path of Exile 2. Game patch numbers in the entries refer to the targeted game ve
 
 Sections marked **For plugin devs** cover plugin APIs, compatibility and tooling.
 
+## [3.0.11] - 2026-12-21
+
+### Added
+
+- **PoBCompare** shows how equipping an identified item would change your
+  stats. Hover over gear in your inventory or stash to see Path of Building 2
+  comparisons beside the game tooltip, including both weapon slots and a
+  third ring when unlocked. Adjust the tooltip size and delay in settings.
+- **Live sync** updates a background copy of your imported PoB build with
+  your level, equipment, shared weapons, active weapon set, skills, supports,
+  persistent buffs, passives, ascendancy, jewels and campaign progress.
+  The resistance penalty follows progression even in town or a hideout.
+  Your saved build and open PoB window stay unchanged.
+- Expand **Stat check** in PoBCompare settings to compare attributes,
+  defences, resources and resistances with the game. PoB's configured combat
+  conditions can cause differences. You can also export the synced build
+  to a separate `Live.xml` file.
+- **Radar** adds a **POI paths** window. Click a destination to show or hide
+  its path. Radar remembers reached destinations and manual choices for each
+  map instance across restarts for two hours after you leave.
+- **Radar** now marks The Fair Marylene in Oriath Harbour.
+
+### PoBCompare setup
+
+1. Import your character in PoB2, choose your main skill and Full DPS
+   groups, review Configuration and save. You can then close PoB2.
+2. Enable PoBCompare. It remembers the detected folder and defaults to your
+   most recently saved build. For a portable copy, open PoB2 and click
+   **Find PoB**, or enter the folder manually. Installed and portable copies
+   need internet access on first use to fetch verified helper files from
+   the matching PoB2 release on GitHub.
+3. Focus the game on the imported character. Some catalysts and granted
+   skills require hovering the item with English tooltips. Minion counts,
+   weapon-specific passives and special jewels still need more in-game testing.
+
+### Fixed
+
+- **Radar** retries map generation after area loading so the map no longer
+  stays blank when terrain data arrives late. The Hideaway marker now lines
+  up with the exit in Oriath Harbour.
+- Fixed exceptions and runaway recursion when the game rebuilds UI panels
+  and a cached parent disappears or points back to another element in the chain.
+
 ## [3.0.10] - 2026-12-19
 
 ### Added
