@@ -21,6 +21,8 @@ namespace PoBCompare
     {
         private HoverReader reader = new();
         private ComparisonSession? session;
+        private string folderInput = string.Empty;
+        private ComparisonSession.Installation? displayed;
         private string? hovered;
         private long since;
         private GearReader gear = new();
@@ -50,6 +52,7 @@ namespace PoBCompare
             }
 
             this.reader = new HoverReader();
+            this.folderInput = this.Settings.PobPath;
             this.Reload();
         }
 
@@ -68,17 +71,32 @@ namespace PoBCompare
 
         public override void DrawSettings()
         {
-            if (CompareUi.DrawSettings(this.Settings, this.PluginText, string.Join("\n", this.session?.Status,
-                this.syncInfo, this.session?.SyncStatus, this.reader.Status))
-                && this.session != null)
+            this.RememberFolder();
+            var action = CompareUi.DrawSettings(this.Settings, this.PluginText, this.session, ref this.folderInput,
+                string.Join("\n", this.session?.Status, this.syncInfo, this.session?.SyncStatus, this.reader.Status));
+            if (this.session == null) return;
+            if (action == CompareUi.Action.Find) this.Reload(string.Empty);
+            else if (action == CompareUi.Action.Apply) this.Reload(this.folderInput);
+            else if (action == CompareUi.Action.Reload) this.Reload();
+        }
+
+        // Discovery runs on the worker task. Only the overlay thread updates settings.
+        private void RememberFolder()
+        {
+            if (this.session?.Detected is not { } found || ReferenceEquals(found, this.displayed)) return;
+            this.displayed = found;
+            this.folderInput = found.Folder;
+            if (this.Settings.PobPath != found.Folder)
             {
-                this.Reload();
+                this.Settings.PobPath = found.Folder;
+                this.SaveSettings();
             }
         }
 
         public override void DrawUI()
         {
             if (this.session == null) return;
+            this.RememberFolder();
             if (!Core.Process.Foreground || Core.States.GameCurrentState != GameStateTypes.InGameState)
             {
                 this.hovered = null;
@@ -253,14 +271,14 @@ namespace PoBCompare
             return this.lastCampaign = current;
         }
 
-        private void Reload()
+        private void Reload(string? folder = null)
         {
             this.session?.Dispose();
             this.activeBuild = null;
             this.character = null;
             this.nextScan = 0;
             this.syncInfo = string.Empty;
-            this.session = new ComparisonSession(this.DllDirectory, this.Settings.PobPath, this.Settings.BuildPath, this.PluginText);
+            this.session = new ComparisonSession(this.DllDirectory, folder ?? this.Settings.PobPath, this.Settings.BuildPath, this.PluginText);
         }
     }
 }

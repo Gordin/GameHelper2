@@ -4,10 +4,17 @@ Hover identified equipment with the inventory or stash open. The comparison appe
 
 ## Setup
 
-1. Use a Windows x64 [Path of Building for PoE2 source checkout](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2) with the bundled runtime. The checkout needs both `src/HeadlessWrapper.lua` and `runtime/lua51.dll`. Only use a trusted checkout because the worker executes its Lua code.
-2. In PoB, import your character, select the main skill, configure the skills included in Full DPS and save the build. PoB can then be closed.
-3. Enable PoBCompare in GameHelper. The settings show the selected file, level and skill. The plugin checks the running development copy of PoB, then `~/code/PathOfBuilding-PoE2` and `~/PathOfBuilding-PoE2`. It selects the newest XML under `src/Builds`, including subfolders.
-4. To pin a character or use a custom location, enter the checkout root and/or XML file path and click **Reload build**. The plugin checks for saves every 2.5 seconds and resets the cache on change.
+1. Use a trusted Windows x64 PoB2 installation, extracted portable release or [source checkout](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2). Save your imported character with the desired main skill and Full DPS settings. PoB can then be closed.
+2. Enable PoBCompare. On the first search, the plugin checks running PoB2 executables, then `%APPDATA%/Path of Building Community (PoE2)`. Settings show the detected folder and manifest version. The plugin saves that folder even if no build is available. To switch copies, open the desired copy and click **Find PoB**, or enter the folder containing `Launch.lua` (the repository root for source checkouts) and click **Use folder**. A failed search or invalid folder leaves the saved path unchanged. **Reload build** reuses the saved folder.
+3. Enter a saved XML path to pin a character. Otherwise the most recently modified XML is selected recursively under Documents/Path of Building (PoE2)/Builds for an installed copy, Builds in a portable folder, or src/Builds in a checkout. The plugin checks for save changes every 2.5 seconds.
+
+### Release helpers
+
+The first use of an installed or portable release requires internet access. PoBCompare reads the version from `manifest.xml` and downloads `src/HeadlessWrapper.lua`, `src/_SimpleGraphic.def.lua` and `LICENSE.md` from the official GitHub tag for that exact version. It stores them in `Plugins/PoBCompare/cache/<version>/`. The plugin does not change the installation. Source checkouts use their own helpers without any downloads.
+
+Files are checked against SHA-256 hashes reviewed for PoB2 v0.27.0 before caching. The worker verifies the Lua bytes again before execution. A valid cache works offline. If a release changes the helpers or license, verification fails until the pins are reviewed. The plugin never substitutes another release or runs development-branch downloads. Use a trusted source checkout if a matching release is unavailable.
+
+While a release is in use, the plugin checks GitHub for upstream helper changes once every 24 hours and reports changes in settings. The check is informational. Failed checks leave the working cache in place and retry in an hour. A change to the installed manifest triggers release matching again.
 
 ## Live sync
 
@@ -37,6 +44,6 @@ A game patch can change the tile and tooltip pointers in HoverReader or componen
 
 Build the whole solution with `dotnet build GameOverlay.sln -c Release`. The plugin stages a separate x64 .NET worker under its Worker directory. Each worker loads one XML file and accepts one JSON-encoded string (serialized item snapshot or PoB item text) for a comparison or an object containing gear, skills, passives, jewels, campaign, level and export for synchronization per line on stdin. Stdout carries JSON responses and stderr carries PoB diagnostics. It uses PoB's own item tooltip code and suppresses writes to the checkout.
 
-To check the worker independently, run its executable from the checkout's src directory with the runtime directory on PATH and an absolute build path as its argument. Check the initial build response, then send a copied item encoded as a JSON string. A second request with the same item should return the same comparison. A malformed item should return an error without terminating the worker.
+To check the worker independently, run it from the folder containing Launch.lua with the runtime directory on PATH and the absolute XML path as its first argument. For packaged versions add the full versioned cache directory as the second argument. For a checkout use src as the working directory and omit the second argument. Check the initial build response, then send a copied item encoded as a JSON string. A second request with the same item should return the same comparison. A malformed item should return an error without terminating the worker.
 
 For a jewel update, send `{"jewels":{"45":null},"export":true}` to clear the socket at zero-based inventory position 45 in the worker. A string value contains the serialized item snapshot or PoB item text. Omit a position to keep its current item. The response includes `jewelCount` and any `jewelWarning`. Check the active spec's socket references in the exported XML because the item list also retains imported items for other loadouts.

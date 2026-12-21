@@ -10,7 +10,7 @@ namespace PobWorker
     using System.Text;
     using System.Text.Json;
 
-    /// <summary>Hosts one build per process. The working directory is PoB's src directory.</summary>
+    /// <summary>Hosts one build per process in the directory containing Launch.lua.</summary>
     internal static class Program
     {
         private const string Lua = "lua51.dll";
@@ -20,7 +20,8 @@ namespace PobWorker
             Console.InputEncoding = Console.OutputEncoding = new UTF8Encoding(false);
             try
             {
-                var runtime = Path.GetFullPath("../runtime");
+                var packaged = args.Length == 2;
+                var runtime = Path.GetFullPath(packaged ? "." : "../runtime");
                 var library = NativeLibrary.Load(Path.Combine(runtime, Lua));
                 NativeLibrary.SetDllImportResolver(typeof(Program).Assembly, (name, _, _) => name == Lua ? library : 0);
                 var state = luaL_newstate();
@@ -28,10 +29,17 @@ namespace PobWorker
                 try
                 {
                     luaL_openlibs(state);
-                    const string init = """
+                    if (packaged)
+                    {
+                        // Only execute the bytes we just verified, even if the cache changes.
+                        SetScript(state, "pobWrapper", PoBCompare.HeadlessFiles.ReadScript(args[1], 0));
+                        SetScript(state, "pobDefinitions", PoBCompare.HeadlessFiles.ReadScript(args[1], 1));
+                    }
+                    var init = """
                         arg = {}
-                        package.path = "../runtime/lua/?.lua;../runtime/lua/?/init.lua;./?.lua"
-                        package.cpath = "../runtime/?.dll"
+                        local runtime = pobWrapper and "./" or "../runtime/"
+                        package.path = runtime .. "lua/?.lua;" .. runtime .. "lua/?/init.lua;./?.lua"
+                        package.cpath = runtime .. "?.dll"
                         """;
                     var script = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "gear.lua")) + "\n"
                         + File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "compare.lua"));
@@ -61,6 +69,12 @@ namespace PobWorker
             }
         }
 
+        private static void SetScript(nint state, string name, byte[] bytes)
+        {
+            lua_pushlstring(state, bytes, (nuint)bytes.Length);
+            lua_setfield(state, -10002, name);
+        }
+
         // Item and build data are Lua string arguments, never executable code.
         private static void Call(nint state, string function, string value)
         {
@@ -85,6 +99,7 @@ namespace PobWorker
         [DllImport(Lua)] private static extern int luaL_loadstring(nint state, [MarshalAs(UnmanagedType.LPUTF8Str)] string code);
         [DllImport(Lua)] private static extern int lua_pcall(nint state, int args, int results, int handler);
         [DllImport(Lua)] private static extern void lua_getfield(nint state, int index, string key);
+        [DllImport(Lua)] private static extern void lua_setfield(nint state, int index, string key);
         [DllImport(Lua)] private static extern void lua_pushlstring(nint state, byte[] bytes, nuint length);
         [DllImport(Lua)] private static extern nint lua_tolstring(nint state, int index, out nuint length);
         [DllImport(Lua)] private static extern void lua_settop(nint state, int index);

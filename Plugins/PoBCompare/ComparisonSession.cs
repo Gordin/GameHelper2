@@ -13,6 +13,7 @@ namespace PoBCompare
     using System.Text;
     using System.Threading;
     using System.Threading.Tasks;
+    using System.Xml.Linq;
     using GameHelper.Localization;
     using Newtonsoft.Json;
 
@@ -40,6 +41,9 @@ namespace PoBCompare
             internal volatile string CampaignStatus = string.Empty;
         }
 
+        internal sealed record Installation(string Folder, string Version, bool Checkout);
+        public volatile Installation? Detected;
+        public volatile bool DetectionFailed;
         public volatile LiveBuild? Live;
         public volatile string SyncStatus = string.Empty;
         private sealed record Result(string Item, string[] Lines, bool NeedsTooltip);
@@ -57,7 +61,9 @@ namespace PoBCompare
             _ = Task.Run(() => this.RunAsync(Path.GetFullPath(directory), pobPath, buildPath, token));
         }
 
-        public string Status => this.status;
+        private volatile string upstream = string.Empty;
+
+        public string Status => this.status + this.upstream;
 
         public bool NeedsTooltip(string raw) => this.result is { NeedsTooltip: true } failed && failed.Item == raw;
 
@@ -74,17 +80,50 @@ namespace PoBCompare
         {
             try
             {
-                var root = FindCheckout(pobPath);
+                var root = FindRoot(pobPath);
                 while (!token.IsCancellationRequested)
                 {
-                    var save = FindBuild(root, buildPath);
+                    var source = Path.Combine(root, "src");
+                    var packaged = !IsCheckout(root);
+                    var scripts = packaged ? root : source;
+                    var builds = packaged && File.Exists(Path.Combine(root, "installed.cfg"))
+                        ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Path of Building (PoE2)", "Builds")
+                        : Path.Combine(scripts, "Builds");
+                    var manifest = Path.Combine(root, "manifest.xml");
+                    var modified = File.GetLastWriteTimeUtc(manifest);
+                    var version = File.Exists(manifest)
+                        ? (string?)XDocument.Load(manifest).Root?.Element("Version")?.Attribute("number")
+                        : null;
+                    version ??= this.text.T("status.unknown_version", "Unknown version");
+                    if (packaged && (!Version.TryParse(version, out var number) || number.ToString() != version))
+                        throw new InvalidDataException(manifest);
+                    this.Detected = new Installation(root, version, !packaged);
+                    var save = FindBuild(builds, buildPath);
+                    string? helpers = null;
+                    using var polling = CancellationTokenSource.CreateLinkedTokenSource(token);
+                    this.upstream = string.Empty;
+                    if (packaged)
+                    {
+                        helpers = Path.Combine(directory, "cache", version);
+                        this.status = this.text.F("status.helpers", "Checking headless files for PoB {0}…", version);
+                        try
+                        {
+                            await HeadlessFiles.EnsureAsync(helpers, version, token);
+                        }
+                        catch (Exception ex) when (!token.IsCancellationRequested)
+                        {
+                            throw new InvalidDataException(this.text.F("status.download_failed",
+                                "Could not verify the files for PoB {0}. Check your connection or use a PoB source checkout. {1}", version, ex.Message), ex);
+                        }
+                    }
                     this.Live = null;
                     this.SyncStatus = string.Empty;
                     this.result = null;
                     this.status = this.text.F("status.opening", "Loading {0}…", save.Path);
-                    using var worker = StartWorker(directory, root, save.Path);
+                    using var worker = StartWorker(directory, scripts, save.Path, helpers);
                     try
                     {
+                        if (helpers != null) _ = MonitorAsync(helpers, Path.GetFileName(helpers), polling.Token);
                         var loaded = await ReadAsync(worker, token);
                         if (loaded.Error != null) throw new InvalidDataException(loaded.Error);
                         var ready = $"{save.Path}\n{loaded.Build}";
@@ -97,7 +136,8 @@ namespace PoBCompare
                         {
                             if (Environment.TickCount64 >= checkAt)
                             {
-                                if (FindBuild(root, buildPath) != save) break;
+                                if (FindBuild(builds, buildPath) != save ||
+                                    (packaged && File.GetLastWriteTimeUtc(manifest) != modified)) break;
                                 checkAt = Environment.TickCount64 + 2500;
                             }
 
@@ -173,6 +213,7 @@ namespace PoBCompare
                     finally
                     {
                         this.Live = null;
+                        polling.Cancel();
                         if (!worker.HasExited) worker.Kill();
                     }
                 }
@@ -180,6 +221,7 @@ namespace PoBCompare
             catch (OperationCanceledException) when (token.IsCancellationRequested) { }
             catch (Exception ex)
             {
+                this.DetectionFailed = this.Detected == null;
                 this.result = null;
                 this.status = this.text.F("status.error", "{0}\nCheck the paths and click Reload build.", ex.Message);
             }
@@ -194,11 +236,33 @@ namespace PoBCompare
             return JsonConvert.DeserializeObject<Reply>(line) ?? throw new InvalidDataException();
         }
 
-        private static Process StartWorker(string directory, string root, string save)
+        private async Task MonitorAsync(string cache, string version, CancellationToken token)
+        {
+            while (!token.IsCancellationRequested)
+            {
+                try
+                {
+                    var changed = await HeadlessFiles.CheckAsync(cache, version, token);
+                    if (token.IsCancellationRequested) return;
+                    this.upstream = changed ? "\n" + this.text.T("status.upstream",
+                        "Upstream helpers changed. Using the verified release files.") : string.Empty;
+                }
+                catch (Exception) when (!token.IsCancellationRequested)
+                {
+                    this.upstream = "\n" + this.text.T("status.offline",
+                        "Upstream check unavailable. Using verified cached files.");
+                }
+                catch (OperationCanceledException) { return; }
+                try { await Task.Delay(TimeSpan.FromHours(1), token); }
+                catch (OperationCanceledException) { return; }
+            }
+        }
+
+        private static Process StartWorker(string directory, string scripts, string save, string? helpers)
         {
             var info = new ProcessStartInfo(Path.Combine(directory, "Worker", "PobWorker.exe"))
             {
-                WorkingDirectory = Path.Combine(root, "src"),
+                WorkingDirectory = scripts,
                 UseShellExecute = false,
                 CreateNoWindow = true,
                 RedirectStandardInput = true,
@@ -208,42 +272,65 @@ namespace PoBCompare
                 StandardOutputEncoding = Encoding.UTF8,
                 ArgumentList = { save },
             };
-            info.Environment["PATH"] = Path.Combine(root, "runtime") + ";" + info.Environment["PATH"];
+            if (helpers != null) info.ArgumentList.Add(helpers);
+            var runtime = helpers == null ? Path.GetFullPath(Path.Combine(scripts, "..", "runtime")) : scripts;
+            info.Environment["PATH"] = runtime + ";" + info.Environment["PATH"];
             var worker = Process.Start(info) ?? throw new InvalidOperationException();
             worker.BeginErrorReadLine();
             return worker;
         }
 
-        private string FindCheckout(string path)
+        private static bool IsCheckout(string root) =>
+            File.Exists(Path.Combine(root, "src", "Launch.lua")) &&
+            File.Exists(Path.Combine(root, "src", "HeadlessWrapper.lua")) &&
+            File.Exists(Path.Combine(root, "src", "_SimpleGraphic.def.lua")) &&
+            File.Exists(Path.Combine(root, "runtime", "lua51.dll"));
+
+        private static bool IsPackage(string root) =>
+            File.Exists(Path.Combine(root, "Launch.lua")) && File.Exists(Path.Combine(root, "manifest.xml")) &&
+            File.Exists(Path.Combine(root, "lua51.dll"));
+
+        private string FindRoot(string path)
         {
-            if (!string.IsNullOrWhiteSpace(path)) return Path.GetFullPath(path.Trim().Trim('"'));
-            foreach (var process in Process.GetProcessesByName("Path{space}of{space}Building-PoE2"))
+            if (!string.IsNullOrWhiteSpace(path))
             {
-                using (process)
+                var selected = Path.GetFullPath(path.Trim().Trim('"'));
+                if (IsCheckout(selected) || IsPackage(selected)) return selected;
+            }
+            else
+            {
+                foreach (var name in new[] { "Path{space}of{space}Building-PoE2", "Path of Building-PoE2" })
                 {
-                    try
+                    foreach (var process in Process.GetProcessesByName(name))
                     {
-                        var root = Directory.GetParent(process.MainModule!.FileName)?.Parent?.FullName;
-                        if (root != null && File.Exists(Path.Combine(root, "src", "HeadlessWrapper.lua"))) return root;
+                        using (process)
+                        {
+                            try
+                            {
+                                var folder = Path.GetDirectoryName(process.MainModule?.FileName);
+                                if (folder == null) continue;
+                                if (IsPackage(folder)) return folder;
+                                if (Directory.GetParent(folder) is { } parent && IsCheckout(parent.FullName))
+                                    return parent.FullName;
+                            }
+                            catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { }
+                        }
                     }
-                    catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { }
                 }
+
+                var installed = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                    "Path of Building Community (PoE2)");
+                if (IsPackage(installed)) return installed;
             }
 
-            var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            foreach (var candidate in new[] { Path.Combine(home, "code", "PathOfBuilding-PoE2"), Path.Combine(home, "PathOfBuilding-PoE2") })
-            {
-                if (File.Exists(Path.Combine(candidate, "src", "HeadlessWrapper.lua"))) return candidate;
-            }
-
-            throw new DirectoryNotFoundException(this.text.T("status.no_checkout", "Select the PoB2 checkout containing src and runtime."));
+            throw new DirectoryNotFoundException(this.text.T("status.no_checkout", "Select an installed, portable or source PoB2 folder."));
         }
 
-        private (string Path, DateTime Modified) FindBuild(string root, string path)
+        private (string Path, DateTime Modified) FindBuild(string builds, string path)
         {
             var file = string.IsNullOrWhiteSpace(path)
-                ? new DirectoryInfo(Path.Combine(root, "src", "Builds")).EnumerateFiles("*.xml", SearchOption.AllDirectories)
-                    .OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault()
+                ? Directory.Exists(builds) ? new DirectoryInfo(builds).EnumerateFiles("*.xml", SearchOption.AllDirectories)
+                    .OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault() : null
                 : new FileInfo(path.Trim().Trim('"'));
             if (file == null || !file.Exists)
                 throw new FileNotFoundException(this.text.T("status.no_build", "Save a build in PoB2 or select an existing XML build."));

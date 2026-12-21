@@ -29,7 +29,21 @@ function io.read()
     error(launch.promptMsg or "PoB initialization failed")
 end
 
-dofile("HeadlessWrapper.lua")
+if pobWrapper then
+    local original = dofile
+    function dofile(path)
+        if path == "_SimpleGraphic.def.lua" then
+            return assert(loadstring(pobDefinitions, "@" .. path))()
+        end
+        return original(path)
+    end
+    -- loadstring does not skip the leading # line like Lua's file loader.
+    assert(loadstring(pobWrapper:gsub("^#[^\n]*", ""), "@HeadlessWrapper.lua"))()
+    dofile = original
+    pobWrapper, pobDefinitions = nil, nil
+else
+    dofile("HeadlessWrapper.lua")
+end
 local json = require("dkjson")
 local loaded = false
 local function request(fn, input)

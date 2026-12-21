@@ -35,15 +35,49 @@ namespace PoBCompare
         private static float measuredFont;
         private static float widest;
 
-        public static bool DrawSettings(PoBCompareSettings settings, PluginLocalization text, string status)
+        internal enum Action { None, Find, Apply, Reload }
+
+        public static Action DrawSettings(PoBCompareSettings settings, PluginLocalization text,
+            ComparisonSession? session, ref string folder, string status)
         {
+            if (ImGui.CollapsingHeader(text.Title("settings.setup.title", "Set up your character in PoB", "pobSetup"),
+                ImGuiTreeNodeFlags.DefaultOpen))
+            {
+                ImGui.TextWrapped(text.T("settings.setup.import", "1. Open Path of Building 2. Under Import/Export Build, select your character in Character Import. Click 'Passive Tree and Jewels', then 'Items and Skills'."));
+                ImGui.TextWrapped(text.T("settings.setup.main", "2. In the sidebar, choose the Main Skill you want to compare."));
+                ImGui.TextWrapped(text.T("settings.setup.dps", "3. In Skills, select each skill group you want counted toward your total damage and check Include in Full DPS."));
+                ImGui.TextWrapped(text.T("settings.setup.config", "4. In Configuration, set the enemy and combat conditions relevant to your build, such as charges or Stealth."));
+                ImGui.TextWrapped(text.T("settings.setup.save", "5. Save the build in PoB. You can now close PoB. Save again whenever you change these settings."));
+                ImGui.Spacing();
+                ImGui.TextWrapped(text.T("settings.setup.verify", "Return to PoE2 on the same character for live sync. Check the build and main skill below, then hover an identified item to compare it."));
+            }
+            ImGui.Spacing();
+            if (session?.Detected is { } found)
+            {
+                ImGui.TextUnformatted(found.Checkout
+                    ? text.F("settings.checkout", "PoB detected (source checkout) · {0}", found.Version)
+                    : text.F("settings.detected", "PoB detected · {0}", found.Version));
+                ImGui.PushTextWrapPos();
+                ImGui.TextUnformatted(found.Folder);
+                ImGui.PopTextWrapPos();
+            }
+            else if (session != null)
+            {
+                ImGui.TextUnformatted(session.DetectionFailed
+                    ? text.T("settings.not_found", "PoB not detected")
+                    : text.T("settings.finding", "Looking for PoB…"));
+            }
+            var find = ImGui.Button(text.Label("settings.find", "Find PoB", "findPob"));
+            ImGui.TextWrapped(text.T("settings.find_help", "Find PoB checks the running app first, then the default installation in AppData\\Roaming. The folder is remembered until you search again or apply another folder."));
             ImGui.TextUnformatted(text.T("settings.pob_path", "Path of Building 2 folder"));
             ImGui.SetNextItemWidth(-1);
-            ImGui.InputTextWithHint("##pobPath", text.T("settings.pob_hint", "Auto-detect the PoB2 checkout"), ref settings.PobPath, 2048);
+            ImGui.InputTextWithHint("##pobPath", text.T("settings.pob_hint", "Enter the PoB2 folder"), ref folder, 2048);
+            var apply = ImGui.Button(text.Label("settings.apply", "Use folder", "applyPob")) && !string.IsNullOrWhiteSpace(folder);
+            ImGui.Spacing();
             ImGui.TextUnformatted(text.T("settings.build_path", "Saved build (.xml)"));
             ImGui.SetNextItemWidth(-1);
             ImGui.InputTextWithHint("##buildPath", text.T("settings.build_hint", "Use the most recently saved build"), ref settings.BuildPath, 2048);
-            ImGui.TextWrapped(text.T("settings.build_help", "Save your imported character in PoB to set the baseline and Full DPS settings. Leave both paths blank for automatic detection."));
+            ImGui.TextWrapped(text.T("settings.build_help", "Leave this blank to use the newest save in PoB's Builds folder. To use a specific character, enter its XML file path and click Reload build."));
             var changed = ImGui.Checkbox(text.Label("settings.live", "Sync equipment, gems, passives, jewels and level from the imported character", "live"), ref settings.LiveSync);
             if (settings.LiveSync)
             {
@@ -57,7 +91,9 @@ namespace PoBCompare
             ImGui.PushTextWrapPos();
             ImGui.TextUnformatted(status);
             ImGui.PopTextWrapPos();
-            return reload || changed;
+            if (find) return Action.Find;
+            if (apply) return Action.Apply;
+            return reload || changed ? Action.Reload : Action.None;
         }
 
         public static void DrawTooltip(PoBCompareSettings settings, string[] lines, Vector2 topLeft, Vector2 bottomRight)

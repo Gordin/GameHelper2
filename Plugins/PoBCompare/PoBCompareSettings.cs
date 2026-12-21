@@ -9,7 +9,7 @@ namespace PoBCompare
     /// <summary>Source build and hover preferences for PoB comparisons.</summary>
     public sealed class PoBCompareSettings : IPSettings
     {
-        /// <summary>PoB2 checkout root. An empty path enables automatic discovery.</summary>
+        /// <summary>Last detected or manually selected PoB2 folder. An empty path enables discovery.</summary>
         public string PobPath = string.Empty;
 
         /// <summary>Saved build XML. An empty path selects the newest save.</summary>
