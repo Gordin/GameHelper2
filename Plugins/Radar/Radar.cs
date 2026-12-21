@@ -72,6 +72,7 @@ namespace Radar
 
         private IntPtr walkableMapTexture = IntPtr.Zero;
         private Vector2 walkableMapDimension = Vector2.Zero;
+        private long nextMapTextureAttemptTime;
         private readonly Dictionary<string, Vector2> textHalfSizeCache = new(StringComparer.Ordinal);
         private readonly Dictionary<int, Vector2> poiIndexHalfSizeCache = new();
 
@@ -197,27 +198,16 @@ namespace Radar
             ImGui.TreePop();
             ImGui.Separator();
             ImGui.NewLine();
-            if (ImGui.Checkbox(this.PluginText.Label("settings.draw_area_map", "Draw Area/Zone Map (maphack)", "RadarDrawAreaMap"), ref this.Settings.DrawWalkableMap))
+            if (ImGui.Checkbox(this.PluginText.Label("settings.draw_area_map", "Draw Area/Zone Map (maphack)", "RadarDrawAreaMap"), ref this.Settings.DrawWalkableMap) &&
+                !this.Settings.DrawWalkableMap)
             {
-                if (this.Settings.DrawWalkableMap)
-                {
-                    if (this.walkableMapTexture == IntPtr.Zero)
-                    {
-                        this.ReloadMapTexture();
-                    }
-                }
-                else
-                {
-                    this.RemoveMapTexture();
-                }
+                this.RemoveMapTexture();
             }
 
-            if (ImGui.ColorEdit4(this.PluginText.Label("settings.drawn_map_color", "Drawn Map Color", "RadarDrawnMapColor"), ref this.Settings.WalkableMapColor))
+            if (ImGui.ColorEdit4(this.PluginText.Label("settings.drawn_map_color", "Drawn Map Color", "RadarDrawnMapColor"), ref this.Settings.WalkableMapColor) &&
+                this.walkableMapTexture != IntPtr.Zero)
             {
-                if (this.walkableMapTexture != IntPtr.Zero)
-                {
-                    this.ReloadMapTexture();
-                }
+                this.RemoveMapTexture();
             }
 
             ImGui.Separator();
@@ -545,7 +535,13 @@ namespace Radar
                 content.Draw(this.Settings, this.PluginText);
             }
 
-            if (largeMap.IsVisible && !Core.States.InGameStateObject.GameUi.WorldMapPanel.IsVisible)
+            var drawLargeMap = largeMap.IsVisible && !Core.States.InGameStateObject.GameUi.WorldMapPanel.IsVisible;
+            if (drawLargeMap || miniMap.IsVisible)
+            {
+                this.EnsureMapTexture();
+            }
+
+            if (drawLargeMap)
             {
                 if (this.largeMapDiagonalLength <= 0)
                 {
@@ -672,8 +668,6 @@ namespace Radar
             {
                 this.SwitchReachedPathsToCurrentArea();
             }
-
-            this.GenerateMapTexture();
         }
 
         /// <inheritdoc/>
@@ -2938,7 +2932,6 @@ namespace Radar
             this.Settings.ImportantTgts.TryGetValue(this.currentAreaName, out var defaults);
             this.entityPois = new(defaults);
             this.SwitchReachedPathsToCurrentArea();
-            this.GenerateMapTexture();
             this.LogBossArenaTgtMatches();
         }
 
@@ -3020,26 +3013,31 @@ namespace Radar
             this.largeMapDiagonalLength = baseDiag * map.Size.Y / baseRes.Y;
         }
 
-        private void ReloadMapTexture()
-        {
-            this.RemoveMapTexture();
-            this.GenerateMapTexture();
-        }
-
         private void RemoveMapTexture()
         {
             this.walkableMapTexture = IntPtr.Zero;
             this.walkableMapDimension = Vector2.Zero;
+            this.nextMapTextureAttemptTime = 0;
             Core.Overlay.RemoveImage("walkable_map");
         }
 
-        private void GenerateMapTexture()
+        // AreaChanged can arrive during loading. Build on a drawable frame and retry
+        // missing terrain without clearing paths or waiting for another area change.
+        private void EnsureMapTexture()
         {
-            if (Core.States.GameCurrentState is not (GameStateTypes.InGameState or GameStateTypes.EscapeState))
+            if (!this.Settings.DrawWalkableMap || this.walkableMapTexture != IntPtr.Zero)
             {
                 return;
             }
 
+            var now = Environment.TickCount64;
+            if (now < this.nextMapTextureAttemptTime)
+            {
+                return;
+            }
+
+            var firstAttempt = this.nextMapTextureAttemptTime == 0;
+            this.nextMapTextureAttemptTime = now + 1000;
             var instance = Core.States.InGameStateObject.CurrentAreaInstance;
             var gridHeightData = instance.GridHeightData;
             var mapWalkableData = instance.GridWalkableData;
@@ -3048,7 +3046,12 @@ namespace Radar
             if (bytesPerRow <= 0 || mapWalkableData == null || mapWalkableData.Length == 0 ||
                 gridHeightData == null || gridHeightData.Length == 0)
             {
-                // Diagnostic: log terrain metadata for areas with missing data (e.g. Sekhemas)
+                // Log only once for areas with no terrain (e.g. Sekhemas).
+                if (!firstAttempt)
+                {
+                    return;
+                }
+
                 var meta = instance.TerrainMetadata;
                 Console.WriteLine(
                     $"[Radar] No terrain data for area {instance.AreaHash}. " +
