@@ -23,7 +23,7 @@ namespace GameOffsets.Objects.States.InGameState
         [FieldOffset(0x9E0)] public IntPtr BrequelExchangeWindowPtr;
         [FieldOffset(0x9E8)] public IntPtr LoreweaveExchangeWindowPtr;
         [FieldOffset(0x9F0)] public IntPtr VerisiumSmithingWindowPtr;
-        [FieldOffset(0xB88)] public IntPtr ControllerModeMapParentPtr;
+        [FieldOffset(0xCC8)] public IntPtr ControllerModeMapParentPtr; // Controller GameUi child 2
         [FieldOffset(0xCF0)] public IntPtr GenericItemContainerPtr;
     }
 

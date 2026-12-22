@@ -19,6 +19,7 @@ namespace Radar
     using GameHelper.RemoteEnums;
     using GameHelper.RemoteEnums.Entity;
     using GameHelper.RemoteObjects.Components;
+    using GameHelper.RemoteObjects.UiElement;
     using Entity = GameHelper.RemoteObjects.States.InGameStateObjects.Entity;
     using GameHelper.Utils;
     using GameOffsets.Objects.States.InGameState;
@@ -51,7 +52,6 @@ namespace Radar
         private bool skipOneSettingChange = false;
         private bool isAddNewPOIHeaderOpened = false;
         private ActiveCoroutine? onMove;
-        private ActiveCoroutine? onForegroundChange;
         private ActiveCoroutine? onGameClose;
         private ActiveCoroutine? onAreaChange;
         private IntPtr observedAreaInstanceAddress;
@@ -65,10 +65,6 @@ namespace Radar
         private int tmpTgtSelectionCounter = 0;
         private string tmpTileFilter = string.Empty;
         private bool addTileForAllAreas = false;
-
-        private double miniMapDiagonalLength = 0x00;
-
-        private double largeMapDiagonalLength = 0x00;
 
         private IntPtr walkableMapTexture = IntPtr.Zero;
         private Vector2 walkableMapDimension = Vector2.Zero;
@@ -532,19 +528,16 @@ namespace Radar
                 content.Draw(this.Settings, this.PluginText);
             }
 
-            var drawLargeMap = largeMap.IsVisible && !Core.States.InGameStateObject.GameUi.WorldMapPanel.IsVisible;
-            if (drawLargeMap || miniMap.IsVisible)
+            var drawLargeMap = TryGetMapDiagonal(largeMap, out var largeDiagonal) &&
+                !Core.States.InGameStateObject.GameUi.WorldMapPanel.IsVisible;
+            var drawMiniMap = TryGetMapDiagonal(miniMap, out var miniDiagonal);
+            if (drawLargeMap || drawMiniMap)
             {
                 this.EnsureMapTexture();
             }
 
             if (drawLargeMap)
             {
-                if (this.largeMapDiagonalLength <= 0)
-                {
-                    this.UpdateLargeMapDetails();
-                }
-
                 var largeMapRealCenter = largeMap.Center + largeMap.Shift + largeMap.DefaultShift;
                 // Calibrated biases baked in so LargeMapXOffset/LargeMapYOffset default to 0.
                 const float LargeMapXBias = 0.6f;
@@ -554,7 +547,7 @@ namespace Radar
                 // Scale factor calibrated so LargeMapScaleMultiplier = 1.0 produces correct placement.
                 const float LargeMapScaleBaseline = 0.187812f;
                 var largeMapModifiedZoom = this.Settings.LargeMapScaleMultiplier * largeMap.Zoom * LargeMapScaleBaseline;
-                Helper.DiagonalLength = this.largeMapDiagonalLength;
+                Helper.DiagonalLength = largeDiagonal;
                 Helper.Scale = largeMapModifiedZoom;
                 ImGui.SetNextWindowPos(this.Settings.CullWindowPos);
                 ImGui.SetNextWindowSize(this.Settings.CullWindowSize);
@@ -571,14 +564,9 @@ namespace Radar
                 ImGui.End();
             }
 
-            if (miniMap.IsVisible)
+            if (drawMiniMap)
             {
-                if (this.miniMapDiagonalLength <= 0)
-                {
-                    this.UpdateMiniMapDetails();
-                }
-
-                Helper.DiagonalLength = this.miniMapDiagonalLength;
+                Helper.DiagonalLength = miniDiagonal;
                 // Calibrated baseline baked in so MiniMapZoomMultiplier = 1.0 produces correct placement.
                 const float MiniMapZoomBaseline = 0.748f;
                 Helper.Scale = miniMap.Zoom * this.Settings.MiniMapZoomMultiplier * MiniMapZoomBaseline;
@@ -604,7 +592,7 @@ namespace Radar
                 ImGui.End();
             }
 
-            if (this.Settings.ShowPathWindow && (drawLargeMap || miniMap.IsVisible))
+            if (this.Settings.ShowPathWindow && (drawLargeMap || drawMiniMap))
             {
                 this.DrawPathWindow();
             }
@@ -614,11 +602,9 @@ namespace Radar
         public override void OnDisable()
         {
             this.onMove?.Cancel();
-            this.onForegroundChange?.Cancel();
             this.onGameClose?.Cancel();
             this.onAreaChange?.Cancel();
             this.onMove = null;
-            this.onForegroundChange = null;
             this.onGameClose = null;
             this.onAreaChange = null;
             this.CleanUpRadarPluginCaches();
@@ -665,7 +651,6 @@ namespace Radar
             this.LoadPathHistory();
 
             this.onMove = CoroutineHandler.Start(this.OnMove());
-            this.onForegroundChange = CoroutineHandler.Start(this.OnForegroundChange());
             this.onGameClose = CoroutineHandler.Start(this.OnClose());
             this.onAreaChange = CoroutineHandler.Start(this.ClearCachesAndUpdateAreaInfo());
             if (isGameOpened)
@@ -2946,8 +2931,6 @@ namespace Radar
             while (true)
             {
                 yield return new Wait(GameHelperEvents.OnMoved);
-                this.UpdateMiniMapDetails();
-                this.UpdateLargeMapDetails();
                 if (this.Settings.MakeCullWindowFullScreen)
                 {
                     this.Settings.CullWindowPos = Vector2.Zero;
@@ -2978,33 +2961,25 @@ namespace Radar
             }
         }
 
-        private IEnumerator<Wait> OnForegroundChange()
+        // Input mode can change the minimap's height without a window or focus event.
+        // Use the live viewport and keep the game's vertical scaling on ultrawide screens.
+        private static bool TryGetMapDiagonal(MapUiElement map, out double diagonal)
         {
-            while (true)
+            diagonal = 0;
+            if (!map.IsVisible || !(map.Zoom > 0) || !float.IsFinite(map.Zoom))
             {
-                yield return new Wait(GameHelperEvents.OnForegroundChanged);
-                this.UpdateMiniMapDetails();
-                this.UpdateLargeMapDetails();
+                return false;
             }
-        }
 
-        private void UpdateMiniMapDetails()
-        {
-            // Scale the base-resolution diagonal with the window height so that
-            // the world-to-pixel ratio tracks the game's own vertical scaling.
-            // Changing only the window width does not affect the map scale.
-            var map = Core.States.InGameStateObject.GameUi.MiniMap;
-            var baseRes = GameOffsets.Objects.UiElement.UiElementBaseFuncs.BaseResolution;
-            var baseDiag = Math.Sqrt((baseRes.X * baseRes.X) + (baseRes.Y * baseRes.Y));
-            this.miniMapDiagonalLength = baseDiag * map.Size.Y / baseRes.Y;
-        }
+            var size = map.Size;
+            if (!(size.X > 0 && size.Y > 0) || !float.IsFinite(size.X) || !float.IsFinite(size.Y))
+            {
+                return false;
+            }
 
-        private void UpdateLargeMapDetails()
-        {
-            var map = Core.States.InGameStateObject.GameUi.LargeMap;
             var baseRes = GameOffsets.Objects.UiElement.UiElementBaseFuncs.BaseResolution;
-            var baseDiag = Math.Sqrt((baseRes.X * baseRes.X) + (baseRes.Y * baseRes.Y));
-            this.largeMapDiagonalLength = baseDiag * map.Size.Y / baseRes.Y;
+            diagonal = Math.Sqrt((baseRes.X * baseRes.X) + (baseRes.Y * baseRes.Y)) * size.Y / baseRes.Y;
+            return true;
         }
 
         private void RemoveMapTexture()
