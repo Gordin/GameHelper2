@@ -56,10 +56,8 @@ namespace LootValue
 
         private const string ScoutApiBaseUrl = "https://api.poe2scout.com/poe2";
 
-        // Bump whenever the cache shape or how the art->name index is built changes, so caches written
-        // by an older plugin version are discarded instead of trusted. (v2: art index now built from
-        // both poe.ninja + poe2scout icons.)
-        private const int CacheSchemaVersion = 2;
+        // v2 could use a Greater or Perfect Exalted Orb as the base currency.
+        private const int CacheSchemaVersion = 3;
 
         private static readonly string[] ScoutCurrencyCategories =
         {
@@ -75,7 +73,7 @@ namespace LootValue
 
         private static readonly string[] NinjaExchangeTypes =
         {
-            "Ritual", "Currency", "Runes", "Idols", "Essences", "Fragments", "Abyss", "Breach",
+            "Currency", "Ritual", "Runes", "Idols", "Essences", "Fragments", "Abyss", "Breach",
             "Delirium", "Expedition", "Ultimatum", "UncutGems",
         };
 
@@ -720,14 +718,12 @@ namespace LootValue
                     // Scout unique prices are often too low; merge poe.ninja stash uniques as a
                     // floor/ceiling check. This optional merge does not affect Scout's health.
                     var mergeHealth = new ProviderFetchState();
-                    rates = await FetchNinjaStashOverviewsAsync(
-                        flat, pathNames, rates.DivChaos, rates.ExChaos, mergeHealth).ConfigureAwait(false);
+                    await FetchNinjaStashOverviewsAsync(flat, pathNames, rates, mergeHealth).ConfigureAwait(false);
                 }
             }
             else
             {
-                rates = await FetchFromNinjaAsync(
-                    flat, pathNames, divChaos, exChaos, health).ConfigureAwait(false);
+                rates = await FetchFromNinjaAsync(flat, pathNames, health).ConfigureAwait(false);
             }
 
             var success = !health.FailedRepeatedly &&
@@ -752,18 +748,6 @@ namespace LootValue
             public RatePair Rates { get; }
 
             public bool Success { get; }
-        }
-
-        private readonly struct RatePair
-        {
-            public RatePair(double divChaos, double exChaos)
-            {
-                DivChaos = divChaos;
-                ExChaos = exChaos;
-            }
-
-            public double DivChaos { get; }
-            public double ExChaos { get; }
         }
 
         private static async Task<RatePair> FetchFromScoutAsync(
@@ -848,19 +832,7 @@ namespace LootValue
                 if (json == null) return new RatePair(divChaos, exChaos);
                 var items = (ParseScoutResponse(json) as JObject)?["Items"] as JArray;
                 if (items != null)
-                {
-                    foreach (var item in items)
-                    {
-                        var text = item["Text"]?.ToString();
-                        var price = item["CurrentPrice"]?.Value<double?>() ?? 0;
-                        if (string.IsNullOrEmpty(text) || price <= 0) continue;
-
-                        if (text.Contains("Divine Orb", StringComparison.OrdinalIgnoreCase))
-                            divChaos = price;
-                        if (text.Contains("Exalted Orb", StringComparison.OrdinalIgnoreCase))
-                            exChaos = price;
-                    }
-                }
+                    return new RatePair(divChaos, exChaos).WithScoutPrices(items);
             }
             catch { }
 
@@ -1072,29 +1044,29 @@ namespace LootValue
         private static async Task<RatePair> FetchFromNinjaAsync(
             Dictionary<string, double> flat,
             Dictionary<string, string> pathNames,
-            double divChaos,
-            double exChaos,
             ProviderFetchState health)
         {
             var leagueParam = Uri.EscapeDataString(configuredLeague).Replace("%20", "+");
+            RatePair? rates = null;
 
+            // Prefer Currency, then the first usable exchange response. Keep the same
+            // conversion for the entire snapshot, including stash prices.
             foreach (var type in NinjaExchangeTypes)
             {
                 var url = $"https://poe.ninja/poe2/api/economy/exchange/current/overview?league={leagueParam}&type={type}";
-                var rates = await FetchNinjaExchangeApi(url, flat, pathNames, divChaos, exChaos, health).ConfigureAwait(false);
-                divChaos = rates.DivChaos;
-                exChaos = rates.ExChaos;
-                if (health.FailedRepeatedly) return rates;
+                rates = await FetchNinjaExchangeApi(url, flat, pathNames, rates, health).ConfigureAwait(false);
+                if (health.FailedRepeatedly) return default;
             }
 
-            return await FetchNinjaStashOverviewsAsync(flat, pathNames, divChaos, exChaos, health).ConfigureAwait(false);
+            if (rates == null) return default;
+            await FetchNinjaStashOverviewsAsync(flat, pathNames, rates.Value, health).ConfigureAwait(false);
+            return rates.Value;
         }
 
-        private static async Task<RatePair> FetchNinjaStashOverviewsAsync(
+        private static async Task FetchNinjaStashOverviewsAsync(
             Dictionary<string, double> flat,
             Dictionary<string, string> pathNames,
-            double divChaos,
-            double exChaos,
+            RatePair rates,
             ProviderFetchState health)
         {
             var leagueParam = Uri.EscapeDataString(configuredLeague).Replace("%20", "+");
@@ -1102,34 +1074,28 @@ namespace LootValue
             foreach (var type in NinjaStashTypes)
             {
                 var url = $"https://poe.ninja/poe2/api/economy/stash/current/item/overview?league={leagueParam}&type={type}";
-                exChaos = await FetchNinjaStashApi(url, flat, pathNames, divChaos, exChaos, health).ConfigureAwait(false);
+                await FetchNinjaStashApi(url, flat, pathNames, rates, health).ConfigureAwait(false);
                 if (health.FailedRepeatedly) break;
             }
-
-            return new RatePair(divChaos, exChaos);
         }
 
-        private static async Task<RatePair> FetchNinjaExchangeApi(
+        private static async Task<RatePair?> FetchNinjaExchangeApi(
             string url,
             Dictionary<string, double> flat,
             Dictionary<string, string> pathNames,
-            double divChaos,
-            double exChaos,
+            RatePair? rates,
             ProviderFetchState health)
         {
             try
             {
                 var response = await TryGetStringAsync(url, health).ConfigureAwait(false);
-                if (response == null) return new RatePair(divChaos, exChaos);
+                if (response == null) return rates;
                 var data = JObject.Parse(response);
 
-                var primaryCurrency = data["core"]?["primary"]?.ToString() ?? "divine";
-                var rateToken = data["core"]?["rates"]?["exalted"];
-                if (rateToken != null)
-                {
-                    var r = rateToken.Value<double>();
-                    if (r > 0) DivineToExaltedRate = r;
-                }
+                rates ??= RatePair.FromNinja(data["core"]);
+                if (rates == null) return null;
+                var primaryCurrency = data["core"]?["primary"]?.ToString();
+                if (primaryCurrency == null) return rates;
 
                 var idToName = new Dictionary<string, string>();
                 var idToIcon = new Dictionary<string, string>();
@@ -1154,47 +1120,35 @@ namespace LootValue
                         if (id == null || !idToName.TryGetValue(id, out var name)) continue;
 
                         var pval = line["primaryValue"]?.Value<double>() ?? 0.0;
-                        if (pval <= 0) continue;
+                        var chaos = rates.Value.ExchangePrice(id, pval, primaryCurrency);
+                        if (chaos <= 0) continue;
 
-                        var chaos = PrimaryValueToChaos(pval, primaryCurrency, divChaos, exChaos);
                         AddFlatPrice(flat, name, chaos);
                         if (idToIcon.TryGetValue(id, out var iconUrl))
                             IndexPathName(pathNames, ExtractIconBasename(iconUrl), name);
-
-                        if (name.Contains("Divine", StringComparison.OrdinalIgnoreCase))
-                            divChaos = chaos;
-                        if (name.Contains("Exalted", StringComparison.OrdinalIgnoreCase))
-                            exChaos = chaos;
                     }
                 }
             }
             catch { }
 
-            return new RatePair(divChaos, exChaos);
+            return rates;
         }
 
-        private static async Task<double> FetchNinjaStashApi(
+        private static async Task FetchNinjaStashApi(
             string url,
             Dictionary<string, double> flat,
             Dictionary<string, string> pathNames,
-            double divChaos,
-            double exChaos,
+            RatePair rates,
             ProviderFetchState health)
         {
             try
             {
                 var response = await TryGetStringAsync(url, health).ConfigureAwait(false);
-                if (response == null) return exChaos;
+                if (response == null) return;
                 var data = JObject.Parse(response);
 
-                var primaryCurrency = data["core"]?["primary"]?.ToString() ?? "exalted";
-                var rateToken = data["core"]?["rates"]?["exalted"];
-                if (rateToken != null)
-                {
-                    var r = rateToken.Value<double>();
-                    if (r > 0) DivineToExaltedRate = r;
-                }
-
+                var primaryCurrency = data["core"]?["primary"]?.ToString();
+                if (primaryCurrency == null) return;
                 if (data["lines"] is JArray lines)
                 {
                     foreach (var line in lines)
@@ -1202,9 +1156,9 @@ namespace LootValue
                         var name = line["name"]?.ToString();
                         var baseType = line["baseType"]?.ToString() ?? string.Empty;
                         var pval = line["primaryValue"]?.Value<double>() ?? 0.0;
-                        if (string.IsNullOrEmpty(name) || pval <= 0) continue;
+                        var chaos = rates.ToChaos(pval, primaryCurrency);
+                        if (string.IsNullOrEmpty(name) || chaos <= 0) continue;
 
-                        var chaos = PrimaryValueToChaos(pval, primaryCurrency, divChaos, exChaos);
                         var cacheKey = BuildStashCacheKey(name, baseType);
                         AddFlatPrice(flat, cacheKey, chaos);
                         var icon = line["icon"]?.ToString() ?? line["image"]?.ToString();
@@ -1213,16 +1167,6 @@ namespace LootValue
                 }
             }
             catch { }
-
-            return exChaos;
-        }
-
-        private static double PrimaryValueToChaos(double value, string primaryCurrency, double divChaos, double exChaos)
-        {
-            if (primaryCurrency.Equals("divine", StringComparison.OrdinalIgnoreCase))
-                return value * (divChaos > 0 ? divChaos : 1.0);
-
-            return value * (exChaos > 0 ? exChaos : 0.1);
         }
 
         private static string BuildStashCacheKey(string name, string baseType)
