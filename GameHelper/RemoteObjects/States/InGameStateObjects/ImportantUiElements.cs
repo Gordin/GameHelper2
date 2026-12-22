@@ -514,7 +514,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
             var data1 = reader.ReadMemory<ImportantUiElementsOffsets>(Core.GHSettings.IsTaiwanClient ? this.Address - 0x08 : this.Address);
             if (Core.GHSettings.EnableControllerMode)
             {
-                this.UpdateMapAddresses(ResolveChildAddress(this.Address, [6]));
+                this.UpdateControllerMapAddresses(data1.ControllerModeMapParentPtr);
                 this.UpdateWorldMapPanelAddresses(ResolveChildAddress(this.Address, [23]), ResolveChildAddress(this.Address, [26]));
                 if (this.IsCoopMode())
                 {
@@ -554,6 +554,55 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
         {
             this.LargeMap.Address = ResolveChildAddress(mapParent, [0]);
             this.MiniMap.Address = ResolveChildAddress(mapParent, [1]);
+        }
+
+        private void UpdateControllerMapAddresses(IntPtr mapParent)
+        {
+            // The first controller child is HUD chrome. The large map and minimap
+            // follow it and swap visibility, so resolve both even while one is hidden.
+            if (!TryReadMaps(mapParent, 1, out var large, out var mini) &&
+                !TryReadMaps(ResolveChildAddress(this.Address, [2]), 1, out large, out mini))
+            {
+                // Older layouts used the shared map paths. Never publish a partial pair.
+                TryReadMaps(ResolveChildAddress(this.Address, [6]), 0, out large, out mini);
+            }
+
+            this.LargeMap.Address = large;
+            this.MiniMap.Address = mini;
+        }
+
+        private static bool TryReadMaps(IntPtr parent, int first, out IntPtr large, out IntPtr mini)
+        {
+            large = mini = IntPtr.Zero;
+            var reader = Core.Process.Handle;
+            if (parent == IntPtr.Zero ||
+                !reader.TryReadMemory<UiElementBaseOffset>(parent, out var ui) || ui.Self != parent ||
+                ui.ChildrensPtr.First == IntPtr.Zero || ui.ChildrensPtr.Last > ui.ChildrensPtr.End ||
+                ui.ChildrensPtr.TotalElements(IntPtr.Size) < first + 2 ||
+                !reader.TryReadMemory<StdTuple2D<IntPtr>>(ui.ChildrensPtr.First + first * IntPtr.Size, out var pair) ||
+                pair.X == pair.Y || !IsMap(pair.X, out _) || !IsMap(pair.Y, out var minimap))
+            {
+                return false;
+            }
+
+            // Only the minimap has a native rectangle. The large map stores its center.
+            var size = minimap.UiElementBase.UnscaledSize;
+            if (!(size.X > 0 && size.Y > 0 && float.IsFinite(size.X) && float.IsFinite(size.Y)))
+            {
+                return false;
+            }
+
+            large = pair.X;
+            mini = pair.Y;
+            return true;
+
+            bool IsMap(IntPtr address, out MapUiElementOffset map)
+            {
+                map = default;
+                return address != IntPtr.Zero && reader.TryReadMemory(address, out map) &&
+                    map.UiElementBase.Self == address && map.UiElementBase.ParentPtr == parent &&
+                    map.Zoom > 0 && float.IsFinite(map.Zoom);
+            }
         }
 
         private void UpdateWorldMapPanelAddresses(IntPtr worldMapParent, IntPtr atlasSkillsParent)
