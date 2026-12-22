@@ -362,6 +362,24 @@ namespace LootValue
             }
         }
 
+        public static double GetChaosPerExalted()
+        {
+            lock (Gate)
+            {
+                return chaosPerExalted;
+            }
+        }
+
+        public static bool IsUniqueListingName(string? name)
+        {
+            if (string.IsNullOrWhiteSpace(name)) return false;
+            lock (Gate)
+            {
+                var key = NormalizeKey(name);
+                return key.Length > 0 && uniqueListingsByName.ContainsKey(key) && !flatPricesChaos.ContainsKey(key);
+            }
+        }
+
         public static (double Value, string Currency) GetDisplayPrice(PoeNinjaPrice price, int displayCurrency)
         {
             if (price == null) return (0, "divine");
@@ -692,7 +710,10 @@ namespace LootValue
 
                 SaveCacheToDisk();
             }
-            catch { }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[LootValue] FetchPricesAsync failed: {ex.Message}");
+            }
             finally
             {
                 isFailingOver = false;
@@ -1161,9 +1182,9 @@ namespace LootValue
                         if (idToIcon.TryGetValue(id, out var iconUrl))
                             IndexPathName(pathNames, ExtractIconBasename(iconUrl), name);
 
-                        if (name.Contains("Divine", StringComparison.OrdinalIgnoreCase))
+                        if (name.Equals("Divine Orb", StringComparison.OrdinalIgnoreCase))
                             divChaos = chaos;
-                        if (name.Contains("Exalted", StringComparison.OrdinalIgnoreCase))
+                        if (name.Equals("Exalted Orb", StringComparison.OrdinalIgnoreCase))
                             exChaos = chaos;
                     }
                 }
@@ -1328,7 +1349,10 @@ namespace LootValue
 
                 File.WriteAllText(cacheFilePath, JsonConvert.SerializeObject(snapshot, Formatting.Indented));
             }
-            catch { }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[LootValue] SaveCacheToDisk failed: {ex.Message}");
+            }
         }
     }
 }

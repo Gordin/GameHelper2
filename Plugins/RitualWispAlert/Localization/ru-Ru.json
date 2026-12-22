@@ -1,0 +1,12 @@
+{
+  "plugin.description": "Рисует круг радиуса вокруг активных огоньков Ритуала и меняет его цвет, когда игрок входит в зону действия.",
+  "settings.enable_overlay": "Рисовать круг радиуса огоньков Ритуала",
+  "settings.hide_unfocused_or_paused": "Скрывать, когда игра не в фокусе или на паузе",
+  "settings.inside_color": "Цвет внутри радиуса",
+  "settings.offset_x": "Смещение центра по X",
+  "settings.offset_y": "Смещение центра по Y",
+  "settings.offset_z": "Смещение по высоте",
+  "settings.outside_color": "Цвет вне радиуса",
+  "settings.radius": "Радиус круга (метры)",
+  "settings.thickness": "Толщина круга"
+}

@@ -6,11 +6,13 @@ namespace LootValue
 {
     using System;
     using System.Collections.Generic;
+    using System.Diagnostics;
     using System.Globalization;
     using System.IO;
     using System.Linq;
     using System.Numerics;
     using System.Reflection;
+    using System.Runtime.InteropServices;
     using System.Text.RegularExpressions;
     using GameHelper;
     using GameHelper.Plugin;
@@ -64,15 +66,39 @@ namespace LootValue
         private SlotScanReport leftSlotReport = new(IntPtr.Zero);
         private SlotScanReport rightSlotReport = new(IntPtr.Zero);
         private SlotScanReport ritualSlotReport = new(IntPtr.Zero);
+        private SlotScanReport chestSlotReport = new(IntPtr.Zero);
         private List<SlotInfo> cachedLeftSlots = new();
         private List<SlotInfo> cachedRightSlots = new();
         private List<SlotInfo> cachedRitualSlots = new();
+        private List<SlotInfo> cachedChestSlots = new();
         private IntPtr cachedLeftPanelAddress;
         private IntPtr cachedRightPanelAddress;
         private IntPtr cachedRitualGridAddress;
+        private IntPtr cachedChestGridAddress;
         private DateTime nextSlotScanUtc = DateTime.MinValue;
         private readonly List<ExchangePriceLabel> cachedExchangeLabels = new();
         private DateTime nextExchangeScanUtc = DateTime.MinValue;
+
+        // Runeshape overlay & standalone window state (ported conceptually from NinjaPricer)
+        private readonly List<RuneshapeRow> cachedRuneshapeRows = new();
+        private readonly List<string> diagRuneshapeLines = new();
+        private string diagRuneshapeStatus = "not scanned";
+        private IntPtr cachedRuneshapePanelAddress;
+        private DateTime nextRuneshapeScanUtc = DateTime.MinValue;
+        private Vector2 lastRuneshapeWinPos;
+        private Vector2 lastRuneshapeWinSize;
+        private bool wasRuneshapeToggleDown;
+
+        private bool isCapturingHoldHotkey;
+        private bool isCapturingRuneshapeHotkey;
+        private readonly PerfMetric perfGround = new();
+        private readonly PerfMetric perfTags = new();
+        private readonly PerfMetric perfSlots = new();
+        private readonly PerfMetric perfExchange = new();
+        private readonly PerfMetric perfRuneshape = new();
+
+        [DllImport("user32.dll")]
+        private static extern short GetAsyncKeyState(int vKey);
 
         private string SettingPathname => Path.Join(this.DllDirectory, "config", "settings.txt");
 
@@ -103,8 +129,40 @@ namespace LootValue
                 this.SaveSettings();
             }
 
+            this.LoadExternalRuItemNames();
             PoeNinjaPriceFetcher.Configure(this.Settings.PriceSource, this.Settings.League ?? string.Empty, this.Settings.RefreshIntervalMin);
             PoeNinjaPriceFetcher.Initialize(this.DllDirectory);
+        }
+
+        private void LoadExternalRuItemNames()
+        {
+            foreach (var candidate in new[]
+            {
+                Path.Join(this.DllDirectory, "ru-RU-items.json"),
+                Path.Join(this.DllDirectory, "lang", "ru-RU-items.json"),
+            })
+            {
+                if (!File.Exists(candidate)) continue;
+                try
+                {
+                    var map = JsonConvert.DeserializeObject<Dictionary<string, string>>(File.ReadAllText(candidate));
+                    if (map == null) continue;
+                    foreach (var (ru, en) in map)
+                    {
+                        if (!string.IsNullOrWhiteSpace(ru) && !string.IsNullOrWhiteSpace(en))
+                        {
+                            RuToEnRewardNames[ru.Trim()] = en.Trim();
+                        }
+                    }
+
+                    Console.WriteLine($"[LootValue] Loaded {map.Count} item translations from {Path.GetFileName(candidate)}.");
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"[LootValue] Failed to load {candidate}: {ex.Message}");
+                }
+            }
         }
 
         private bool TryMigrateLeagueDefault()
@@ -174,12 +232,21 @@ namespace LootValue
             this.cachedLeftSlots.Clear();
             this.cachedRightSlots.Clear();
             this.cachedRitualSlots.Clear();
+            this.cachedChestSlots.Clear();
             this.cachedLeftPanelAddress = IntPtr.Zero;
             this.cachedRightPanelAddress = IntPtr.Zero;
             this.cachedRitualGridAddress = IntPtr.Zero;
+            this.cachedChestGridAddress = IntPtr.Zero;
             this.nextSlotScanUtc = DateTime.MinValue;
             this.cachedExchangeLabels.Clear();
             this.nextExchangeScanUtc = DateTime.MinValue;
+            this.cachedRuneshapeRows.Clear();
+            this.diagRuneshapeLines.Clear();
+            this.diagRuneshapeStatus = "disabled";
+            this.cachedRuneshapePanelAddress = IntPtr.Zero;
+            this.nextRuneshapeScanUtc = DateTime.MinValue;
+            this.isCapturingHoldHotkey = false;
+            this.isCapturingRuneshapeHotkey = false;
         }
 
         /// <inheritdoc/>
@@ -205,6 +272,9 @@ namespace LootValue
             ImGui.Checkbox(this.PluginText.Label("settings.show_inventory_overlay", "Show value over inventory items", "LootValueShowInventoryOverlay"), ref this.Settings.ShowInventoryOverlay);
             ImGui.Checkbox(this.PluginText.Label("settings.show_ritual_overlay", "Show value over Ritual rewards", "LootValueShowRitualOverlay"), ref this.Settings.ShowRitualOverlay);
             ImGui.Checkbox(this.PluginText.Label("settings.show_currency_exchange_overlay", "Show owned-stack values in Currency Exchange", "LootValueShowCurrencyExchangeOverlay"), ref this.Settings.ShowCurrencyExchangeOverlay);
+            ImGui.Checkbox(this.PluginText.Label("settings.show_reward_chest_overlay", "Show value over Reward Chests (GenericItemContainer)", "LootValueShowRewardChestOverlay"), ref this.Settings.ShowRewardChestOverlay);
+            ImGui.Checkbox(this.PluginText.Label("settings.show_runeshape_overlay", "Show value over Runeshape Combinations panel", "LootValueShowRuneshapeOverlay"), ref this.Settings.ShowRuneshapeOverlay);
+            ImGui.Checkbox(this.PluginText.Label("settings.show_runeshape_window", "Show standalone Runeshape window", "LootValueShowRuneshapeWindow"), ref this.Settings.ShowRuneshapeWindow);
             ImGui.Checkbox(this.PluginText.Label("settings.hide_when_game_unfocused", "Hide values when game is not focused", "LootValueHideWhenGameUnfocused"), ref this.Settings.HideWhenGameInBackground);
             ImGui.Checkbox(this.PluginText.Label("settings.hide_slot_prices_on_hover", "Hide item-panel values while hovering an item", "LootValueHideSlotPricesOnHover"), ref this.Settings.HideSlotPricesOnHover);
             ImGui.Checkbox(this.PluginText.Label("settings.reveal_unidentified_uniques", "Reveal unidentified uniques (by art)", "LootValueRevealUnidentifiedUniques"), ref this.Settings.RevealUnidentifiedUniques);
@@ -219,12 +289,51 @@ namespace LootValue
             ImGui.SameLine();
             if (ImGui.RadioButton(this.PluginText.Label("currency.divine", "Divine", "LootValueCurrencyDivine"), this.Settings.DisplayCurrency == 0)) this.Settings.DisplayCurrency = 0;
 
+            ImGui.Checkbox(this.PluginText.Label("settings.hide_self_currency", "Hide price of the selected base currency", "LootValueHideSelfCurrency"), ref this.Settings.HideSelectedCurrencySelfPrice);
+            ImGui.Checkbox(this.PluginText.Label("settings.use_tiered_colors", "Tiered price colors (gold >= 1 div, white >= 0.1 div, gray)", "LootValueUseTieredColors"), ref this.Settings.UseTieredPriceColors);
             ImGui.SliderFloat(this.PluginText.Label("settings.min_value_to_show", "Min value to show (ex)", "LootValueMinValueToShow"), ref this.Settings.MinValueEx, 0f, 50f, "%.2f");
+            if (this.Settings.DisplayCurrency == 0)
+            {
+                ImGui.SliderFloat(this.PluginText.Label("settings.min_value_divine", "Min value in Divine (0 = use ex floor)", "LootValueMinValueDivine"), ref this.Settings.MinValueDivine, 0f, 10f, "%.2f");
+            }
+            else if (this.Settings.DisplayCurrency == 2)
+            {
+                ImGui.SliderFloat(this.PluginText.Label("settings.min_value_chaos", "Min value in Chaos (0 = use ex floor)", "LootValueMinValueChaos"), ref this.Settings.MinValueChaos, 0f, 100f, "%.1f");
+            }
+
             ImGui.SliderFloat(this.PluginText.Label("settings.highlight_from", "Highlight from (ex)", "LootValueHighlightFrom"), ref this.Settings.HighlightMinEx, 0f, 200f, "%.1f");
             ImGui.SliderFloat(this.PluginText.Label("settings.font_size", "Font size", "LootValueFontSize"), ref this.Settings.FontSize, 8f, 48f, "%.0f");
             ImGui.SliderFloat(this.PluginText.Label("settings.highlight_font_size", "Highlight font size", "LootValueHighlightFontSize"), ref this.Settings.HighlightFontSize, 8f, 64f, "%.0f");
             ImGui.Checkbox(this.PluginText.Label("settings.highlight_bold", "Highlight bold", "LootValueHighlightBold"), ref this.Settings.HighlightBold);
             ImGui.SliderFloat(this.PluginText.Label("settings.vertical_offset", "Vertical offset", "LootValueVerticalOffset"), ref this.Settings.OffsetY, -50f, 50f);
+
+            var groundPosIndex = (int)this.Settings.GroundPricePosition;
+            var groundPosLabels = new[]
+            {
+                this.PluginText.T("position.right", "Right"),
+                this.PluginText.T("position.left", "Left"),
+                this.PluginText.T("position.top", "Top"),
+                this.PluginText.T("position.bottom", "Bottom"),
+            };
+            if (ImGui.Combo(this.PluginText.Label("settings.ground_price_position", "Ground price position", "LootValueGroundPricePosition"), ref groundPosIndex, groundPosLabels, groundPosLabels.Length))
+            {
+                this.Settings.GroundPricePosition = (GroundPricePosition)groundPosIndex;
+            }
+
+            var slotPosIndex = (int)this.Settings.SlotPricePosition;
+            var slotPosLabels = new[]
+            {
+                this.PluginText.T("position.bottom_left", "Bottom Left"),
+                this.PluginText.T("position.bottom_right", "Bottom Right"),
+                this.PluginText.T("position.top_left", "Top Left"),
+                this.PluginText.T("position.top_right", "Top Right"),
+            };
+            if (ImGui.Combo(this.PluginText.Label("settings.slot_price_position", "Slot price position", "LootValueSlotPricePosition"), ref slotPosIndex, slotPosLabels, slotPosLabels.Length))
+            {
+                this.Settings.SlotPricePosition = (SlotPricePosition)slotPosIndex;
+            }
+
+            ImGui.Checkbox(this.PluginText.Label("settings.adaptive_slot_font", "Adaptive slot font size", "LootValueAdaptiveSlotFont"), ref this.Settings.AdaptiveSlotFontSize);
             ImGui.SliderFloat(this.PluginText.Label("settings.slot_font_scale", "Stash/inventory font scale", "LootValueSlotFontScale"), ref this.Settings.SlotFontScale, 0.5f, 2f, "%.2f");
             ImGui.SliderFloat(this.PluginText.Label("settings.slot_horizontal_offset", "Stash/inventory horizontal offset", "LootValueSlotOffsetX"), ref this.Settings.SlotOffsetX, -50f, 50f);
             ImGui.SliderFloat(this.PluginText.Label("settings.slot_vertical_offset", "Stash/inventory vertical offset", "LootValueSlotOffsetY"), ref this.Settings.SlotOffsetY, -50f, 50f);
@@ -241,6 +350,38 @@ namespace LootValue
 
             ImGui.ColorEdit4(this.PluginText.Label("settings.text_color", "Text color", "LootValueTextColor"), ref this.Settings.TextColor);
             ImGui.ColorEdit4(this.PluginText.Label("settings.highlight_color", "Highlight color", "LootValueHighlightColor"), ref this.Settings.HighlightColor);
+
+            if (ImGui.CollapsingHeader(this.PluginText.Label("section.runeshape_and_chests", "Runeshape & Reward Chests", "LootValueRuneshapeAndChests")))
+            {
+                ImGui.InputText(this.PluginText.Label("settings.reward_chest_ui_path", "Reward chest UI path (optional, e.g. 80,13)", "LootValueRewardChestUiPath"), ref this.Settings.RewardChestUiPath, 128);
+                ImGui.InputText(this.PluginText.Label("settings.runeshape_ui_path", "Runeshape UI path (optional)", "LootValueRuneshapeUiPath"), ref this.Settings.RuneshapeUiPath, 128);
+                ImGui.InputText(this.PluginText.Label("settings.runeshape_keywords", "Runeshape title keywords", "LootValueRuneshapeKeywords"), ref this.Settings.RuneshapeTitleKeywords, 256);
+                var rsPosIndex = (int)this.Settings.RuneshapePricePosition;
+                var rsPosLabels = new[]
+                {
+                    this.PluginText.T("position.right", "Right"),
+                    this.PluginText.T("position.left", "Left"),
+                    this.PluginText.T("position.top", "Top"),
+                    this.PluginText.T("position.bottom", "Bottom"),
+                };
+                if (ImGui.Combo(this.PluginText.Label("settings.runeshape_price_position", "Runeshape price position", "LootValueRuneshapePricePosition"), ref rsPosIndex, rsPosLabels, rsPosLabels.Length))
+                {
+                    this.Settings.RuneshapePricePosition = (GroundPricePosition)rsPosIndex;
+                }
+
+                ImGui.SliderFloat(this.PluginText.Label("settings.runeshape_offset_x", "Runeshape horizontal offset", "LootValueRuneshapeOffsetX"), ref this.Settings.RuneshapeOffsetX, -200f, 200f, "%.0f");
+                ImGui.SliderFloat(this.PluginText.Label("settings.runeshape_offset_y", "Runeshape vertical offset", "LootValueRuneshapeOffsetY"), ref this.Settings.RuneshapeOffsetY, -100f, 100f, "%.0f");
+                ImGui.Checkbox(this.PluginText.Label("settings.runeshape_hide_on_hover", "Hide Runeshape window on hover", "LootValueRuneshapeHideOnHover"), ref this.Settings.RuneshapeWindowHideOnHover);
+                ImGui.SliderFloat(this.PluginText.Label("settings.runeshape_win_alpha", "Runeshape window opacity", "LootValueRuneshapeWinAlpha"), ref this.Settings.RuneshapeWindowAlpha, 0.1f, 1.0f, "%.2f");
+                ImGui.Checkbox(this.PluginText.Label("settings.runeshape_show_color", "Show color marker", "LootValueRuneshapeShowColor"), ref this.Settings.RuneshapeShowColorMarker);
+                ImGui.Checkbox(this.PluginText.Label("settings.runeshape_show_best", "Show best reward header", "LootValueRuneshapeShowBest"), ref this.Settings.RuneshapeShowBestReward);
+                ImGui.Checkbox(this.PluginText.Label("settings.runeshape_show_qty", "Show reward quantity", "LootValueRuneshapeShowQty"), ref this.Settings.RuneshapeShowRewardQty);
+                ImGui.Checkbox(this.PluginText.Label("settings.runeshape_show_price", "Show reward price", "LootValueRuneshapeShowPrice"), ref this.Settings.RuneshapeShowRewardPrice);
+            }
+
+            ImGui.Separator();
+            ImGui.Text(this.PluginText.T("section.hotkeys", "Hotkeys"));
+            this.DrawHoldHotkeySettings();
 
             ImGui.Separator();
             ImGui.Text(this.PluginText.T("section.price_source", "Price source"));
@@ -286,8 +427,197 @@ namespace LootValue
             {
                 var mins = Math.Max(0, (int)(DateTime.UtcNow - PoeNinjaPriceFetcher.LastFetchUtc).TotalMinutes);
                 ImGui.TextColored(new Vector4(0.5f, 0.8f, 0.5f, 1f), this.PluginText.F("status.loaded_items", "{0} items | {1} min ago", PoeNinjaPriceFetcher.LoadedItemCount, mins));
+                var divChaos = PoeNinjaPriceFetcher.GetChaosPerDivine();
+                var exChaos = PoeNinjaPriceFetcher.GetChaosPerExalted();
+                var divEx = exChaos > 0 ? divChaos / exChaos : PoeNinjaPriceFetcher.DivineToExaltedRate;
+                ImGui.TextDisabled(this.PluginText.F("status.rates", "1 Divine = {0:0.#} c | 1 Exalted = {1:0.###} c | 1 Divine = {2:0.#} ex", divChaos, exChaos, divEx));
             }
         }
+
+        private void DrawHoldHotkeySettings()
+        {
+            if (this.isCapturingHoldHotkey)
+            {
+                this.PollHotkeyCapture();
+            }
+
+            var keyLabel = this.isCapturingHoldHotkey
+                ? this.PluginText.T("button.press_key", "Press a key...")
+                : FormatVirtualKey(this.Settings.HoldHotkeyVk, this.PluginText.T("hotkey.none", "None"));
+            if (ImGui.Button($"{keyLabel}##LootValueHoldHotkey", new Vector2(180f, 0f)))
+            {
+                this.isCapturingHoldHotkey = !this.isCapturingHoldHotkey;
+            }
+
+            ImGui.SameLine();
+            ImGui.TextUnformatted(this.PluginText.T("settings.hold_hotkey", "Hold hotkey"));
+            if (this.Settings.HoldHotkeyVk != 0)
+            {
+                ImGui.SameLine();
+                if (ImGui.Button(this.PluginText.Label("button.clear_hotkey", "Clear", "LootValueClearHoldHotkey")))
+                {
+                    this.Settings.HoldHotkeyVk = 0;
+                    this.isCapturingHoldHotkey = false;
+                }
+            }
+
+            var modeIndex = (int)this.Settings.HoldHotkeyMode;
+            var modeLabels = new[]
+            {
+                this.PluginText.T("hotkey.mode.hide_while_held", "Hide while held"),
+                this.PluginText.T("hotkey.mode.show_while_held", "Show only while held"),
+            };
+            if (ImGui.Combo(this.PluginText.Label("settings.hold_hotkey_mode", "Hold hotkey mode", "LootValueHoldHotkeyMode"), ref modeIndex, modeLabels, modeLabels.Length))
+            {
+                this.Settings.HoldHotkeyMode = (HoldHotkeyMode)modeIndex;
+            }
+
+            ImGui.Spacing();
+            if (this.isCapturingRuneshapeHotkey)
+            {
+                if (this.TryPollKeyCapture(out var capturedVk))
+                {
+                    if (capturedVk != 0) this.Settings.RuneshapeWindowToggleHotkeyVk = capturedVk;
+                    this.isCapturingRuneshapeHotkey = false;
+                }
+            }
+
+            var rsKeyLabel = this.isCapturingRuneshapeHotkey
+                ? this.PluginText.T("button.press_key", "Press a key...")
+                : FormatVirtualKey(this.Settings.RuneshapeWindowToggleHotkeyVk, this.PluginText.T("hotkey.none", "None"));
+            if (ImGui.Button($"{rsKeyLabel}##LootValueRuneshapeToggleHotkey", new Vector2(180f, 0f)))
+            {
+                this.isCapturingRuneshapeHotkey = !this.isCapturingRuneshapeHotkey;
+                this.isCapturingHoldHotkey = false;
+            }
+
+            ImGui.SameLine();
+            ImGui.TextUnformatted(this.PluginText.T("settings.runeshape_toggle_hotkey", "Runeshape window toggle hotkey"));
+            if (this.Settings.RuneshapeWindowToggleHotkeyVk != 0)
+            {
+                ImGui.SameLine();
+                if (ImGui.Button(this.PluginText.Label("button.clear_hotkey", "Clear", "LootValueClearRuneshapeHotkey")))
+                {
+                    this.Settings.RuneshapeWindowToggleHotkeyVk = 0;
+                    this.isCapturingRuneshapeHotkey = false;
+                }
+            }
+        }
+
+        private bool TryPollKeyCapture(out int capturedVk)
+        {
+            capturedVk = 0;
+            if ((GetAsyncKeyState(0x1B) & 0x8000) != 0) // Escape cancels capture
+            {
+                return true;
+            }
+
+            int[] mouseAndKeys = { 0x02, 0x04, 0x05, 0x06 };
+            foreach (var vk in mouseAndKeys)
+            {
+                if ((GetAsyncKeyState(vk) & 0x8000) != 0)
+                {
+                    capturedVk = vk;
+                    return true;
+                }
+            }
+
+            for (var vk = 0x08; vk <= 0xFE; vk++)
+            {
+                if (vk == 0x1B) continue;
+                if ((GetAsyncKeyState(vk) & 0x8000) != 0)
+                {
+                    capturedVk = vk;
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private void HandleRuneshapeToggleHotkey()
+        {
+            var vk = this.Settings.RuneshapeWindowToggleHotkeyVk;
+            if (vk == 0)
+            {
+                this.wasRuneshapeToggleDown = false;
+                return;
+            }
+
+            var isDown = (GetAsyncKeyState(vk) & 0x8000) != 0;
+            if (isDown && !this.wasRuneshapeToggleDown)
+            {
+                this.Settings.ShowRuneshapeWindow = !this.Settings.ShowRuneshapeWindow;
+                this.SaveSettings();
+            }
+
+            this.wasRuneshapeToggleDown = isDown;
+        }
+
+        private void PollHotkeyCapture()
+        {
+            if ((GetAsyncKeyState(0x1B) & 0x8000) != 0) // Escape cancels capture
+            {
+                this.isCapturingHoldHotkey = false;
+                return;
+            }
+
+            // Skip VK_LBUTTON (0x01) so clicking the button itself doesn't bind immediately.
+            int[] mouseAndKeys = { 0x02, 0x04, 0x05, 0x06 };
+            foreach (var vk in mouseAndKeys)
+            {
+                if ((GetAsyncKeyState(vk) & 0x8000) != 0)
+                {
+                    this.Settings.HoldHotkeyVk = vk;
+                    this.isCapturingHoldHotkey = false;
+                    return;
+                }
+            }
+
+            for (var vk = 0x08; vk <= 0xFE; vk++)
+            {
+                if (vk == 0x1B) continue;
+                if ((GetAsyncKeyState(vk) & 0x8000) != 0)
+                {
+                    this.Settings.HoldHotkeyVk = vk;
+                    this.isCapturingHoldHotkey = false;
+                    return;
+                }
+            }
+        }
+
+        private bool IsHiddenByHoldHotkey()
+        {
+            var vk = this.Settings.HoldHotkeyVk;
+            if (vk == 0) return false;
+            var held = (GetAsyncKeyState(vk) & 0x8000) != 0;
+            return this.Settings.HoldHotkeyMode == HoldHotkeyMode.HideWhileHeld ? held : !held;
+        }
+
+        private static string FormatVirtualKey(int vk, string noneLabel) => vk switch
+        {
+            0 => noneLabel,
+            0x02 => "Mouse Right",
+            0x04 => "Mouse Middle",
+            0x05 => "Mouse X1",
+            0x06 => "Mouse X2",
+            0x08 => "Backspace",
+            0x09 => "Tab",
+            0x0D => "Enter",
+            0x10 => "Shift",
+            0x11 => "Ctrl",
+            0x12 => "Alt",
+            0x14 => "CapsLock",
+            0x20 => "Space",
+            0x25 => "Left",
+            0x26 => "Up",
+            0x27 => "Right",
+            0x28 => "Down",
+            >= 0x70 and <= 0x87 => $"F{vk - 0x6F}",
+            >= 0x30 and <= 0x39 => ((char)vk).ToString(),
+            >= 0x41 and <= 0x5A => ((char)vk).ToString(),
+            _ => $"VK 0x{vk:X2}",
+        };
 
         /// <inheritdoc/>
         public override void DrawUI()
@@ -308,6 +638,13 @@ namespace LootValue
                 return;
             }
 
+            this.HandleRuneshapeToggleHotkey();
+
+            if (this.IsHiddenByHoldHotkey())
+            {
+                return;
+            }
+
             var now = DateTime.UtcNow;
             if (this.Settings.ShowOverlay && this.Settings.AnchorToLootTags)
             {
@@ -316,7 +653,9 @@ namespace LootValue
                     if (now >= this.nextTagScanUtc)
                     {
                         this.nextTagScanUtc = now.AddMilliseconds(Math.Max(16, this.Settings.RescanIntervalMs));
+                        var sw = Stopwatch.StartNew();
                         this.ScanLootTags();
+                        this.perfTags.Record(sw.Elapsed.TotalMilliseconds);
                     }
 
                     this.DrawTagChips();
@@ -327,14 +666,17 @@ namespace LootValue
                 if (now >= this.nextRecomputeUtc)
                 {
                     this.nextRecomputeUtc = now.AddMilliseconds(Math.Max(16, this.Settings.RescanIntervalMs));
+                    var sw = Stopwatch.StartNew();
                     this.RecomputeLabels();
+                    this.perfGround.Record(sw.Elapsed.TotalMilliseconds);
                 }
 
                 this.DrawLabels();
             }
 
             if (this.Settings.ShowStashOverlay || this.Settings.ShowInventoryOverlay ||
-                this.Settings.ShowRitualOverlay || this.Settings.ShowSlotDebugInfo)
+                this.Settings.ShowRitualOverlay || this.Settings.ShowRewardChestOverlay ||
+                this.Settings.ShowSlotDebugInfo)
             {
                 this.DrawItemSlotValues();
             }
@@ -342,6 +684,11 @@ namespace LootValue
             if (this.Settings.ShowCurrencyExchangeOverlay)
             {
                 this.DrawCurrencyExchangeValues();
+            }
+
+            if (this.Settings.ShowRuneshapeOverlay || this.Settings.ShowRuneshapeWindow)
+            {
+                this.DrawRuneshape();
             }
         }
 
@@ -358,14 +705,14 @@ namespace LootValue
                 if (!entity.TryGetComponent<WorldItem>(out var worldItem) || worldItem.ItemEntityAddress == IntPtr.Zero) continue;
                 if (!entity.TryGetComponent<Render>(out var render)) continue;
 
-                var item = ReadFreshItem(worldItem.ItemEntityAddress);
+                var item = ItemModHelper.ReadFreshItem(worldItem.ItemEntityAddress);
                 if (item == null) continue;
 
-                if (!this.TryPriceItem(item, out var valueEx, out var label)) continue;
-                if (valueEx < this.Settings.MinValueEx) continue;
+                if (!this.TryPriceItem(item, out var priceChaos, out var valueEx, out var label)) continue;
+                if (!this.PassesMinimumPriceFilter(priceChaos)) continue;
 
                 var highlight = valueEx >= this.Settings.HighlightMinEx;
-                var color = ImGui.ColorConvertFloat4ToU32(highlight ? this.Settings.HighlightColor : this.Settings.TextColor);
+                var color = this.ResolvePriceColor(priceChaos, highlight);
                 this.cachedLabels.Add(new LootLabel(entity.Id, render, label, color, highlight));
             }
 
@@ -515,18 +862,24 @@ namespace LootValue
             name = name.Trim();
             if (name.Length < 3) return false;
             if (!this.groundTagNames.Contains(name)) return false;
+            var lookupName = NormalizeRewardName(name);
+            if (this.IsHiddenSelectedCurrency(lookupName)) return false;
 
-            var price = PoeNinjaPriceFetcher.GetPrice(name);
+            var price = PoeNinjaPriceFetcher.GetPrice(lookupName);
+            if (price == null && !string.Equals(lookupName, name, StringComparison.Ordinal))
+            {
+                price = PoeNinjaPriceFetcher.GetPrice(name);
+            }
             if (price == null) return false;
 
             var priced = new PoeNinjaPrice { PriceChaos = price.PriceChaos * Math.Max(1, count) };
-            var (exVal, _) = PoeNinjaPriceFetcher.GetDisplayPrice(priced, 1);
-            if (exVal < this.Settings.MinValueEx) return false;
+            if (!this.PassesMinimumPriceFilter(priced.PriceChaos)) return false;
 
+            var (exVal, _) = PoeNinjaPriceFetcher.GetDisplayPrice(priced, 1);
             var (disp, cur) = PoeNinjaPriceFetcher.GetDisplayPrice(priced, this.Settings.DisplayCurrency);
             chipText = FormatValue(disp, cur);
             highlight = exVal >= this.Settings.HighlightMinEx;
-            color = ImGui.ColorConvertFloat4ToU32(highlight ? this.Settings.HighlightColor : this.Settings.TextColor);
+            color = this.ResolvePriceColor(priced.PriceChaos, highlight);
             return true;
         }
 
@@ -560,7 +913,14 @@ namespace LootValue
                     if (size.X <= 0f || pos == Vector2.Zero) continue;
 
                     var fontSize = chip.Highlight ? this.Settings.HighlightFontSize : this.Settings.FontSize;
-                    var chipPos = new Vector2(pos.X + size.X + 6f, pos.Y + ((size.Y - fontSize) / 2f));
+                    var chipWidth = ImGui.CalcTextSize(chip.Text).X * (fontSize / baseSize);
+                    var chipPos = this.Settings.GroundPricePosition switch
+                    {
+                        GroundPricePosition.Left => new Vector2(pos.X - chipWidth - 8f, pos.Y + ((size.Y - fontSize) / 2f)),
+                        GroundPricePosition.Top => new Vector2(pos.X + ((size.X - chipWidth) / 2f), pos.Y - fontSize - 4f),
+                        GroundPricePosition.Bottom => new Vector2(pos.X + ((size.X - chipWidth) / 2f), pos.Y + size.Y + 4f),
+                        _ => new Vector2(pos.X + size.X + 6f, pos.Y + ((size.Y - fontSize) / 2f)),
+                    };
 
                     // Same velocity-tracking filter as world mode (the read rect beats against the game's
                     // update rate the same way), keyed by the label element.
@@ -590,7 +950,7 @@ namespace LootValue
             foreach (var entity in area.AwakeEntities.Values)
             {
                 if (!entity.TryGetComponent<WorldItem>(out var worldItem) || worldItem.ItemEntityAddress == IntPtr.Zero) continue;
-                var item = ReadFreshItem(worldItem.ItemEntityAddress);
+                var item = ItemModHelper.ReadFreshItem(worldItem.ItemEntityAddress);
                 if (item == null) continue;
 
                 if (item.TryGetComponent<Base>(out var baseComp) && !string.IsNullOrWhiteSpace(baseComp.BaseItemName))
@@ -621,7 +981,9 @@ namespace LootValue
             if (now >= this.nextExchangeScanUtc)
             {
                 this.nextExchangeScanUtc = now.AddMilliseconds(Math.Clamp(this.Settings.SlotRescanIntervalMs, 100, 2000));
+                var sw = Stopwatch.StartNew();
                 this.ScanCurrencyExchange();
+                this.perfExchange.Record(sw.Elapsed.TotalMilliseconds);
             }
 
             if (this.cachedExchangeLabels.Count == 0) return;
@@ -738,17 +1100,24 @@ namespace LootValue
             text = string.Empty;
             color = 0;
             highlight = false;
-            var price = PoeNinjaPriceFetcher.GetPrice(itemName);
+            var lookupName = NormalizeRewardName(itemName);
+            if (this.IsHiddenSelectedCurrency(lookupName)) return false;
+
+            var price = PoeNinjaPriceFetcher.GetPrice(lookupName);
+            if (price == null && !string.Equals(lookupName, itemName, StringComparison.Ordinal))
+            {
+                price = PoeNinjaPriceFetcher.GetPrice(itemName);
+            }
             if (price == null) return false;
 
             var priced = new PoeNinjaPrice { PriceChaos = price.PriceChaos * amount };
-            var (exValue, _) = PoeNinjaPriceFetcher.GetDisplayPrice(priced, 1);
-            if (exValue < this.Settings.MinValueEx) return false;
+            if (!this.PassesMinimumPriceFilter(priced.PriceChaos)) return false;
 
+            var (exValue, _) = PoeNinjaPriceFetcher.GetDisplayPrice(priced, 1);
             var (displayValue, displayCurrency) = PoeNinjaPriceFetcher.GetDisplayPrice(priced, this.Settings.DisplayCurrency);
             text = FormatValue(displayValue, displayCurrency);
             highlight = exValue >= this.Settings.HighlightMinEx;
-            color = ImGui.ColorConvertFloat4ToU32(highlight ? this.Settings.HighlightColor : this.Settings.TextColor);
+            color = this.ResolvePriceColor(priced.PriceChaos, highlight);
             return true;
         }
 
@@ -761,16 +1130,21 @@ namespace LootValue
             var scanLeft = this.Settings.ShowStashOverlay || this.Settings.ShowSlotDebugInfo;
             var scanRight = this.Settings.ShowInventoryOverlay || this.Settings.ShowSlotDebugInfo;
             var scanRitual = this.Settings.ShowRitualOverlay || this.Settings.ShowSlotDebugInfo;
+            var scanChest = this.Settings.ShowRewardChestOverlay || this.Settings.ShowSlotDebugInfo;
             var leftAddress = scanLeft && gameUi.LeftPanel.IsVisible ? gameUi.LeftPanel.Address : IntPtr.Zero;
             var rightAddress = scanRight && gameUi.RightPanel.IsVisible ? gameUi.RightPanel.Address : IntPtr.Zero;
             var ritualAddress = scanRitual ? this.ResolveVisibleRitualRewardGrid(gameUi.Address) : IntPtr.Zero;
+            var chestAddress = scanChest
+                ? this.ResolveVisibleRewardChestGrid(gameUi.Address, leftAddress, rightAddress, ritualAddress)
+                : IntPtr.Zero;
 
             if (leftAddress != this.cachedLeftPanelAddress || rightAddress != this.cachedRightPanelAddress ||
-                ritualAddress != this.cachedRitualGridAddress)
+                ritualAddress != this.cachedRitualGridAddress || chestAddress != this.cachedChestGridAddress)
             {
                 this.cachedLeftPanelAddress = leftAddress;
                 this.cachedRightPanelAddress = rightAddress;
                 this.cachedRitualGridAddress = ritualAddress;
+                this.cachedChestGridAddress = chestAddress;
                 this.nextSlotScanUtc = DateTime.MinValue;
             }
 
@@ -778,6 +1152,7 @@ namespace LootValue
             if (now >= this.nextSlotScanUtc)
             {
                 this.nextSlotScanUtc = now.AddMilliseconds(Math.Clamp(this.Settings.SlotRescanIntervalMs, 100, 2000));
+                var slotSw = Stopwatch.StartNew();
                 if (leftAddress != IntPtr.Zero)
                 {
                     this.cachedLeftSlots = this.ScanItemSlots(
@@ -820,18 +1195,38 @@ namespace LootValue
                     this.cachedRitualSlots.Clear();
                     this.ritualSlotReport = new SlotScanReport(IntPtr.Zero);
                 }
+
+                if (chestAddress != IntPtr.Zero &&
+                    PluginUiElementReflection.TryGetAbsoluteRect(chestAddress, out var chestPosition, out var chestSize))
+                {
+                    this.cachedChestSlots = this.ScanItemSlots(
+                        chestAddress,
+                        chestPosition,
+                        chestSize,
+                        out this.chestSlotReport);
+                }
+                else
+                {
+                    this.cachedChestSlots.Clear();
+                    this.chestSlotReport = new SlotScanReport(IntPtr.Zero);
+                }
+
+                this.perfSlots.Record(slotSw.Elapsed.TotalMilliseconds);
             }
 
             var leftScroll = GetScrollFrameState(this.cachedLeftSlots);
             var rightScroll = GetScrollFrameState(this.cachedRightSlots);
             var ritualScroll = GetScrollFrameState(this.cachedRitualSlots);
+            var chestScroll = GetScrollFrameState(this.cachedChestSlots);
             var hidePrices = this.Settings.HideSlotPricesOnHover &&
                              (IsAnySlotHovered(this.cachedLeftSlots, leftScroll) ||
                               IsAnySlotHovered(this.cachedRightSlots, rightScroll) ||
-                              IsAnySlotHovered(this.cachedRitualSlots, ritualScroll));
+                              IsAnySlotHovered(this.cachedRitualSlots, ritualScroll) ||
+                              IsAnySlotHovered(this.cachedChestSlots, chestScroll));
             this.DrawItemSlots(this.cachedLeftSlots, this.Settings.ShowStashOverlay, hidePrices, leftScroll);
             this.DrawItemSlots(this.cachedRightSlots, this.Settings.ShowInventoryOverlay, hidePrices, rightScroll);
             this.DrawItemSlots(this.cachedRitualSlots, this.Settings.ShowRitualOverlay, hidePrices, ritualScroll);
+            this.DrawItemSlots(this.cachedChestSlots, this.Settings.ShowRewardChestOverlay, hidePrices, chestScroll);
             if (this.Settings.ShowSlotDebugInfo)
             {
                 this.DrawSlotDiagnosticsWindow();
@@ -859,6 +1254,594 @@ namespace LootValue
             }
 
             return IntPtr.Zero;
+        }
+
+        private static int[]? ParseUiPath(string? text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return null;
+            var parts = text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var indices = new List<int>(parts.Length);
+            foreach (var part in parts)
+            {
+                if (!int.TryParse(part, NumberStyles.Integer, CultureInfo.InvariantCulture, out var idx) || idx < 0)
+                {
+                    return null;
+                }
+
+                indices.Add(idx);
+            }
+
+            return indices.Count > 0 ? indices.ToArray() : null;
+        }
+
+        private IntPtr ResolveVisibleRewardChestGrid(
+            IntPtr gameUiAddress,
+            IntPtr leftPanel,
+            IntPtr rightPanel,
+            IntPtr ritualGrid)
+        {
+            if (gameUiAddress == IntPtr.Zero || this.readIntPtrMethod == null) return IntPtr.Zero;
+
+            var customPath = ParseUiPath(this.Settings.RewardChestUiPath);
+            if (customPath != null)
+            {
+                var customNode = this.ResolveUiPath(gameUiAddress, customPath);
+                if (customNode != IntPtr.Zero && this.HasValidChildItemPointer(customNode, 1, 48))
+                {
+                    return customNode;
+                }
+
+                return IntPtr.Zero;
+            }
+
+            // Auto-discover a visible GenericItemContainer (e.g. War Spoils — Take 1 item)
+            // while skipping LeftPanel (stash), RightPanel (inventory), and Ritual rewards.
+            var queue = new Queue<IntPtr>();
+            var visited = new HashSet<IntPtr>();
+            queue.Enqueue(gameUiAddress);
+            while (queue.Count > 0 && visited.Count < 8000)
+            {
+                var node = queue.Dequeue();
+                if (node == IntPtr.Zero || !visited.Add(node)) continue;
+                if (node != gameUiAddress && (node == leftPanel || node == rightPanel || node == ritualGrid)) continue;
+                if (!this.TryGetVisibleChildren(node, out var children)) continue;
+
+                if (children.Length is >= 1 and <= 24 && this.HasValidChildItemPointer(node, 1, 24) &&
+                    PluginUiElementReflection.TryGetAbsoluteRect(node, out _, out var size) &&
+                    size.X >= 48f && size.Y >= 48f && size.X <= 1200f && size.Y <= 700f)
+                {
+                    return node;
+                }
+
+                foreach (var child in children)
+                {
+                    queue.Enqueue(child);
+                }
+            }
+
+            return IntPtr.Zero;
+        }
+
+        private bool HasValidChildItemPointer(IntPtr container, int minChildren, int maxChildren)
+        {
+            if (!this.TryGetVisibleChildren(container, out var children) ||
+                children.Length < minChildren || children.Length > maxChildren)
+            {
+                return false;
+            }
+
+            foreach (var child in children)
+            {
+                var pointerValue = this.readIntPtrMethod?.Invoke(this.handleObj, new object[] { child + UiElementItemAddressOffset });
+                if (pointerValue is IntPtr itemAddress && itemAddress != IntPtr.Zero &&
+                    PluginUiElementReflection.TryValidateItemAddress(itemAddress, out _, out _))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool IsInTownOrHideout()
+        {
+            try
+            {
+                var area = Core.States.InGameStateObject.CurrentAreaInstance;
+                var template = area.GetType().GetProperty("AreaTemplate")?.GetValue(area);
+                if (template != null)
+                {
+                    if (template.GetType().GetProperty("IsTown")?.GetValue(template) is true) return true;
+                    if (template.GetType().GetProperty("IsHideout")?.GetValue(template) is true) return true;
+                }
+
+                if (area.GetType().GetProperty("IsTown")?.GetValue(area) is true) return true;
+                if (area.GetType().GetProperty("IsHideout")?.GetValue(area) is true) return true;
+            }
+            catch
+            {
+                // Ignore if GameHelper version exposes different area metadata.
+            }
+
+            return false;
+        }
+
+        private void DrawRuneshape()
+        {
+            if (IsInTownOrHideout()) return;
+            if (!this.EnsureReflection()) return;
+
+            var now = DateTime.UtcNow;
+            if (now >= this.nextRuneshapeScanUtc)
+            {
+                this.nextRuneshapeScanUtc = now.AddMilliseconds(400);
+                var sw = Stopwatch.StartNew();
+                this.ScanRuneshapeRows();
+                this.perfRuneshape.Record(sw.Elapsed.TotalMilliseconds);
+            }
+
+            if (this.Settings.ShowRuneshapeOverlay && this.cachedRuneshapeRows.Count > 0)
+            {
+                var fg = ImGui.GetBackgroundDrawList();
+                var font = ImGui.GetFont();
+                var baseSize = ImGui.GetFontSize();
+
+                foreach (var row in this.cachedRuneshapeRows)
+                {
+                    if (row.ElementAddress == IntPtr.Zero) continue;
+                    if (this.readUiOffsetMethod!.Invoke(this.handleObj, new object[] { row.ElementAddress }) is not UiElementBaseOffset off) continue;
+                    if (off.Self != IntPtr.Zero && off.Self != row.ElementAddress) continue;
+                    if (!UiElementBaseFuncs.IsVisibleChecker(off.Flags)) continue;
+
+                    if (!PluginUiElementReflection.TryGetAbsoluteRect(row.ElementAddress, out var pos, out var size) ||
+                        size.X <= 0f || pos == Vector2.Zero) continue;
+
+                    var fontSize = row.Highlight ? this.Settings.HighlightFontSize : this.Settings.FontSize;
+                    var chipWidth = ImGui.CalcTextSize(row.PriceText).X * (fontSize / baseSize);
+                    var chipPos = this.Settings.RuneshapePricePosition switch
+                    {
+                        GroundPricePosition.Left => new Vector2(pos.X - chipWidth + this.Settings.RuneshapeOffsetX, pos.Y + ((size.Y - fontSize) / 2f) + this.Settings.RuneshapeOffsetY),
+                        GroundPricePosition.Top => new Vector2(pos.X + ((size.X - chipWidth) / 2f) + this.Settings.RuneshapeOffsetX, pos.Y - fontSize + this.Settings.RuneshapeOffsetY),
+                        GroundPricePosition.Bottom => new Vector2(pos.X + ((size.X - chipWidth) / 2f) + this.Settings.RuneshapeOffsetX, pos.Y + size.Y + this.Settings.RuneshapeOffsetY),
+                        _ => new Vector2(pos.X + size.X - chipWidth + this.Settings.RuneshapeOffsetX, pos.Y + ((size.Y - fontSize) / 2f) + this.Settings.RuneshapeOffsetY),
+                    };
+                    this.DrawValueLabel(fg, font, baseSize, chipPos, row.PriceText, row.Color, row.Highlight);
+                }
+            }
+
+            if (this.Settings.ShowRuneshapeWindow)
+            {
+                this.DrawRuneshapeWindow();
+            }
+        }
+
+        private void ScanRuneshapeRows()
+        {
+            this.cachedRuneshapeRows.Clear();
+            this.diagRuneshapeLines.Clear();
+            var gameUi = Core.States.InGameStateObject.GameUi;
+            if (gameUi.Address == IntPtr.Zero)
+            {
+                this.diagRuneshapeStatus = "GameUi=0x0";
+                return;
+            }
+
+            var panel = this.ResolveRuneshapePanel(gameUi.Address, gameUi.LeftPanel.Address, gameUi.RightPanel.Address);
+            this.cachedRuneshapePanelAddress = panel;
+            if (panel == IntPtr.Zero)
+            {
+                this.diagRuneshapeStatus = "Panel NOT found (0x0)";
+                this.CollectRuneshapeFallbackHints(gameUi.Address, gameUi.LeftPanel.Address, gameUi.RightPanel.Address);
+                return;
+            }
+
+            var queue = new Queue<IntPtr>();
+            var visited = new HashSet<IntPtr>();
+            var rawSeen = 0;
+            var parsedOk = 0;
+            var pricedOk = 0;
+            queue.Enqueue(panel);
+            while (queue.Count > 0 && visited.Count < 4000)
+            {
+                var node = queue.Dequeue();
+                if (node == IntPtr.Zero || !visited.Add(node)) continue;
+                if (!this.TryGetVisibleChildren(node, out var children)) continue;
+
+                var text = UiElementBase.ReadLabelText(node);
+                if (!string.IsNullOrWhiteSpace(text))
+                {
+                    rawSeen++;
+                    var cleanPreview = StripPoETags(text.Replace('\r', ' ').Replace('\n', ' ')).Trim();
+                    if (TryParseRuneshapeReward(text, out var count, out var rewardName))
+                    {
+                        parsedOk++;
+                        if (this.IsHiddenSelectedCurrency(rewardName))
+                        {
+                            if (this.diagRuneshapeLines.Count < 20)
+                                this.diagRuneshapeLines.Add($"[HIDDEN SELF] '{cleanPreview}' -> {count}x '{rewardName}'");
+                        }
+                        else
+                        {
+                            var price = PoeNinjaPriceFetcher.GetPrice(rewardName);
+                            if (price == null && rewardName.StartsWith("The ", StringComparison.OrdinalIgnoreCase))
+                            {
+                                price = PoeNinjaPriceFetcher.GetPrice(rewardName[4..]);
+                            }
+                            else if (price == null)
+                            {
+                                price = PoeNinjaPriceFetcher.GetPrice("The " + rewardName);
+                            }
+                            if (price == null)
+                            {
+                                if (this.diagRuneshapeLines.Count < 20)
+                                    this.diagRuneshapeLines.Add($"[NO PRICE] '{cleanPreview}' -> {count}x '{rewardName}'");
+                            }
+                            else
+                            {
+                                pricedOk++;
+                                var totalChaos = price.PriceChaos * Math.Max(1, count);
+                                var passedFloor = this.PassesMinimumPriceFilter(totalChaos);
+                                if (this.diagRuneshapeLines.Count < 20)
+                                    this.diagRuneshapeLines.Add($"[{(passedFloor ? "OK" : "FLOOR")}] '{cleanPreview}' -> {count}x '{rewardName}' ({totalChaos:0.#} c)");
+
+                                if (passedFloor)
+                                {
+                                    var priced = new PoeNinjaPrice { PriceChaos = totalChaos };
+                                    var (exVal, _) = PoeNinjaPriceFetcher.GetDisplayPrice(priced, 1);
+                                    var (disp, cur) = PoeNinjaPriceFetcher.GetDisplayPrice(priced, this.Settings.DisplayCurrency);
+                                    var highlight = exVal >= this.Settings.HighlightMinEx;
+                                    var color = this.ResolvePriceColor(totalChaos, highlight);
+                                    this.cachedRuneshapeRows.Add(new RuneshapeRow(
+                                        node,
+                                        rewardName,
+                                        Math.Max(1, count),
+                                        totalChaos,
+                                        FormatValue(disp, cur),
+                                        color,
+                                        highlight));
+                                }
+                            }
+                        }
+                    }
+                    else if (this.diagRuneshapeLines.Count < 20 && cleanPreview.Length >= 3)
+                    {
+                        this.diagRuneshapeLines.Add($"[RAW] '{cleanPreview}'");
+                    }
+                }
+
+                foreach (var child in children)
+                {
+                    queue.Enqueue(child);
+                }
+            }
+
+            this.diagRuneshapeStatus = $"panel=0x{panel.ToInt64():X} visited={visited.Count} rawText={rawSeen} parsed={parsedOk} priced={pricedOk} drawn={this.cachedRuneshapeRows.Count}";
+            this.cachedRuneshapeRows.Sort(static (a, b) => b.PriceChaos.CompareTo(a.PriceChaos));
+        }
+
+        private void CollectRuneshapeFallbackHints(IntPtr gameUiAddress, IntPtr leftPanel, IntPtr rightPanel)
+        {
+            var queue = new Queue<IntPtr>();
+            var visited = new HashSet<IntPtr>();
+            queue.Enqueue(gameUiAddress);
+            while (queue.Count > 0 && visited.Count < 6000 && this.diagRuneshapeLines.Count < 20)
+            {
+                var node = queue.Dequeue();
+                if (node == IntPtr.Zero || !visited.Add(node)) continue;
+                if (node != gameUiAddress && (node == leftPanel || node == rightPanel)) continue;
+                if (!this.TryGetVisibleChildren(node, out var children)) continue;
+
+                var text = UiElementBase.ReadLabelText(node);
+                if (!string.IsNullOrWhiteSpace(text))
+                {
+                    var preview = StripPoETags(text.Replace('\r', ' ').Replace('\n', ' ')).Trim();
+                    if (preview.Length >= 3 && (
+                        preview.Contains("рун", StringComparison.OrdinalIgnoreCase) ||
+                        preview.Contains("комбин", StringComparison.OrdinalIgnoreCase) ||
+                        preview.Contains("наград", StringComparison.OrdinalIgnoreCase) ||
+                        preview.Contains("rune", StringComparison.OrdinalIgnoreCase) ||
+                        preview.Contains("сфер", StringComparison.OrdinalIgnoreCase) ||
+                        preview.Contains("×", StringComparison.Ordinal) ||
+                        Regex.IsMatch(preview, @"\d+\s*[xх×]", RegexOptions.IgnoreCase)))
+                    {
+                        this.diagRuneshapeLines.Add($"[HINT 0x{node.ToInt64():X}] '{preview}'");
+                    }
+                }
+
+                foreach (var child in children)
+                {
+                    queue.Enqueue(child);
+                }
+            }
+        }
+
+        private IntPtr ResolveRuneshapePanel(IntPtr gameUiAddress, IntPtr leftPanel, IntPtr rightPanel)
+        {
+            var customPath = ParseUiPath(this.Settings.RuneshapeUiPath);
+            if (customPath != null)
+            {
+                var customPanel = this.ResolveUiPath(gameUiAddress, customPath);
+                if (customPanel != IntPtr.Zero && this.TryGetVisibleChildren(customPanel, out _))
+                {
+                    return customPanel;
+                }
+
+                return IntPtr.Zero;
+            }
+
+            if (this.cachedRuneshapePanelAddress != IntPtr.Zero &&
+                this.TryGetVisibleChildren(this.cachedRuneshapePanelAddress, out _))
+            {
+                return this.cachedRuneshapePanelAddress;
+            }
+
+            var keywordSet = new HashSet<string>(
+                new[]
+                {
+                    "Runeshape",
+                    "Runic Inscriptions",
+                    "Рунотворческие комбинации",
+                    "Рунотворческ",
+                    "Рунотворчество",
+                    "Рунные формы",
+                    "Рунные начертания",
+                    "Рунные надписи",
+                    "Комбинации рун",
+                    "Руншейп",
+                },
+                StringComparer.OrdinalIgnoreCase);
+            foreach (var kw in (this.Settings.RuneshapeTitleKeywords ?? string.Empty)
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                keywordSet.Add(kw);
+            }
+
+            var keywords = keywordSet.ToArray();
+
+            var parentMap = new Dictionary<IntPtr, IntPtr>();
+            var queue = new Queue<IntPtr>();
+            var visited = new HashSet<IntPtr>();
+            queue.Enqueue(gameUiAddress);
+            while (queue.Count > 0 && visited.Count < 8000)
+            {
+                var node = queue.Dequeue();
+                if (node == IntPtr.Zero || !visited.Add(node)) continue;
+                if (node != gameUiAddress && (node == leftPanel || node == rightPanel)) continue;
+                if (!this.TryGetVisibleChildren(node, out var children)) continue;
+
+                var text = UiElementBase.ReadLabelText(node);
+                if (!string.IsNullOrWhiteSpace(text))
+                {
+                    foreach (var kw in keywords)
+                    {
+                        if (text.Contains(kw, StringComparison.OrdinalIgnoreCase))
+                        {
+                            // Step up 2 ancestors so the whole Combinations panel (not just its header label) is scanned.
+                            var root = node;
+                            for (var i = 0; i < 2; i++)
+                            {
+                                if (parentMap.TryGetValue(root, out var p) && p != gameUiAddress && p != IntPtr.Zero)
+                                {
+                                    root = p;
+                                }
+                            }
+
+                            return root;
+                        }
+                    }
+                }
+
+                foreach (var child in children)
+                {
+                    if (!parentMap.ContainsKey(child)) parentMap[child] = node;
+                    queue.Enqueue(child);
+                }
+            }
+
+            return IntPtr.Zero;
+        }
+
+        private static readonly Dictionary<string, string> RuToEnRewardNames = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Божественная сфера"] = "Divine Orb",
+            ["Сфера возвышения"] = "Exalted Orb",
+            ["Великая сфера возвышения"] = "Greater Exalted Orb",
+            ["Идеальная сфера возвышения"] = "Perfect Exalted Orb",
+            ["Сфера хаоса"] = "Chaos Orb",
+            ["Великая сфера хаоса"] = "Greater Chaos Orb",
+            ["Идеальная сфера хаоса"] = "Perfect Chaos Orb",
+            ["Сфера алхимии"] = "Orb of Alchemy",
+            ["Сфера царей"] = "Regal Orb",
+            ["Великая сфера царей"] = "Greater Regal Orb",
+            ["Идеальная сфера царей"] = "Perfect Regal Orb",
+            ["Сфера перемен"] = "Orb of Alteration",
+            ["Сфера усиления"] = "Orb of Augmentation",
+            ["Сфера превращения"] = "Orb of Transmutation",
+            ["Сфера аннулирования"] = "Orb of Annulment",
+            ["Сфера удачи"] = "Orb of Chance",
+            ["Сфера шанса"] = "Orb of Chance",
+            ["Сфера извлечения"] = "Orb of Extraction",
+            ["Сфера ваал"] = "Vaal Orb",
+            ["Зеркало Каландры"] = "Mirror of Kalandra",
+            ["Сфера Хайнкоры"] = "Hinekora's Lock",
+            ["Сфера лома"] = "Orb of Scouring",
+            ["Хроматическая сфера"] = "Chromatic Orb",
+            ["Сфера златокузнеца"] = "Jeweller's Orb",
+            ["Большая сфера златокузнеца"] = "Greater Jeweller's Orb",
+            ["Идеальная сфера златокузнеца"] = "Perfect Jeweller's Orb",
+            ["Призма камнереза"] = "Gemcutter's Prism",
+            ["Стекольная масса"] = "Glassblower's Bauble",
+            ["Деталь доспеха"] = "Armourer's Scrap",
+            ["Точильный камень"] = "Blacksmith's Whetstone",
+            ["Свиток мудрости"] = "Scroll of Wisdom",
+            ["Расколотая сфера"] = "Fracturing Orb",
+            ["Сфера разрыва"] = "Orb of Annulment",
+            // PoE2 Verisium Alloys (exact official ru-RU -> en-US names from poe2db.tw)
+            ["Рунный сплав"] = "Runic Alloy",
+            ["Адаптивный сплав"] = "Adaptive Alloy",
+            ["Защитный сплав"] = "Protective Alloy",
+            ["Мистический сплав"] = "Mystic Alloy",
+            ["Радужный сплав"] = "Prismatic Alloy",
+            ["Лёгкий сплав"] = "Swift Alloy",
+            ["Легкий сплав"] = "Swift Alloy",
+            ["Вихревой сплав"] = "Cyclonic Alloy",
+            ["Экспансивный сплав"] = "Expansive Alloy",
+            ["Державный сплав"] = "Sovereign Alloy",
+            ["Небесный сплав"] = "Celestial Alloy",
+            ["Возвышенный сплав"] = "Transcendent Alloy",
+            ["Трансцендентный сплав"] = "Transcendent Alloy",
+            ["Сплав Повелителя рун"] = "The Runebinder's Alloy",
+            ["Сплав Связывающего руны"] = "The Runebinder's Alloy",
+            ["Сплав Рунного отца"] = "The Runefather's Alloy",
+            ["Сплав Отца рун"] = "The Runefather's Alloy",
+            // Omens, Essences, Liquid Emotions (poe2db.tw/ru)
+            ["Предзнаменование избавления"] = "Omen of Amelioration",
+            ["Предзнаменование великого очищения"] = "Omen of Greater Annulment",
+            ["Предзнаменование возрождения"] = "Omen of Resurgence",
+            ["Сущность истерии"] = "Essence of Hysteria",
+            ["Сущность спешки"] = "Essence of Haste",
+            ["Жидкое отвращение"] = "Liquid Disgust",
+            ["Густая жидкая свирепость"] = "Potent Liquid Ferocity",
+        };
+
+        private static string NormalizeRewardName(string rawName)
+        {
+            var trimmed = rawName.Trim().TrimEnd('?', '\0', ' ');
+            // Direct Russian -> English lookup
+            if (RuToEnRewardNames.TryGetValue(trimmed, out var mapped))
+            {
+                return mapped;
+            }
+
+            // Fuzzy substring lookup for minor case/ending variations
+            foreach (var (ru, en) in RuToEnRewardNames.OrderByDescending(static kv => kv.Key.Length))
+            {
+                if (trimmed.Contains(ru, StringComparison.OrdinalIgnoreCase))
+                {
+                    return en;
+                }
+            }
+
+            return trimmed;
+        }
+
+        private static string StripPoETags(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return string.Empty;
+            // Remove markup like <currencyitem>{Божественная сфера} -> Божественная сфера
+            var s = Regex.Replace(text, @"<[^>]+>", string.Empty);
+            s = s.Replace("{", string.Empty).Replace("}", string.Empty);
+            return s.Trim();
+        }
+
+        private static bool TryParseRuneshapeReward(string rawText, out int count, out string rewardName)
+        {
+            count = 1;
+            rewardName = string.Empty;
+            var firstLine = StripPoETags(rawText.Replace('\r', ' ').Split('\n')[0]);
+            if (firstLine.Length < 3) return false;
+
+            // Matches "{0}x {1}", "{0} x {1}", "{0}× {1}", "{0} шт. {1}"
+            var mPrefix = Regex.Match(firstLine, @"^(\d+)\s*(?:[xх×]|шт\.?)\s+(.+)$", RegexOptions.IgnoreCase);
+            if (mPrefix.Success && int.TryParse(mPrefix.Groups[1].Value, out var prefixCount))
+            {
+                count = Math.Max(1, prefixCount);
+                rewardName = NormalizeRewardName(mPrefix.Groups[2].Value);
+                return rewardName.Length >= 3;
+            }
+
+            // Matches "x{0} {1}", "×{0} {1}"
+            var mLeadX = Regex.Match(firstLine, @"^[xх×]\s*(\d+)\s+(.+)$", RegexOptions.IgnoreCase);
+            if (mLeadX.Success && int.TryParse(mLeadX.Groups[1].Value, out var leadCount))
+            {
+                count = Math.Max(1, leadCount);
+                rewardName = NormalizeRewardName(mLeadX.Groups[2].Value);
+                return rewardName.Length >= 3;
+            }
+
+            // Matches "{1} x{0}", "{1} x {0}", "{1} ×{0}"
+            var mSuffix = Regex.Match(firstLine, @"^(.+?)\s+[xх×]\s*(\d+)$", RegexOptions.IgnoreCase);
+            if (mSuffix.Success && int.TryParse(mSuffix.Groups[2].Value, out var suffixCount))
+            {
+                count = Math.Max(1, suffixCount);
+                rewardName = NormalizeRewardName(mSuffix.Groups[1].Value);
+                return rewardName.Length >= 3;
+            }
+
+            // Matches "{1} ({0})" or "{1} — {0} шт."
+            var mParens = Regex.Match(firstLine, @"^(.+?)\s*\((\d+)\)$");
+            if (mParens.Success && int.TryParse(mParens.Groups[2].Value, out var parenCount))
+            {
+                count = Math.Max(1, parenCount);
+                rewardName = NormalizeRewardName(mParens.Groups[1].Value);
+                return rewardName.Length >= 3;
+            }
+
+            return false;
+        }
+
+        private void DrawRuneshapeWindow()
+        {
+            if (this.Settings.RuneshapeWindowHideOnHover && this.lastRuneshapeWinSize.X > 0f)
+            {
+                var mouse = ImGui.GetIO().MousePos;
+                if (mouse.X >= this.lastRuneshapeWinPos.X &&
+                    mouse.X <= this.lastRuneshapeWinPos.X + this.lastRuneshapeWinSize.X &&
+                    mouse.Y >= this.lastRuneshapeWinPos.Y &&
+                    mouse.Y <= this.lastRuneshapeWinPos.Y + this.lastRuneshapeWinSize.Y)
+                {
+                    return;
+                }
+            }
+
+            ImGui.SetNextWindowBgAlpha(Math.Clamp(this.Settings.RuneshapeWindowAlpha, 0.1f, 1.0f));
+            ImGui.SetNextWindowSize(new Vector2(360f, 220f), ImGuiCond.FirstUseEver);
+            var open = this.Settings.ShowRuneshapeWindow;
+            if (ImGui.Begin(this.PluginText.Title("runeshape.window_title", "Runeshape Combinations", "LootValueRuneshapeWindow"), ref open))
+            {
+                this.lastRuneshapeWinPos = ImGui.GetWindowPos();
+                this.lastRuneshapeWinSize = ImGui.GetWindowSize();
+
+                if (this.cachedRuneshapeRows.Count == 0)
+                {
+                    ImGui.TextDisabled(this.PluginText.T("runeshape.empty", "No priced Runeshape combinations detected."));
+                }
+                else
+                {
+                    if (this.Settings.RuneshapeShowBestReward)
+                    {
+                        var best = this.cachedRuneshapeRows[0];
+                        ImGui.TextColored(
+                            ImGui.ColorConvertU32ToFloat4(best.Color),
+                            this.PluginText.F("runeshape.best", "Best: {0}x {1} — {2}", best.Count, best.Name, best.PriceText));
+                        ImGui.Separator();
+                    }
+
+                    foreach (var row in this.cachedRuneshapeRows)
+                    {
+                        if (this.Settings.RuneshapeShowColorMarker)
+                        {
+                            ImGui.TextColored(ImGui.ColorConvertU32ToFloat4(row.Color), "■");
+                            ImGui.SameLine();
+                        }
+
+                        var qtyPart = this.Settings.RuneshapeShowRewardQty ? $"{row.Count}x " : string.Empty;
+                        ImGui.TextUnformatted($"{qtyPart}{row.Name}");
+                        if (this.Settings.RuneshapeShowRewardPrice)
+                        {
+                            ImGui.SameLine();
+                            ImGui.TextColored(ImGui.ColorConvertU32ToFloat4(row.Color), $"— {row.PriceText}");
+                        }
+                    }
+                }
+            }
+
+            ImGui.End();
+            if (!open && this.Settings.ShowRuneshapeWindow)
+            {
+                this.Settings.ShowRuneshapeWindow = false;
+                this.SaveSettings();
+            }
         }
 
         private List<SlotInfo> ScanItemSlots(
@@ -959,7 +1942,7 @@ namespace LootValue
                     continue;
                 }
 
-                var item = ReadFreshItem(itemAddress);
+                var item = ItemModHelper.ReadFreshItem(itemAddress);
                 if (item == null || string.IsNullOrEmpty(item.Path) ||
                     !item.Path.StartsWith(ItemPathPrefix, StringComparison.OrdinalIgnoreCase))
                 {
@@ -968,11 +1951,13 @@ namespace LootValue
                 }
 
                 report.ValidItems++;
-                if (!this.TryPriceItem(item, out var valueEx, out var valueText, includeUniqueName: false) ||
-                    valueEx < this.Settings.MinValueEx) continue;
+                if (!this.TryPriceItem(item, out var priceChaos, out var valueEx, out var valueText, includeUniqueName: false) ||
+                    !this.PassesMinimumPriceFilter(priceChaos)) continue;
                 report.PricedCandidates++;
 
-                slots.Add(new SlotInfo(itemAddress, position, size, valueText, selectedScroll));
+                var highlight = valueEx >= this.Settings.HighlightMinEx;
+                var color = this.ResolvePriceColor(priceChaos, highlight);
+                slots.Add(new SlotInfo(itemAddress, position, size, valueText, color, highlight, selectedScroll));
             }
 
             report.VisibleSlots = slots.Count;
@@ -1114,6 +2099,8 @@ namespace LootValue
                 this.DrawSlotScanReport(this.PluginText.T("diagnostics.slots.right_panel", "Right panel (inventory)"), this.rightSlotReport);
                 ImGui.Separator();
                 this.DrawSlotScanReport(this.PluginText.T("diagnostics.slots.ritual_rewards", "Ritual rewards"), this.ritualSlotReport);
+                ImGui.Separator();
+                this.DrawSlotScanReport(this.PluginText.T("diagnostics.slots.reward_chests", "Reward chests"), this.chestSlotReport);
             }
 
             ImGui.End();
@@ -1153,14 +2140,22 @@ namespace LootValue
         {
             var foreground = ImGui.GetBackgroundDrawList();
             var font = ImGui.GetFont();
-            var fontSize = ImGui.GetFontSize() * this.Settings.SlotFontScale;
-            var color = ImGui.ColorConvertFloat4ToU32(this.Settings.TextColor);
+            var baseFontSize = ImGui.GetFontSize();
 
             foreach (var slot in slots)
             {
                 var position = GetLiveSlotPosition(slot, scroll);
                 var centerY = position.Y + (slot.Size.Y * 0.5f);
                 if (centerY < scroll.ClipTop || centerY > scroll.ClipBottom) continue;
+
+                var fontSize = baseFontSize * this.Settings.SlotFontScale;
+                if (this.Settings.AdaptiveSlotFontSize && slot.Size.X > 10f && slot.Size.Y > 10f)
+                {
+                    var rawWidth = Math.Max(1f, ImGui.CalcTextSize(slot.ValueText).X);
+                    var maxFitWidth = Math.Max(16f, slot.Size.X - 6f);
+                    var fitScale = maxFitWidth / rawWidth;
+                    fontSize = Math.Clamp(Math.Min(fontSize, baseFontSize * fitScale), 9f, fontSize);
+                }
 
                 if (this.Settings.ShowSlotDebugInfo)
                 {
@@ -1169,17 +2164,26 @@ namespace LootValue
                 }
 
                 if (!drawPrices || hidePrices) continue;
-                var textWidth = ImGui.CalcTextSize(slot.ValueText).X * this.Settings.SlotFontScale;
-                var drawPosition = new Vector2(
-                    position.X + this.Settings.SlotOffsetX,
-                    position.Y + slot.Size.Y - fontSize + this.Settings.SlotOffsetY);
+                var textWidth = ImGui.CalcTextSize(slot.ValueText).X * (fontSize / baseFontSize);
+                var drawPosition = this.Settings.SlotPricePosition switch
+                {
+                    SlotPricePosition.TopLeft => new Vector2(position.X + this.Settings.SlotOffsetX, position.Y + 2f + Math.Max(0f, this.Settings.SlotOffsetY)),
+                    SlotPricePosition.TopRight => new Vector2(position.X + slot.Size.X - textWidth - this.Settings.SlotOffsetX, position.Y + 2f + Math.Max(0f, this.Settings.SlotOffsetY)),
+                    SlotPricePosition.BottomRight => new Vector2(position.X + slot.Size.X - textWidth - this.Settings.SlotOffsetX, position.Y + slot.Size.Y - fontSize + this.Settings.SlotOffsetY),
+                    _ => new Vector2(position.X + this.Settings.SlotOffsetX, position.Y + slot.Size.Y - fontSize + this.Settings.SlotOffsetY),
+                };
+
                 foreground.AddRectFilled(
                     drawPosition - new Vector2(3f, 1f),
                     drawPosition + new Vector2(textWidth + 3f, fontSize + 1f),
                     0xB0000000u,
                     3f);
                 foreground.AddText(font, fontSize, drawPosition + new Vector2(1f, 1f), 0xCC000000u, slot.ValueText);
-                foreground.AddText(font, fontSize, drawPosition, color, slot.ValueText);
+                foreground.AddText(font, fontSize, drawPosition, slot.Color, slot.ValueText);
+                if (slot.Highlight && this.Settings.HighlightBold)
+                {
+                    foreground.AddText(font, fontSize, drawPosition + new Vector2(1f, 0f), slot.Color, slot.ValueText);
+                }
             }
         }
 
@@ -1239,18 +2243,18 @@ namespace LootValue
                 if (!entity.TryGetComponent<WorldItem>(out var wi) || wi.ItemEntityAddress == IntPtr.Zero) continue;
                 wiComp++;
 
-                var item = ReadFreshItem(wi.ItemEntityAddress);
+                var item = ItemModHelper.ReadFreshItem(wi.ItemEntityAddress);
                 if (item == null) continue;
                 innerOk++;
 
                 var rarity = item.TryGetComponent<Mods>(out var m) ? m.Rarity : Rarity.Normal;
                 var baseName = item.TryGetComponent<Base>(out var b) ? b.BaseItemName : string.Empty;
                 var art = item.TryGetComponent<RenderItem>(out var ri) ? ExtractArtBasename(ri.ResourcePath) : string.Empty;
-                var ok = this.TryPriceItem(item, out var ex, out var lbl);
+                var ok = this.TryPriceItem(item, out var chaos, out var ex, out var lbl);
                 if (ok)
                 {
                     priced++;
-                    if (ex < this.Settings.MinValueEx) belowFloor++;
+                    if (!this.PassesMinimumPriceFilter(chaos)) belowFloor++;
                 }
 
                 if (this.diagSamples.Count < 20)
@@ -1277,6 +2281,20 @@ namespace LootValue
             {
                 ImGui.TextUnformatted(this.diagSummary);
                 ImGui.Separator();
+                ImGui.TextUnformatted(this.PluginText.T("diagnostics.perf", "Performance (ms):"));
+                ImGui.TextUnformatted(this.PluginText.F("diagnostics.perf.ground", "Ground (world): last={0:0.00} peak={1:0.00}", this.perfGround.LastMs, this.perfGround.PeakMs));
+                ImGui.TextUnformatted(this.PluginText.F("diagnostics.perf.tags", "Loot tags (UI): last={0:0.00} peak={1:0.00}", this.perfTags.LastMs, this.perfTags.PeakMs));
+                ImGui.TextUnformatted(this.PluginText.F("diagnostics.perf.slots", "Slots (stash/inv/ritual): last={0:0.00} peak={1:0.00}", this.perfSlots.LastMs, this.perfSlots.PeakMs));
+                ImGui.TextUnformatted(this.PluginText.F("diagnostics.perf.exchange", "Currency Exchange: last={0:0.00} peak={1:0.00}", this.perfExchange.LastMs, this.perfExchange.PeakMs));
+                ImGui.TextUnformatted(this.PluginText.F("diagnostics.perf.runeshape", "Runeshape: last={0:0.00} peak={1:0.00}", this.perfRuneshape.LastMs, this.perfRuneshape.PeakMs));
+                ImGui.Separator();
+                ImGui.TextUnformatted($"Runeshape diag: {this.diagRuneshapeStatus}");
+                foreach (var line in this.diagRuneshapeLines)
+                {
+                    ImGui.TextUnformatted(line);
+                }
+
+                ImGui.Separator();
                 ImGui.TextUnformatted(this.PluginText.F("diagnostics.samples", "Samples ({0}):", this.diagSamples.Count));
                 foreach (var s in this.diagSamples)
                 {
@@ -1289,8 +2307,54 @@ namespace LootValue
 
         /// <summary>Resolve an item's display value + label text. Uniques price by icon art (revealing
         /// unidentified ones); everything else by base-type name.</summary>
-        private bool TryPriceItem(Item item, out double valueEx, out string label, bool includeUniqueName = true)
+        private bool IsHiddenSelectedCurrency(string itemName)
         {
+            if (!this.Settings.HideSelectedCurrencySelfPrice || string.IsNullOrWhiteSpace(itemName)) return false;
+            var trimmed = itemName.Trim();
+            return this.Settings.DisplayCurrency switch
+            {
+                0 => trimmed.Equals("Divine Orb", StringComparison.OrdinalIgnoreCase),
+                2 => trimmed.Equals("Chaos Orb", StringComparison.OrdinalIgnoreCase),
+                _ => trimmed.Equals("Exalted Orb", StringComparison.OrdinalIgnoreCase),
+            };
+        }
+
+        private bool PassesMinimumPriceFilter(double priceChaos)
+        {
+            if (this.Settings.DisplayCurrency == 0 && this.Settings.MinValueDivine > 0f)
+            {
+                var divChaos = PoeNinjaPriceFetcher.GetChaosPerDivine();
+                var divVal = divChaos > 0 ? priceChaos / divChaos : 0;
+                return divVal >= this.Settings.MinValueDivine;
+            }
+
+            if (this.Settings.DisplayCurrency == 2 && this.Settings.MinValueChaos > 0f)
+            {
+                return priceChaos >= this.Settings.MinValueChaos;
+            }
+
+            var exChaos = PoeNinjaPriceFetcher.GetChaosPerExalted();
+            var exVal = exChaos > 0 ? priceChaos / exChaos : 0;
+            return exVal >= this.Settings.MinValueEx;
+        }
+
+        private uint ResolvePriceColor(double priceChaos, bool highlight)
+        {
+            if (this.Settings.UseTieredPriceColors)
+            {
+                var divChaos = PoeNinjaPriceFetcher.GetChaosPerDivine();
+                var divVal = divChaos > 0 ? priceChaos / divChaos : 0;
+                if (divVal >= 1.0) return ImGui.ColorConvertFloat4ToU32(new Vector4(1f, 0.84f, 0.0f, 1f)); // Gold
+                if (divVal >= 0.1) return ImGui.ColorConvertFloat4ToU32(new Vector4(1f, 1f, 1f, 1f));    // White
+                return ImGui.ColorConvertFloat4ToU32(new Vector4(0.70f, 0.70f, 0.70f, 1f));               // Gray
+            }
+
+            return ImGui.ColorConvertFloat4ToU32(highlight ? this.Settings.HighlightColor : this.Settings.TextColor);
+        }
+
+        private bool TryPriceItem(Item item, out double priceChaos, out double valueEx, out string label, bool includeUniqueName = true)
+        {
+            priceChaos = 0;
             valueEx = 0;
             label = string.Empty;
 
@@ -1324,12 +2388,26 @@ namespace LootValue
 
             if (string.IsNullOrWhiteSpace(itemName)) return false;
 
+            // Translate Russian base/currency names from Base.BaseItemName (stash, inventory, Ritual, chests, ground)
+            // using the same ru-RU-items.json + built-in dictionary as Runeshape.
+            var lookupName = rarity == Rarity.Unique ? itemName : NormalizeRewardName(itemName);
+            if (this.IsHiddenSelectedCurrency(lookupName)) return false;
+            if (rarity != Rarity.Unique && PoeNinjaPriceFetcher.IsUniqueListingName(lookupName)) return false;
+
             var modLines = ItemModHelper.GetModLines(item);
-            var price = PoeNinjaPriceFetcher.GetPrice(itemName, modLines, internalName, fullItemPath);
+            var price = PoeNinjaPriceFetcher.GetPrice(lookupName, modLines, internalName, fullItemPath);
+            if (price == null && lookupName.StartsWith("The ", StringComparison.OrdinalIgnoreCase))
+            {
+                price = PoeNinjaPriceFetcher.GetPrice(lookupName[4..], modLines, internalName, fullItemPath);
+            }
+            else if (price == null && !string.Equals(lookupName, itemName, StringComparison.Ordinal))
+            {
+                price = PoeNinjaPriceFetcher.GetPrice(itemName, modLines, internalName, fullItemPath);
+            }
             if (price == null) return false;
 
             var stack = item.TryGetComponent<Stack>(out var stackComp) && stackComp.Count > 1 ? stackComp.Count : 1;
-            var priceChaos = price.PriceChaos * stack;
+            priceChaos = price.PriceChaos * stack;
 
             var priced = new PoeNinjaPrice { PriceChaos = priceChaos };
             var (displayValue, displayCurrency) = PoeNinjaPriceFetcher.GetDisplayPrice(priced, this.Settings.DisplayCurrency);
@@ -1344,24 +2422,6 @@ namespace LootValue
             var nameForLabel = includeUniqueName && rarity == Rarity.Unique && this.Settings.RevealUnidentifiedUniques ? $"{itemName} — " : string.Empty;
             label = $"{nameForLabel}{valueText}";
             return true;
-        }
-
-        private static Item? ReadFreshItem(IntPtr itemAddress)
-        {
-            if (itemAddress == IntPtr.Zero) return null;
-            try
-            {
-                return Activator.CreateInstance(
-                    typeof(Item),
-                    BindingFlags.Instance | BindingFlags.NonPublic,
-                    null,
-                    new object[] { itemAddress },
-                    null) as Item;
-            }
-            catch
-            {
-                return null;
-            }
         }
 
         // "Art/2DItems/.../Uniques/Deidbell.dds" -> "Deidbell".
@@ -1407,6 +2467,19 @@ namespace LootValue
             public bool Highlight { get; }
         }
 
+        private sealed class PerfMetric
+        {
+            public double LastMs { get; private set; }
+
+            public double PeakMs { get; private set; }
+
+            public void Record(double ms)
+            {
+                this.LastMs = ms;
+                if (ms > this.PeakMs) this.PeakMs = ms;
+            }
+        }
+
         private readonly struct SlotInfo
         {
             public SlotInfo(
@@ -1414,12 +2487,16 @@ namespace LootValue
                 Vector2 position,
                 Vector2 size,
                 string valueText,
+                uint color,
+                bool highlight,
                 ScrollBinding scroll)
             {
                 this.ItemAddress = itemAddress;
                 this.Position = position;
                 this.Size = size;
                 this.ValueText = valueText;
+                this.Color = color;
+                this.Highlight = highlight;
                 this.Scroll = scroll;
             }
 
@@ -1430,6 +2507,10 @@ namespace LootValue
             public Vector2 Size { get; }
 
             public string ValueText { get; }
+
+            public uint Color { get; }
+
+            public bool Highlight { get; }
 
             public ScrollBinding Scroll { get; }
         }
@@ -1584,6 +2665,41 @@ namespace LootValue
             public IntPtr ElementAddress { get; }
 
             public string Text { get; }
+
+            public uint Color { get; }
+
+            public bool Highlight { get; }
+        }
+
+        private readonly struct RuneshapeRow
+        {
+            public RuneshapeRow(
+                IntPtr elementAddress,
+                string name,
+                int count,
+                double priceChaos,
+                string priceText,
+                uint color,
+                bool highlight)
+            {
+                this.ElementAddress = elementAddress;
+                this.Name = name;
+                this.Count = count;
+                this.PriceChaos = priceChaos;
+                this.PriceText = priceText;
+                this.Color = color;
+                this.Highlight = highlight;
+            }
+
+            public IntPtr ElementAddress { get; }
+
+            public string Name { get; }
+
+            public int Count { get; }
+
+            public double PriceChaos { get; }
+
+            public string PriceText { get; }
 
             public uint Color { get; }
 
