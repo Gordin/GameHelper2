@@ -58,9 +58,9 @@ namespace LootValue
         private const string ScoutApiBaseUrl = "https://api.poe2scout.com/poe2";
 
         // Bump whenever the cache shape or how the art->name index is built changes, so caches written
-        // by an older plugin version are discarded instead of trusted. (v3: separate unique art index,
+        // by an older plugin version are discarded instead of trusted. (v4: consistent currency conversions, separate unique art index,
         // multi-variant unique keys, and Scout+Ninja exchange merge.)
-        private const int CacheSchemaVersion = 3;
+        private const int CacheSchemaVersion = 4;
 
         private static readonly string[] ScoutCurrencyCategories =
         {
@@ -76,7 +76,7 @@ namespace LootValue
 
         private static readonly string[] NinjaExchangeTypes =
         {
-            "Ritual", "Currency", "Runes", "Idols", "Essences", "Fragments", "Abyss", "Breach",
+            "Currency", "Ritual", "Runes", "Idols", "Essences", "Fragments", "Abyss", "Breach",
             "Delirium", "Expedition", "Ultimatum", "UncutGems", "Forgemarks", "Verisium",
             "LineageSupportGems", "SoulCores",
         };
@@ -129,6 +129,7 @@ namespace LootValue
         private static int configuredRefreshMinutes = 5;
         private static double chaosPerDivine = 12.0;
         private static double chaosPerExalted = 0.1;
+        internal static double ChaosPerExalted => chaosPerExalted;
         private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(10);
 
         public static double DivineToExaltedRate { get; private set; } = 80.0;
@@ -158,16 +159,19 @@ namespace LootValue
                 if (reply == null)
                 {
                     health.RecordRateLimit();
+                    Console.WriteLine($"[LootValue] {url}: rate limited");
                     return null;
                 }
                 if (!reply.IsSuccessStatusCode)
                 {
+                    Console.WriteLine($"[LootValue] {url}: HTTP {(int)reply.StatusCode}");
                     health.RecordFailure();
                     return null;
                 }
                 var json = await reply.Content.ReadAsStringAsync().ConfigureAwait(false);
                 if (!LooksLikeJson(json))
                 {
+                    Console.WriteLine($"[LootValue] {url}: invalid JSON response");
                     health.RecordFailure();
                     return null;
                 }
@@ -489,6 +493,16 @@ namespace LootValue
                 else if (trimmedBase.Contains("Runemastered", StringComparison.OrdinalIgnoreCase))
                     add($"{trimmedName} Runemastered");
 
+                else if (fullItemPath?.Contains("Verisium", StringComparison.OrdinalIgnoreCase) == true)
+                {
+                    // Localized base names may lack the English prefix. Never guess between two variants.
+                    var forged = $"{trimmedName} Runeforged";
+                    var mastered = $"{trimmedName} Runemastered";
+                    var hasForged = flatPricesChaos.ContainsKey(NormalizeKey(forged));
+                    if (hasForged != flatPricesChaos.ContainsKey(NormalizeKey(mastered)))
+                        add(hasForged ? forged : mastered);
+                }
+
                 var withBase = $"{trimmedName} {trimmedBase}";
                 if (!trimmedName.EndsWith($" {trimmedBase}", StringComparison.OrdinalIgnoreCase) &&
                     flatPricesChaos.ContainsKey(NormalizeKey(withBase)))
@@ -508,6 +522,7 @@ namespace LootValue
                 add(basename);
             }
 
+            addVariantCandidates(itemName);
             addVariantCandidates(scoutText);
             add(scoutText);
             addPathBasename(internalPathBasename);
@@ -518,7 +533,6 @@ namespace LootValue
                     addPathBasename(segment);
             }
 
-            addVariantCandidates(itemName);
             add(itemName);
             return candidates;
         }
@@ -763,7 +777,10 @@ namespace LootValue
 
                 SaveCacheToDisk();
             }
-            catch { }
+            catch (Exception error)
+            {
+                LogFetchError(error);
+            }
             finally
             {
                 isFailingOver = false;
@@ -794,7 +811,7 @@ namespace LootValue
                     // using a separate health tracker while preserving Scout's currency rates.
                     var mergeHealth = new ProviderFetchState();
                     rates = await FetchNinjaStashOverviewsAsync(
-                        flat, pathNames, uniqueArtNames, rates.DivChaos, rates.ExChaos, mergeHealth, preserveRates: true).ConfigureAwait(false);
+                        flat, pathNames, uniqueArtNames, rates.DivChaos, rates.ExChaos, mergeHealth).ConfigureAwait(false);
                     if (!mergeHealth.FailedRepeatedly)
                     {
                         rates = await FetchNinjaExchangeOverviewsAsync(
@@ -913,7 +930,10 @@ namespace LootValue
                     }
                 }
             }
-            catch { }
+            catch (Exception error)
+            {
+                LogFetchError(error);
+            }
 
             if (health.FailedRepeatedly)
             {
@@ -941,7 +961,10 @@ namespace LootValue
                     }
                 }
             }
-            catch { }
+            catch (Exception error)
+            {
+                LogFetchError(error);
+            }
 
             return new RatePair(divChaos, exChaos);
         }
@@ -993,7 +1016,11 @@ namespace LootValue
                         IndexPathName(pathNames, ExtractIconBasename(item["IconUrl"]?.ToString()), text);
                     }
                 }
-                catch { break; }
+                catch (Exception error)
+                {
+                    LogFetchError(error);
+                    break;
+                }
 
                 page++;
             }
@@ -1045,7 +1072,11 @@ namespace LootValue
                         IndexPathName(pathNames, listing.Name, listing.Name);
                     }
                 }
-                catch { break; }
+                catch (Exception error)
+                {
+                    LogFetchError(error);
+                    break;
+                }
 
                 page++;
             }
@@ -1056,6 +1087,8 @@ namespace LootValue
         private sealed class ProviderFetchState
         {
             private const int FailureThreshold = 2;
+
+            public bool HasExchangeRates { get; set; }
 
             public int SuccessfulRequests { get; private set; }
 
@@ -1182,7 +1215,7 @@ namespace LootValue
             if (health.FailedRepeatedly) return rates;
 
             return await FetchNinjaStashOverviewsAsync(
-                flat, pathNames, uniqueArtNames, rates.DivChaos, rates.ExChaos, health, preserveRates: false).ConfigureAwait(false);
+                flat, pathNames, uniqueArtNames, rates.DivChaos, rates.ExChaos, health).ConfigureAwait(false);
         }
 
         private static async Task<RatePair> FetchNinjaExchangeOverviewsAsync(
@@ -1201,6 +1234,7 @@ namespace LootValue
                 var url = $"https://poe.ninja/poe2/api/economy/exchange/current/overview?league={leagueParam}&type={type}";
                 var rates = await FetchNinjaExchangeApi(
                     url, flat, pathNames, divChaos, exChaos, health, onlyIfMissing, preserveRates).ConfigureAwait(false);
+                if (health.HasExchangeRates) preserveRates = true;
                 divChaos = rates.DivChaos;
                 exChaos = rates.ExChaos;
                 if (health.FailedRepeatedly) break;
@@ -1215,16 +1249,15 @@ namespace LootValue
             Dictionary<string, string> uniqueArtNames,
             double divChaos,
             double exChaos,
-            ProviderFetchState health,
-            bool preserveRates)
+            ProviderFetchState health)
         {
             var leagueParam = Uri.EscapeDataString(configuredLeague).Replace("%20", "+");
 
             foreach (var type in NinjaStashTypes)
             {
                 var url = $"https://poe.ninja/poe2/api/economy/stash/current/item/overview?league={leagueParam}&type={type}";
-                exChaos = await FetchNinjaStashApi(
-                    url, flat, pathNames, uniqueArtNames, divChaos, exChaos, health, preserveRates).ConfigureAwait(false);
+                await FetchNinjaStashApi(
+                    url, flat, pathNames, uniqueArtNames, divChaos, exChaos, health).ConfigureAwait(false);
                 if (health.FailedRepeatedly) break;
             }
 
@@ -1248,25 +1281,24 @@ namespace LootValue
                 var data = JObject.Parse(response);
 
                 var primaryCurrency = data["core"]?["primary"]?.ToString() ?? "divine";
-                if (!preserveRates)
+                // Pick one conversion basis for the whole refresh, including stash prices.
+                if (!preserveRates && primaryCurrency.Equals("divine", StringComparison.OrdinalIgnoreCase))
                 {
-                    if (primaryCurrency.Equals("divine", StringComparison.OrdinalIgnoreCase))
+                    var chaosRate = data["core"]?["rates"]?["chaos"]?.Value<double>() ?? 0;
+                    var exaltedRate = data["core"]?["rates"]?["exalted"]?.Value<double>() ?? 0;
+                    if (chaosRate > 0 && exaltedRate > 0)
                     {
-                        var chaosRate = data["core"]?["rates"]?["chaos"]?.Value<double?>() ?? 0.0;
-                        if (chaosRate > 0) divChaos = chaosRate;
+                        divChaos = chaosRate;
+                        exChaos = chaosRate / exaltedRate;
+                        health.HasExchangeRates = true;
                     }
+                }
 
-                    var rateToken = data["core"]?["rates"]?["exalted"];
-                    if (rateToken != null)
-                    {
-                        var r = rateToken.Value<double>();
-                        if (r > 0)
-                        {
-                            DivineToExaltedRate = r;
-                            if (divChaos > 0)
-                                exChaos = divChaos / r;
-                        }
-                    }
+                if (!preserveRates && !health.HasExchangeRates)
+                {
+                    Console.WriteLine($"[LootValue] Missing exchange rates in {url}");
+                    health.RecordFailure();
+                    return new RatePair(divChaos, exChaos);
                 }
 
                 var idToName = new Dictionary<string, string>();
@@ -1298,55 +1330,34 @@ namespace LootValue
                         AddFlatPrice(flat, name, chaos, onlyIfMissing);
                         if (idToIcon.TryGetValue(id, out var iconUrl))
                             IndexPathName(pathNames, ExtractIconBasename(iconUrl), name, onlyIfMissing);
-
-                        if (!preserveRates)
-                        {
-                            if (string.Equals(name, "Divine Orb", StringComparison.OrdinalIgnoreCase))
-                                divChaos = chaos;
-                            if (string.Equals(name, "Exalted Orb", StringComparison.OrdinalIgnoreCase))
-                                exChaos = chaos;
-                        }
                     }
                 }
             }
-            catch { }
+            catch (Exception error)
+            {
+                health.RecordFailure();
+                LogFetchError(error, url);
+            }
 
             return new RatePair(divChaos, exChaos);
         }
 
-        private static async Task<double> FetchNinjaStashApi(
+        private static async Task FetchNinjaStashApi(
             string url,
             Dictionary<string, double> flat,
             Dictionary<string, string> pathNames,
             Dictionary<string, string> uniqueArtNames,
             double divChaos,
             double exChaos,
-            ProviderFetchState health,
-            bool preserveRates)
+            ProviderFetchState health)
         {
             try
             {
                 var response = await TryGetStringAsync(url, health).ConfigureAwait(false);
-                if (response == null) return exChaos;
+                if (response == null) return;
                 var data = JObject.Parse(response);
 
                 var primaryCurrency = data["core"]?["primary"]?.ToString() ?? "exalted";
-                if (!preserveRates)
-                {
-                    if (primaryCurrency.Equals("divine", StringComparison.OrdinalIgnoreCase))
-                    {
-                        var chaosRate = data["core"]?["rates"]?["chaos"]?.Value<double?>() ?? 0.0;
-                        if (chaosRate > 0) divChaos = chaosRate;
-                    }
-
-                    var rateToken = data["core"]?["rates"]?["exalted"];
-                    if (rateToken != null)
-                    {
-                        var r = rateToken.Value<double>();
-                        if (r > 0) DivineToExaltedRate = r;
-                    }
-                }
-
                 if (data["lines"] is JArray lines)
                 {
                     // Detect uniques that share a name across genuinely different base types (e.g. Grand
@@ -1390,9 +1401,16 @@ namespace LootValue
                     }
                 }
             }
-            catch { }
+            catch (Exception error)
+            {
+                health.RecordFailure();
+                LogFetchError(error, url);
+            }
+        }
 
-            return exChaos;
+        private static void LogFetchError(Exception error, [System.Runtime.CompilerServices.CallerMemberName] string operation = "")
+        {
+            Console.WriteLine($"[LootValue] {operation} failed ({error.GetType().Name}): {error.Message}");
         }
 
         private static bool IsRunicVariant(string baseType) =>
@@ -1401,6 +1419,7 @@ namespace LootValue
 
         private static double PrimaryValueToChaos(double value, string primaryCurrency, double divChaos, double exChaos)
         {
+            if (primaryCurrency.Equals("chaos", StringComparison.OrdinalIgnoreCase)) return value;
             if (primaryCurrency.Equals("divine", StringComparison.OrdinalIgnoreCase))
                 return value * (divChaos > 0 ? divChaos : 1.0);
 
