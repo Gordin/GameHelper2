@@ -18,6 +18,9 @@ namespace LootValue
         /// <summary>Draw value labels over items in the open stash panel.</summary>
         public bool ShowStashOverlay = true;
 
+        /// <summary>Draw the total value of the open stash tab at the bottom-right of the stash panel.</summary>
+        public bool ShowStashTabTotal = true;
+
         /// <summary>Draw value labels over items in the open inventory panel.</summary>
         public bool ShowInventoryOverlay = false;
 

@@ -31,6 +31,8 @@
   "settings.rescan_interval.tooltip": "Позиции перерисовываются каждый кадр; повторное сканирование только повторно обнаруживает товары/цены.",
   "settings.reveal_unidentified_uniques": "Выявить неопознанные уникальные предметы (по арту)",
   "settings.show_overlay": "Показывать ценность над наземными предметами",
+  "settings.show_stash_overlay": "Показывать ценность предметов в тайнике",
+  "settings.show_stash_tab_total": "Показывать общую стоимость открытой вкладки тайника",
   "settings.smooth_label_motion": "Плавное движение этикетки (отслеживание скорости)",
   "settings.text_color": "Цвет текста",
   "settings.vertical_offset": "Вертикальное смещение",
