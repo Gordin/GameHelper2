@@ -25,12 +25,22 @@ namespace GameHelper.RemoteObjects.Components
             : base(address) { }
 
         /// <summary>
-        ///     Gets the Buffs/Debuffs associated with the entity.
+        ///     Gets the buffs/debuffs keyed by the original BuffDefinitions name.
+        ///     Source IDs can change between patches and are kept in the value only.
         ///     This is not updated anymore once entity dies.
         /// </summary>
         public ConcurrentDictionary<string, StatusEffectStruct> StatusEffects { get; } = new();
 
         public bool[] FlaskActive { get; private set; } = new bool[5];
+
+        /// <summary>
+        ///     Returns the base name for a saved buff ID ending in a two-digit hex source tag.
+        ///     Try this only after a literal lookup fails. Live names need no conversion.
+        /// </summary>
+        public static string? GetLegacyBaseName(string id) =>
+            id.Length > 3 && id[^3] == '_' && char.IsAsciiHexDigit(id[^2]) && char.IsAsciiHexDigit(id[^1])
+                ? id[..^3]
+                : null;
 
         /// <inheritdoc />
         internal override void ToImGui()
@@ -98,15 +108,6 @@ namespace GameHelper.RemoteObjects.Components
                     statusEffectData.FlaskSlot = -1;
                 }
 
-                MiscHelper.ActiveSkillGemDataParser(
-                    statusEffectData.UnknownIdAndEquipmentInfo,
-                    out _,
-                    out _,
-                    out _,
-                    out _,
-                    out _,
-                    out var skillGemUnknownId);
-
                 var (effectName, effectType) = ((string, byte))Core.GgpkObjectCache.AddOrGetExisting(
                     statusEffectData.BuffDefinationPtr, key =>
                     {
@@ -120,11 +121,6 @@ namespace GameHelper.RemoteObjects.Components
                 else if (statusEffectData.FlaskSlot >= 0 && statusEffectData.FlaskSlot < 5)
                 {
                     this.FlaskActive[statusEffectData.FlaskSlot] = true;
-                }
-
-                if (skillGemUnknownId != 0)
-                {
-                    effectName += $"_{skillGemUnknownId:X}";
                 }
 
                 this.StatusEffects.AddOrUpdate(effectName, statusEffectData, (key, oldValue) =>

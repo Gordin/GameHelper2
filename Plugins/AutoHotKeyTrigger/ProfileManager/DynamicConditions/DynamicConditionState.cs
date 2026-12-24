@@ -34,10 +34,10 @@ namespace AutoHotKeyTrigger.ProfileManager.DynamicConditions
                 var player = state.CurrentAreaInstance.Player;
                 if (player.TryGetComponent<Buffs>(out var playerBuffs))
                 {
-                    this.PlayerAilments = JsonDataHelper.StatusEffectGroups
-                                                  .Where(x => x.Value.Any(playerBuffs.StatusEffects.ContainsKey))
-                                                  .Select(x => x.Key).ToHashSet();
                     this.PlayerBuffs = new BuffDictionary(playerBuffs.StatusEffects);
+                    this.PlayerAilments = JsonDataHelper.StatusEffectGroups
+                                                  .Where(x => x.Value.Any(this.PlayerBuffs.Has))
+                                                  .Select(x => x.Key).ToHashSet();
                 }
 
                 if (player.TryGetComponent<Actor>(out var actorComponent))

@@ -5,6 +5,7 @@
 namespace AutoHotKeyTrigger.ProfileManager.DynamicConditions
 {
     using System.Collections.Generic;
+    using GameHelper.RemoteObjects.Components;
     using GameOffsets.Objects.Components;
     using AutoHotKeyTrigger.ProfileManager.DynamicConditions.Interface;
 
@@ -32,7 +33,7 @@ namespace AutoHotKeyTrigger.ProfileManager.DynamicConditions
         {
             get
             {
-                if (this.source.TryGetValue(id, out var value))
+                if (this.TryGetEffect(id, out var value))
                 {
                     return new StatusEffect(true, value.TimeLeft, value.TotalTime, value.Charges, value.Effectiveness);
                 }
@@ -47,7 +48,11 @@ namespace AutoHotKeyTrigger.ProfileManager.DynamicConditions
         /// <param name="id">The buff id</param>
         public bool Has(string id)
         {
-            return this.source.ContainsKey(id);
+            return this.TryGetEffect(id, out _);
         }
+
+        private bool TryGetEffect(string id, out StatusEffectStruct effect) =>
+            this.source.TryGetValue(id, out effect) ||
+            (Buffs.GetLegacyBaseName(id) is { } name && this.source.TryGetValue(name, out effect));
     }
 }
