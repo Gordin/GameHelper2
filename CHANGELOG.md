@@ -5,6 +5,23 @@ Path of Exile 2. Game patch numbers in the entries refer to the targeted game ve
 
 Sections marked **For plugin devs** cover plugin APIs, compatibility and tooling.
 
+## [3.0.13] - 2026-12-24
+
+### Fixed
+
+- **AutoHotKeyTrigger** rules now work across changes to buff source IDs.
+  Use `PlayerBuffs.Has("invocation_skill_ready")` for new rules. Existing
+  rules and **PlayerBuffBar** watchlists still accept two-digit hexadecimal
+  suffixes like `_77`, `_86` and `_8A`. An exact match takes priority.
+- **PlayerBuffBar** dumps and enemy aura labels now show the original buff
+  names without the suffix GameHelper used to append.
+
+### For plugin devs
+
+- `Buffs.StatusEffects` now groups effects by their original name across
+  sources. Entries with the same name combine stacks and keep the longest
+  remaining duration.
+
 ## [3.0.12] - 2026-12-24
 
 ### Path of Exile 2 1.0.1
