@@ -13,7 +13,7 @@ namespace GameOffsets.Objects.States.InGameState
         [FieldOffset(ContentTagsOffset)] public StdVector ContentTags; // int32 tags
         [FieldOffset(0x148)] public StdVector AreaStats; // int32 stat id/value pairs
         [FieldOffset(MapModsOffset)] public StdVector MapMods; // int32 stat id/value pairs
-        [FieldOffset(0x0CC)] public byte CurrentAreaLevel;
+        [FieldOffset(0x0D0)] public byte CurrentAreaLevel;
         [FieldOffset(0x12C)] public uint CurrentAreaHash;
         [FieldOffset(0x4CC)] public uint GenerationSeed;
         [FieldOffset(0x4D8)] public StdVector GraphRegions; // 0x98-byte region records

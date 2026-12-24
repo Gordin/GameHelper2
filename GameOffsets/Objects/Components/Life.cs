@@ -19,7 +19,8 @@
     [StructLayout(LayoutKind.Explicit, Pack = 1)]
     public struct VitalStruct
     {
-        [FieldOffset(0x00)] public IntPtr VtablePtr;
+        // The vtable precedes the vital payload. Keep all resource fields relative to the payload.
+        public const int VtableOffset = -0x08;
         [FieldOffset(0x08)] public IntPtr PtrToLifeComponent;
 
         /// <summary>

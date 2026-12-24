@@ -30,17 +30,17 @@ namespace Atlas2
         // Ritual state lives on the atlas node-list container: line mode is page mode 6, line id
         // is TinyMT seed word 0, and the pending vector lists selectable starts before the first pick.
         // The committed vector contains the line already chosen.
-        private const int PanelLineModeOffset = 0x687;
+        private const int PanelLineModeOffset = 0x6D7;
         // Current client: ritualLineToggleNode loads this into the reward-roll seed argument.
-        private const int PanelLineIdOffset = 0x690;
-        private const int PanelPendingVecOffset = 0x698;
-        private const int PanelCommittedVecOffset = 0x6B0;
+        private const int PanelLineIdOffset = 0x6E0;
+        private const int PanelPendingVecOffset = 0x6E8;
+        private const int PanelCommittedVecOffset = 0x700;
 
         // The game binary-searches this precomputed candidate table. Each 0x44-byte entry is
         // 17 int32 values: node (x,y), followed by five (x,y,extra) candidate triples. candIdx is
         // the candidate's lexicographic rank after (0,0) sentinels and committed nodes are removed.
-        // 1.0.0c: this vector immediately precedes the connections vector at +0x5F8.
-        private const int PanelCandTableBeginOffset = 0x5E0;
+        // 1.0.1: this vector immediately precedes the connections vector at +0x648.
+        private const int PanelCandTableBeginOffset = 0x630;
         private const int PanelCandTableEndOffset = PanelCandTableBeginOffset + 0x8;
         private const int CandTableEntryStride = 0x44;
         private const int CandTableMaxCandidates = 5;
@@ -340,9 +340,9 @@ namespace Atlas2
         }
 
         // Read the panel's active atlas stats (id -> value, value!=0 only). Chain from
-        // ritualLineToggleNode: panel+X -> +0x1b0 -> +0x3ca8 -> vector [+0x418 begin, +0x420 end],
+        // ritualLineToggleNode: panel+X -> +0x1b0 -> +0x3D28 -> vector [+0x418 begin, +0x420 end],
         // stride 0x28 (10 int32): stat id @ +0x00, value @ +0x08. Gates the reservoir pool and gives
-        // the line length (5 + map_ritual_rite_additional_maps, runtime stat id 0x6685).
+        // the line length (5 + map_ritual_rite_additional_maps, runtime stat id 0x6689).
         // 1.0.0c: both Ritual selection handlers load panel + 0x310 before following +0x1B0.
         // Keep the previous layouts as fallbacks for older clients.
         private static readonly int[] RitualStatsBaseOffsets = { 0x310, 0x308, 0x320 };
@@ -372,7 +372,7 @@ namespace Atlas2
             if (o1 == IntPtr.Zero) return stats;
             var o2 = Read<IntPtr>(IntPtr.Add(o1, 0x1b0));
             if (o2 == IntPtr.Zero) return stats;
-            var holder = Read<IntPtr>(IntPtr.Add(o2, 0x3ca8));
+            var holder = Read<IntPtr>(IntPtr.Add(o2, 0x3D28));
             if (holder == IntPtr.Zero) return stats;
             var begin = Read<IntPtr>(IntPtr.Add(holder, 0x418));
             var end = Read<IntPtr>(IntPtr.Add(holder, 0x420));
@@ -393,11 +393,11 @@ namespace Atlas2
             return stats;
         }
 
-        // Whether a line node ALSO gets a second Rite mod: rand(100) < chance stat 0x6686
+        // Whether a line node ALSO gets a second Rite mod: rand(100) < chance stat 0x668A
         // (map_ritual_rite_additional_modifier_chance_%), on a separate deterministic stream
         // seeded [lineId, committedCount, candIdx, salt] — the salt appears ONLY in this coin
         // flip, never in the mod-pick seed.
-        private const int StatSecondModChance = 0x6686;
+        private const int StatSecondModChance = 0x668A;
         private const uint SecondModCoinSalt = 0x91DA3AD9;
         private const string TwoModFilterOption = "[2 mods]";  // pseudo-entry in the reward dropdown
 
@@ -522,7 +522,7 @@ namespace Atlas2
         }
 
         // Runtime stat id for map_ritual_rite_additional_maps (Stats.dat row + 1).
-        private const int StatAdditionalMaps = 0x6685;
+        private const int StatAdditionalMaps = 0x6689;
         private const int RitualBaseLineLength = 5;   // AtlasPanel_ritualLineToggleNode: stat + 5
         private const int RitualMaxLookaheadDepth = 16;
         private const int RitualMaxPredictNodes = 4000;

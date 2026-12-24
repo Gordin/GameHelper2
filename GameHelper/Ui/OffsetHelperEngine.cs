@@ -1132,7 +1132,8 @@ namespace GameHelper.Ui
 
         private static FieldRow VitalRow(string name, byte[] buf, int abs, OffsetRecoveryHints? hints)
         {
-            var vtable = BitConverter.ToInt64(buf, abs);
+            var vtableOffset = abs + VitalStruct.VtableOffset;
+            var vtable = vtableOffset >= 0 ? BitConverter.ToInt64(buf, vtableOffset) : 0;
             var lifeComponent = BitConverter.ToInt64(buf, abs + 0x08);
             var reservedFlat = BitConverter.ToInt32(buf, abs + 0x10);
             var reservedPercent = BitConverter.ToInt32(buf, abs + 0x14);

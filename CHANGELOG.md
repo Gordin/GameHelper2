@@ -7,6 +7,15 @@ Sections marked **For plugin devs** cover plugin APIs, compatibility and tooling
 
 ## [3.0.12] - 2026-12-24
 
+### Path of Exile 2 1.0.1
+
+- Updated game offsets and regenerated the stat IDs, animations, monster
+  categories and area names for patch 1.0.1. Area levels display correctly
+  again, and the offset helper recognizes the updated life component layout.
+- Updated **Atlas2** and the shared Atlas reader for map connections,
+  badges, hideout rewards and Ritual planning. Corrected Grand Mirror
+  detection and Delirium percentage labels.
+
 ### Added
 
 - **LootValue** shows market prices on vendor offers and the estimated total
@@ -42,7 +51,10 @@ Sections marked **For plugin devs** cover plugin APIs, compatibility and tooling
 
 ### Contributors
 
-Thanks to [@iemn02](https://github.com/iemn02) for expanding LootValue's
+Thanks to [@YokkenUA](https://github.com/YokkenUA) and
+[@IemN02](https://github.com/IemN02) for the 1.0.1 offset changes.
+
+Thanks also to [@IemN02](https://github.com/IemN02) for expanding LootValue's
 currency and unique pricing, improving ground label matching and adding
 stash tab totals and compact prices in [#23](https://github.com/Gordin/GameHelper2/pull/23).
 

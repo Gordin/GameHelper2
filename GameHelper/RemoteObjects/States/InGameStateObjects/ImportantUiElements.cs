@@ -46,16 +46,16 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
         // reverse engineering (dfb52db through afecda4), based on live-memory inspection and
         // Ghidra analysis. Keep the behavioral notes with the offsets when updating them.
         // The panel owns a flat vector of {unknown, source grid, target grid} connection edges.
-        private const int AtlasNodeConnectionsVectorOffset = 0x5F8;
-        private const int AtlasNodeContentNameOffset = 0x278;
+        private const int AtlasNodeConnectionsVectorOffset = 0x648;
+        private const int AtlasNodeContentNameOffset = 0x2C8;
 
-        // +0x388 is the separate vector<u32> content-token store. It contains alternating
+        // +0x390 is the separate vector<u32> content-token store. It contains alternating
         // {stat-row id, value} entries; expose them in the legacy packed form expected by
         // AtlasMapNode (value*64 in the high word, stat id in the low word).
-        // Unlike culled UI badge children, +0x3A0/+0x3A8 is a persistent sorted vector<u8> of
+        // Unlike culled UI badge children, +0x3A8/+0x3B0 is a persistent sorted vector<u8> of
         // EndgameMapContent row indices. AtlasMapNodeWidget's constructor fills it from server
         // chunk cell-state, so it survives fog, off-screen culling, and sea nodes. The public id
-        // is row + 100. This vector does not contain the +0x388 token content.
+        // is row + 100. This vector does not contain the +0x390 token content.
         private const int AtlasNodeBadgeRowToContentId = 100;
         private const int AtlasNodeBadgeContentIdOffset = 0x170;
         private const byte AtlasNodeAccessibleBit = 0x01;
@@ -962,7 +962,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
         }
 
         // Single pass over the node's content container (node[0][0]) collecting, for each badge child:
-        // its address, its content-name string (wide string off the child+0x278 pointer, class-2
+        // its address, its content-name string (inline StdWString at child+0x2C8, class-2
         // labelled content), and its badge content id (u32 at child+0x170). Empty/blank names are
         // skipped; the address and id lists stay child-aligned for callers that need the raw badges.
         private static void ReadAtlasContentContainer(
@@ -1001,13 +1001,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
                 badgeAddresses.Add(childAddr);
                 badgeContentIds.Add(reader.ReadMemory<uint>(childAddr + AtlasNodeBadgeContentIdOffset));
 
-                var contentPtr = reader.ReadMemory<IntPtr>(childAddr + AtlasNodeContentNameOffset);
-                if (contentPtr == IntPtr.Zero)
-                {
-                    continue;
-                }
-
-                var contentName = reader.ReadUnicodeString(contentPtr);
+                var contentName = reader.ReadStdWString(reader.ReadMemory<StdWString>(childAddr + AtlasNodeContentNameOffset));
                 if (!string.IsNullOrWhiteSpace(contentName))
                 {
                     contentNames.Add(contentName);
