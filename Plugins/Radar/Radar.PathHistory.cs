@@ -65,6 +65,12 @@ namespace Radar
             this.pathAreaHash = hash;
             this.areaPaths = this.pathHistory.GetValueOrDefault(hash) ?? new();
             this.savedReachedCount = this.areaPaths.Reached.Count;
+            // Earlier builds tracked the second door separately under either key.
+            if (this.areaPaths.Reached.Contains(AlcovePathPrefix + "1") ||
+                this.areaPaths.Reached.Contains("area|landmark:OtherAlcoveDoors|0"))
+            {
+                this.areaPaths.Reached.Add(AlcovePathPrefix + "0");
+            }
         }
 
         private bool PrunePathHistory(DateTime now)

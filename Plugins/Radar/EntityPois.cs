@@ -58,7 +58,7 @@ namespace Radar
         internal bool MayMatch(string path) =>
             this.HasMissing && (this.icons.Count > 0 || this.paths.ContainsKey(path));
 
-        internal void Observe(Entity entity)
+        internal void Observe(Entity entity, float[][] heights)
         {
             if (!this.HasMissing)
             {
@@ -72,14 +72,26 @@ namespace Radar
                 return;
             }
 
-            if (!entity.TryGetComponent<Render>(out var render))
+            Vector2 location;
+            if (entity.TryGetComponent<Render>(out var render))
+            {
+                var pos = render.GridPosition;
+                location = new Vector2(pos.X, pos.Y);
+            }
+            else if (entity.TryGetComponent<Positioned>(out var positioned) &&
+                     positioned.TryReadGridPosition(out var grid) &&
+                     grid.Y > 0 && grid.Y < heights.Length && grid.X > 0 && grid.X < heights[grid.Y].Length)
+            {
+                // Map markers can remain loaded without Render beyond the encounter's range.
+                location = new Vector2(grid.X + 0.5f, grid.Y + 0.5f);
+            }
+            else
             {
                 return;
             }
 
-            var pos = render.GridPosition;
-            if (pos.X > 0 && pos.Y > 0 && float.IsFinite(pos.X) && float.IsFinite(pos.Y) &&
-                this.Locations.TryAdd(key, [new Vector2(pos.X, pos.Y)]))
+            if (location.X > 0 && location.Y > 0 && float.IsFinite(location.X) && float.IsFinite(location.Y) &&
+                this.Locations.TryAdd(key, [location]))
             {
                 Interlocked.Decrement(ref this.missing);
             }

@@ -253,7 +253,7 @@
     "Metadata/Terrain/Jungle/Aggorat/Outerwall/AggoratOuterArena_Present_02.tdtx:4-y:6": "Cauldron Keeper",
     "Metadata/Terrain/Jungle/Aggorat/Features/Present/AggoratToSunkenCity_Present_02.tdtx:4-y:5": "The Drowned City",
     "Metadata/Terrain/Jungle/Aggorat/Features/Present/AggoratToSunkenCity_Present_01.tdtx:4-y:8": "Waypoint",
-    "entity:Metadata/Terrain/Gallows/Act3/3_11/Objects/VampireCoffinLandmark|Metadata/Terrain/Gallows/Act3/3_11/Objects/VampireSealedMinimapIcon": "Gnawing Alcove"
+    "landmark:GnawingAlcoveEntrance": "Gnawing Alcove"
   },
   "G3_12": {
     "Metadata/Terrain/Dungeon/Ziggurat/ziggurat_outerwall_end_stairsdown_02.tdtx:0-y:0": "Stairs Down",
@@ -338,7 +338,7 @@
     "Metadata/Terrain/Islands/Tiles/Prison/Features/LowerPrison/Maximumprison.tdtx:0-y:0": "Boss",
     "Metadata/Terrain/Islands/Tiles/Prison/Features/dungeon_prison_chapel_01.tdtx:0-y:0": "Flask buff - Need key",
     "Metadata/Terrain/Islands/Tiles/Prison/Features/LowerPrison/Warden_Office.tdtx:2-y:3": "Warden office",
-    "Metadata/Terrain/Islands/Tiles/Prison/Features/LowerPrison/VampireCavern_01.tdtx:4-y:6": "Ichor of Isolation"
+    "Metadata/Terrain/Islands/Tiles/Prison/Features/LowerPrison/VampireCavernEntrance_01.tdtx:3-y:7": "Ichor of Isolation"
   },
   "G4_8b": {
     "Metadata/Terrain/Islands/Tiles/TwilightIsland/Feature/TwilightArena.tdtx:4-y:5": "Boss",
@@ -399,11 +399,13 @@
     "Metadata/Terrain/Oriath/Arena/Feature/ArenaArena_01.tdtx:4-y:7": "Thrax, Cyclops of Trarthus"
   },
   "G5_7": {
+    "entity:Metadata/Terrain/Gallows/Act5/5_7/Objects/Puzzle_Chest|Metadata/Terrain/Gallows/Act5/5_7/Objects/StatuePuzzleMinimapIcon": "Virtuous Statues",
     "Metadata/Terrain/Oriath/Temples/TempleFeature/Temple_of_Innocence.tdtx:7-y:25": "Temple of Innocence",
     "Metadata/Terrain/Oriath/Temples/TempleFeature/Boss_room_01.tdtx:7-y:7": "Phanos, Last Disciple of Auria",
     "Metadata/Terrain/Oriath/Temples/Temples_Exit_01.tdtx:4-y:6": "The Hallowed Tombs"
   },
   "G5_8_1": {
+    "Metadata/Terrain/Oriath/Graveyard/Features/VampireFeature_01_thin.tdtx:1-y:1": "Sanguar Acolyte",
     "Metadata/Terrain/Oriath/Graveyard/Features/Graveyard_Entrance_01.tdtx:5-y:5": "Eternal Pantheon",
     "Metadata/Terrain/Oriath/Graveyard/Features/cem_waypoint.tdtx:1-y:1": "Waypoint",
     "Metadata/Terrain/Oriath/Graveyard/Features/GroundsKeeper_01.tdtx:4-y:2": "Caretaker",
@@ -412,6 +414,7 @@
     "Metadata/Terrain/Oriath/Graveyard/Features/GardenEntrance_01.tdtx:6-y:5": "Gardens of Cecilia"
   },
   "G5_8_2": {
+    "Metadata/Terrain/Oriath/OriathCrypt/Feature/BlightLandmarkWall_01.tdtx:2-y:0": "Guarded Tomb",
     "Metadata/Terrain/Oriath/Graveyard/Blighted_tiles/waypoint.tdtx:1-y:1": "Waypoint",
     "Metadata/Terrain/Oriath/OriathCrypt/Feature/BlightFeature_01.tdtx:6-y:8": "Blighted nest",
     "Metadata/Terrain/Oriath/OriathCrypt/Feature/BlightCore01.tdtx:2-y:1": "Heart of the Blight"
@@ -425,6 +428,7 @@
     "Metadata/Terrain/Oriath/Gardens/Features/EstatesEntrance_01.tdtx:4-y:4": "Fallen Estates"
   },
   "G5_10": {
+    "Metadata/Terrain/Oriath/Estates/metatile_03.tdtx:7-y:0": "Sealed Gate",
     "Metadata/Terrain/Oriath/Estates/GardenEdge/GardenEntrance_03.tdtx:4-y:5": "Gardens of Cecilia",
     "Metadata/Terrain/Oriath/Estates/waypoint.tdtx:1-y:0": "Waypoint",
     "Metadata/Terrain/Oriath/Estates/MansionExterior/MansionAbyss_DenEntrance_01.tdtx:2-y:1": "Den of Pleasure",
@@ -470,8 +474,8 @@
   },
   "G6_2": {
     "Metadata/Terrain/Nightmare/KethFort/Features/Transition_ToTrailOfWorship_03.tdtx:2-y:3": "Corrupted Expanse",
-    "Metadata/Terrain/Nightmare/KethFort/Features/ArenaShape_01.tdtx:11-y:5": "Underground ambush",
-    "Metadata/Terrain/Nightmare/KethFort/Features/Underwater_Feature.tdtx:10-y:16": "Waterfall room",
+    "Metadata/Terrain/Nightmare/KethFort/Features/Underground_Feature_Entrance_01.tdtx:3-y:4": "Asala's Ambition",
+    "Metadata/Terrain/Nightmare/KethFort/Features/Waterfall_Entrance_01.tdtx:1-y:1": "Court of Sacred Waters",
     "Metadata/Terrain/Nightmare/KethFort/Features/Arena_01.tdtx:10-y:14": "Asala, the Divine Sekhema",
     "Metadata/Terrain/Nightmare/KethFort/Features/MeatChamber_01.tdtx:7-y:7": "Return to Corrupted Expanse"
   },

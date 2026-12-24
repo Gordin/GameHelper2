@@ -18,6 +18,13 @@ namespace Radar
         private readonly List<PathRow> pathRows = new();
         private readonly Dictionary<IconPicker, string> pathIconNames = new();
 
+        private const string AlcoveEntrance = "landmark:GnawingAlcoveEntrance";
+        private const string AlcovePathPrefix = "area|" + AlcoveEntrance + "|";
+
+        // Share the first entrance's visit while keeping routes and manual overrides independent.
+        private static string VisitKey(string key) =>
+            key.StartsWith(AlcovePathPrefix, StringComparison.Ordinal) ? AlcovePathPrefix + "0" : key;
+
         private bool IsPathHidden(string key)
         {
             // A manual choice takes precedence even while standing at the POI.
@@ -27,7 +34,7 @@ namespace Radar
             }
 
             // Abyss cracks retire on proximity independently of HideReachedPaths.
-            return this.areaPaths.Reached.Contains(key) &&
+            return this.areaPaths.Reached.Contains(VisitKey(key)) &&
                 (this.Settings.HideReachedPaths || key.StartsWith("abyss|", StringComparison.Ordinal));
         }
 

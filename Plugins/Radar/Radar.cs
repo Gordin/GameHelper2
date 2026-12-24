@@ -60,6 +60,7 @@ namespace Radar
 
         private string currentAreaName = string.Empty;
         private EntityPois entityPois = new(null);
+        private bool importantTgtsEdited;
         private string tmpTileName = string.Empty;
         private string tmpDisplayName = string.Empty;
         private int tmpTgtSelectionCounter = 0;
@@ -417,6 +418,7 @@ namespace Radar
             // Check the spawn position even if the UI or map is still hidden during entry.
             var playerGrid = playerRender.GridPosition;
             var trackingPos = new Vector2(playerGrid.X, playerGrid.Y);
+            this.ResolveAlcoveEntrances(currentAreaInstance.TgtTilesLocations);
             this.CollectPoiPaths(currentAreaInstance.TgtTilesLocations, trackingPos);
 
             if (this.Settings.DrawWhenForeground && !Core.Process.Foreground)
@@ -460,7 +462,7 @@ namespace Radar
                 var entity = entry.Value;
                 if (findPois)
                 {
-                    this.entityPois.Observe(entity);
+                    this.entityPois.Observe(entity, currentAreaInstance.GridHeightData);
                 }
 
                 if (entity.IsValid && (content != null || MapContent.IsBreachTarget(entity.Path) || entity.Path == MapContent.EssencePath))
@@ -638,6 +640,7 @@ namespace Radar
                 this.Settings = JsonConvert.DeserializeObject<RadarSettings>(content) ?? new RadarSettings();
             }
 
+            this.importantTgtsEdited = false;
             if (File.Exists(this.ImportantTgtPathName))
             {
                 var tgtfiles = File.ReadAllText(this.ImportantTgtPathName);
@@ -682,11 +685,14 @@ namespace Radar
             var settingsData = JsonConvert.SerializeObject(this.Settings, Formatting.Indented);
             File.WriteAllText(this.SettingPathname, settingsData);
 
-            if (this.Settings.ImportantTgts.Count > 0)
+            // A build can update the POI file while Radar is running. Only write
+            // it back when the user has edited the list in Radar.
+            if (this.importantTgtsEdited)
             {
                 var tgtfiles = JsonConvert.SerializeObject(
                     this.Settings.ImportantTgts, Formatting.Indented);
                 File.WriteAllText(this.ImportantTgtPathName, tgtfiles);
+                this.importantTgtsEdited = false;
             }
 
             if (this.Settings.BossArenaTgts.Count > 0)
@@ -868,6 +874,27 @@ namespace Radar
             }
         }
 
+        private void ResolveAlcoveEntrances(Dictionary<string, List<Vector2>> tiles)
+        {
+            const string key = AlcoveEntrance;
+            if (this.currentAreaName != "G3_11" || this.entityPois.Locations.ContainsKey(key) ||
+                !tiles.TryGetValue("Metadata/Terrain/forced_blank_allow_doodads.tdtx:0-y:0", out var blanks))
+            {
+                return;
+            }
+
+            // The interior_landmark overlay has a three-tile strip at the door.
+            // Use one point per strip, in stable order for saved path toggles.
+            var step = TileStructure.TileToGridConversion;
+            var across = new Vector2(step, 0);
+            var down = new Vector2(0, step);
+            var centers = blanks.Where(p =>
+                    (blanks.Contains(p - down) && blanks.Contains(p + down)) ||
+                    (blanks.Contains(p - across) && blanks.Contains(p + across)))
+                .OrderBy(p => p.X).ThenBy(p => p.Y).ToList();
+            this.entityPois.Locations.TryAdd(key, centers);
+        }
+
         private void CollectPoiPaths(Dictionary<string, List<Vector2>> tiles, Vector2 playerPos)
         {
             this.pathRows.Clear();
@@ -894,7 +921,7 @@ namespace Radar
                             var nearest = terrain
                                 ? Vector2.Clamp(playerPos, target, target + new Vector2(TileStructure.TileToGridConversion))
                                 : target;
-                            this.MarkReachedIfClose(poiKey, playerPos, nearest);
+                            this.MarkReachedIfClose(VisitKey(poiKey), playerPos, nearest);
                             this.poiSnapshot.Add((poiKey, target));
                             this.AddPathRow(poiKey, tile.Value, target, PathKind.Poi);
                         }
@@ -2643,7 +2670,7 @@ namespace Radar
                     {
                         if (findPois)
                         {
-                            pois.Observe(entity);
+                            pois.Observe(entity, heights);
                         }
 
                         ObserveBreachDecoration(entity);
@@ -3203,6 +3230,7 @@ namespace Radar
 
                     this.Settings.ImportantTgts[key]
                         [this.tmpTileName] = this.tmpDisplayName;
+                    this.importantTgtsEdited = true;
 
                     this.tmpTileName = string.Empty;
                     this.tmpDisplayName = string.Empty;
@@ -3221,6 +3249,7 @@ namespace Radar
                         if (ImGui.SmallButton(this.PluginText.Label("button.delete", "Delete", tgt.Key)))
                         {
                             this.Settings.ImportantTgts["common"].Remove(tgt.Key);
+                            this.importantTgtsEdited = true;
                         }
 
                         ImGui.SameLine();
@@ -3246,6 +3275,7 @@ namespace Radar
                         if (ImGui.SmallButton(this.PluginText.Label("button.delete", "Delete", tgt.Key)))
                         {
                             this.Settings.ImportantTgts[this.currentAreaName].Remove(tgt.Key);
+                            this.importantTgtsEdited = true;
                         }
 
                         ImGui.SameLine();
