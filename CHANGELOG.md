@@ -5,6 +5,47 @@ Path of Exile 2. Game patch numbers in the entries refer to the targeted game ve
 
 Sections marked **For plugin devs** cover plugin APIs, compatibility and tooling.
 
+## [3.0.12] - 2026-12-24
+
+### Added
+
+- **LootValue** shows market prices on vendor offers and the estimated total
+  value of priced items in the open stash tab. You can set a minimum tab
+  total and abbreviate large values with a `k` suffix.
+- **LootValue** covers more PoE 2 1.0 currencies and uniques, including
+  Forgemarks and Sevira's Signets. When using PoE2 Scout, it fills gaps in
+  exchange prices with poe.ninja data while keeping Scout's exchange rates.
+- **Radar** adds Virtuous Statues, Sanguar Acolyte, Guarded Tomb and Sealed
+  Gate to the Act 5 campaign map.
+
+### Changed
+
+- **Radar** now routes to the entrances for Ichor of Isolation and both
+  Gnawing Alcove doors. Reaching either door counts as visiting both.
+  You can still toggle each path independently.
+- In Asala's Dream, **Radar** now points to the entrances for Asala's
+  Ambition (previously Underground Ambush) and Court of Sacred Waters
+  (previously Waterfall Room).
+- **LootValue** skips unrelated UI panels when scanning ground labels,
+  reduces repeated item scans and updates translations across all supported
+  languages.
+
+### Fixed
+
+- **LootValue** corrects currency conversions and matches ground prices
+  to the right stack or unique more reliably, including unidentified items
+  and uniques that share a base. The option to hide prices on hover now
+  works on unpriced items too.
+- **Radar** can locate markers that only have position data. Saving settings
+  or closing GameHelper now preserves external updates to the POI file
+  unless you edited the list in Radar.
+
+### Contributors
+
+Thanks to [@iemn02](https://github.com/iemn02) for expanding LootValue's
+currency and unique pricing, improving ground label matching and adding
+stash tab totals and compact prices in [#23](https://github.com/Gordin/GameHelper2/pull/23).
+
 ## [3.0.11] - 2026-12-21
 
 ### Added
