@@ -58,5 +58,7 @@
   "status.switching_provider": "Wechsel zu {0} …",
   "status.automatic_fallback": "Automatische Ersatzquelle aktiv: {0}",
   "settings.min_stash_total": "Mindestgesamtwert des Truhenfachs (ex)",
-  "settings.compact_values": "Tausender abkürzen (1k)"
+  "settings.compact_values": "Tausender abkürzen (1k)",
+  "diagnostics.slots.shop": "Händlerangebote",
+  "settings.show_shop_overlay": "Wert über Händlerangeboten anzeigen"
 }

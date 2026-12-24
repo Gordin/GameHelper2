@@ -58,5 +58,7 @@
   "status.switching_provider": "Переключение на {0}…",
   "status.automatic_fallback": "Автоматически выбран резервный источник: {0}",
   "settings.min_stash_total": "Минимальная общая стоимость вкладки тайника (ex)",
-  "settings.compact_values": "Сокращать тысячи (1k)"
+  "settings.compact_values": "Сокращать тысячи (1k)",
+  "diagnostics.slots.shop": "Товары торговца",
+  "settings.show_shop_overlay": "Показывать стоимость товаров торговца"
 }

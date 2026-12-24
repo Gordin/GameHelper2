@@ -58,5 +58,7 @@
   "status.switching_provider": "กำลังเปลี่ยนเป็น {0}…",
   "status.automatic_fallback": "ใช้แหล่งข้อมูลสำรองอัตโนมัติอยู่: {0}",
   "settings.min_stash_total": "มูลค่ารวมขั้นต่ำของแท็บคลัง (ex)",
-  "settings.compact_values": "ย่อจำนวนหลักพัน (1k)"
+  "settings.compact_values": "ย่อจำนวนหลักพัน (1k)",
+  "diagnostics.slots.shop": "ไอเทมในร้านค้า",
+  "settings.show_shop_overlay": "แสดงราคาบนไอเทมในร้านค้า"
 }

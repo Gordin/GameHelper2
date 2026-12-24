@@ -58,5 +58,7 @@
   "status.switching_provider": "Mudando para {0}…",
   "status.automatic_fallback": "Fonte alternativa automática ativa: {0}",
   "settings.min_stash_total": "Valor total mínimo da aba do baú (ex)",
-  "settings.compact_values": "Abreviar milhares (1k)"
+  "settings.compact_values": "Abreviar milhares (1k)",
+  "diagnostics.slots.shop": "Itens do vendedor",
+  "settings.show_shop_overlay": "Mostrar o valor dos itens do vendedor"
 }

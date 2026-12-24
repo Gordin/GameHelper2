@@ -58,5 +58,7 @@
   "status.switching_provider": "Switching to {0}...",
   "status.automatic_fallback": "Automatic fallback active: {0}",
   "settings.min_stash_total": "Minimum stash tab total (ex)",
-  "settings.compact_values": "Abbreviate thousands (1k)"
+  "settings.compact_values": "Abbreviate thousands (1k)",
+  "diagnostics.slots.shop": "Shop items",
+  "settings.show_shop_overlay": "Show value over shop items"
 }

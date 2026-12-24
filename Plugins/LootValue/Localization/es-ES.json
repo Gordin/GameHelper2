@@ -58,5 +58,7 @@
   "status.switching_provider": "Cambiando a {0}…",
   "status.automatic_fallback": "Fuente alternativa automática activa: {0}",
   "settings.min_stash_total": "Valor total mínimo de la pestaña del alijo (ex)",
-  "settings.compact_values": "Abreviar los millares (1k)"
+  "settings.compact_values": "Abreviar los millares (1k)",
+  "diagnostics.slots.shop": "Objetos del vendedor",
+  "settings.show_shop_overlay": "Mostrar el valor de los objetos del vendedor"
 }

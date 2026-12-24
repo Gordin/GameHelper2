@@ -58,5 +58,7 @@
   "status.switching_provider": "Passage à {0}…",
   "status.automatic_fallback": "Source de secours automatique active : {0}",
   "settings.min_stash_total": "Valeur totale minimale de l’onglet du coffre (ex)",
-  "settings.compact_values": "Abréger les milliers (1k)"
+  "settings.compact_values": "Abréger les milliers (1k)",
+  "diagnostics.slots.shop": "Objets du marchand",
+  "settings.show_shop_overlay": "Afficher la valeur des objets du marchand"
 }
