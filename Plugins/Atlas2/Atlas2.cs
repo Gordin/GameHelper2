@@ -77,7 +77,9 @@
             public StdTuple2D<int> GridPosition => Source.GridPosition;
             public List<StdTuple2D<int>> ConnectedGridPositions;
             public string InternalId => Source.MapId;       // internal map id (e.g. "MapUniqueReactor_04"), locale-independent
-            public string MapName;          // normalized display name
+            public string MapName;          // label shown on screen (Russian or English)
+            public string EnglishName;      // name reported by GameHelper
+            public string RussianName;      // looked up by InternalId, same as EnglishName if unknown
             public byte BiomeId => Source.BiomeId;
             public AtlasNodeState State;
             public int BadgeCount => Source.BadgeCount;
@@ -107,6 +109,27 @@
         {
             "MapUniqueReactor_04",
         };
+
+        // Internal map id -> Russian name. GameHelper reports map names in English.
+        private static readonly Dictionary<string, string> RussianMapNames = new(StringComparer.OrdinalIgnoreCase);
+
+        private void LoadMapNames()
+        {
+            var path = Path.Join(DllDirectory, "json", "mapnames_ru.json");
+            if (!File.Exists(path))
+            {
+                Console.WriteLine($"[Atlas2] Missing {path}: Russian map names are unavailable.");
+                return;
+            }
+
+            var names = JsonConvert.DeserializeObject<Dictionary<string, string>>(File.ReadAllText(path));
+            RussianMapNames.Clear();
+            if (names == null)
+                return;
+
+            foreach (var entry in names)
+                RussianMapNames[entry.Key] = NormalizeName(entry.Value);
+        }
 
         public override void OnDisable()
         {
@@ -145,6 +168,7 @@
 
             LoadBiomeMap();
             LoadContentMap();
+            LoadMapNames();
             nodeCache.Clear(); // Categories depend on the loaded content overrides.
         }
 
@@ -179,6 +203,8 @@
                     ref Settings.PathOutlineThickness, 0.5f, 6f, "%.1f px");
 
             ImGui.SeparatorText("Atlas Settings");
+            if (ImGui.Checkbox("Русские названия карт / Russian map names", ref Settings.RussianMapNames))
+                nodeCache.Clear(); // Labels are cached per node.
             ImGui.Checkbox("Hide Completed Maps", ref Settings.HideCompletedMaps);
             ImGui.Checkbox("Hide Not Accessible Maps", ref Settings.HideNotAccessibleMaps);
             ImGui.Checkbox("Show Map Counts", ref Settings.ShowMapCounts);
@@ -817,6 +843,7 @@
                 if (string.IsNullOrWhiteSpace(mapName) && hasGraphIdentity)
                     mapName = $"Unknown Map [{map.Index}]";
 
+                var russianName = RussianMapNames.GetValueOrDefault(map.MapId ?? string.Empty, mapName);
                 var display = map.GetContentDisplayNames(includeUnmapped: false);
                 CategorizeContents(map.ContentNames, display, out var flags, out var contents);
                 var node = new NodeData
@@ -825,7 +852,9 @@
                     Flags = flags,
                     Contents = contents,
                     ConnectedGridPositions = map.ConnectedGridPositions.ToList(),
-                    MapName = mapName,
+                    MapName = Settings.RussianMapNames ? russianName : mapName,
+                    EnglishName = mapName,
+                    RussianName = russianName,
                     State = ToAtlasNodeState(map.State),
                     ContentDisplay = display,
                     ContentDisplayAll = map.GetContentDisplayNames(includeUnmapped: true),
@@ -1454,12 +1483,20 @@
         private static bool MatchesCategory(MapGroupSettings category, NodeData node, string mapName,
             bool searchActive, bool matchesSearch)
         {
-            if (category.Maps.Any(map => NormalizeName(map).Equals(mapName, StringComparison.OrdinalIgnoreCase)))
+            // Group entries may be written in either language, whichever one is on screen.
+            bool IsThisMap(string name)
+            {
+                var normalized = NormalizeName(name);
+                return string.Equals(normalized, node.EnglishName, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(normalized, node.RussianName, StringComparison.OrdinalIgnoreCase);
+            }
+
+            if (category.Maps.Any(IsThisMap))
                 return true;
 
             bool Enabled(string label) => category.BuiltInTargets.TryGetValue(label, out var enabled) && enabled;
             bool Named() => category.BuiltInTargets.Any(target => target.Value
-                && NormalizeName(target.Key).Equals(mapName, StringComparison.OrdinalIgnoreCase));
+                && IsThisMap(target.Key));
 
             return category.BuiltInKey switch
             {
@@ -1494,7 +1531,8 @@
 
         private static bool MatchesSearch(NodeData node, string mapName, string searchTerm)
         {
-            return mapName.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ||
+            return (node.EnglishName?.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                   (node.RussianName?.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ?? false) ||
                    HasAtlasContent(node, searchTerm);
         }
 
