@@ -33,6 +33,9 @@ namespace LootValue
         /// <summary>Draw value labels over items in the open Ritual reward window.</summary>
         public bool ShowRitualOverlay = true;
 
+        /// <summary>Draw value labels over items in the open War Spoils container window.</summary>
+        public bool ShowWarSpoilsOverlay = true;
+
         /// <summary>Draw market values over shop offers.</summary>
         public bool ShowShopOverlay = true;
 

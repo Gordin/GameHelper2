@@ -44,6 +44,7 @@ namespace LootValue
         // Buy or Sell window, tab host, active page, item grid.
         private static ReadOnlySpan<int> ShopGridPath => [86, 7, 1, 0, 0];
         private static readonly int[] RitualRewardGridPath = { 80, 13 };
+        private static readonly int[] WarSpoilsGridRelPath = { 3, 2 };
 
         private readonly List<LootLabel> cachedLabels = new();
         private readonly Dictionary<uint, Tracked> trackWorld = new();
@@ -67,14 +68,17 @@ namespace LootValue
         private SlotScanReport rightSlotReport = new(IntPtr.Zero);
         private SlotScanReport ritualSlotReport = new(IntPtr.Zero);
         private SlotScanReport shopSlotReport = new(IntPtr.Zero);
+        private SlotScanReport warSpoilsSlotReport = new(IntPtr.Zero);
         private List<SlotInfo> cachedLeftSlots = new();
         private List<SlotInfo> cachedRightSlots = new();
         private List<SlotInfo> cachedRitualSlots = new();
         private List<SlotInfo> cachedShopSlots = new();
+        private List<SlotInfo> cachedWarSpoilsSlots = new();
         private IntPtr cachedLeftPanelAddress;
         private IntPtr cachedRightPanelAddress;
         private IntPtr cachedRitualGridAddress;
         private IntPtr cachedShopGridAddress;
+        private IntPtr cachedWarSpoilsGridAddress;
         private string cachedLeftTotalText = string.Empty;
         private Vector2 cachedLeftTotalAnchor;
         private bool hasLeftTotalAnchor;
@@ -183,10 +187,12 @@ namespace LootValue
             this.cachedRightSlots.Clear();
             this.cachedRitualSlots.Clear();
             this.cachedShopSlots?.Clear();
+            this.cachedWarSpoilsSlots?.Clear();
             this.cachedLeftPanelAddress = IntPtr.Zero;
             this.cachedRightPanelAddress = IntPtr.Zero;
             this.cachedRitualGridAddress = IntPtr.Zero;
             this.cachedShopGridAddress = IntPtr.Zero;
+            this.cachedWarSpoilsGridAddress = IntPtr.Zero;
             this.cachedLeftTotalText = string.Empty;
             this.cachedLeftTotalAnchor = Vector2.Zero;
             this.hasLeftTotalAnchor = false;
@@ -225,6 +231,7 @@ namespace LootValue
             ImGui.Checkbox(this.PluginText.Label("settings.compact_values", "Abbreviate thousands (1k)", "LootValueCompactValues"), ref this.Settings.CompactValues);
             ImGui.Checkbox(this.PluginText.Label("settings.show_inventory_overlay", "Show value over inventory items", "LootValueShowInventoryOverlay"), ref this.Settings.ShowInventoryOverlay);
             ImGui.Checkbox(this.PluginText.Label("settings.show_ritual_overlay", "Show value over Ritual rewards", "LootValueShowRitualOverlay"), ref this.Settings.ShowRitualOverlay);
+            ImGui.Checkbox(this.PluginText.Label("settings.show_war_spoils_overlay", "Show value over War Spoils rewards", "LootValueShowWarSpoilsOverlay"), ref this.Settings.ShowWarSpoilsOverlay);
             ImGui.Checkbox(this.PluginText.Label("settings.show_shop_overlay", "Show value over shop items", "LootValueShowShopOverlay"), ref this.Settings.ShowShopOverlay);
             ImGui.Checkbox(this.PluginText.Label("settings.show_currency_exchange_overlay", "Show owned-stack values in Currency Exchange", "LootValueShowCurrencyExchangeOverlay"), ref this.Settings.ShowCurrencyExchangeOverlay);
             ImGui.Checkbox(this.PluginText.Label("settings.hide_when_game_unfocused", "Hide values when game is not focused", "LootValueHideWhenGameUnfocused"), ref this.Settings.HideWhenGameInBackground);
@@ -356,7 +363,8 @@ namespace LootValue
             }
 
             if (this.Settings.ShowStashOverlay || this.Settings.ShowStashTabTotal ||
-                this.Settings.ShowInventoryOverlay || this.Settings.ShowRitualOverlay || this.Settings.ShowShopOverlay ||
+                this.Settings.ShowInventoryOverlay || this.Settings.ShowRitualOverlay ||
+                this.Settings.ShowWarSpoilsOverlay || this.Settings.ShowShopOverlay ||
                 this.Settings.ShowSlotDebugInfo)
             {
                 this.DrawItemSlotValues();
@@ -854,7 +862,7 @@ namespace LootValue
             return true;
         }
 
-        /// <summary>Prices item slots in open stash, inventory, shop, and Ritual reward panels.</summary>
+        /// <summary>Prices item slots in open stash, inventory, shop, Ritual, and War Spoils panels.</summary>
         private void DrawItemSlotValues()
         {
             var gameUi = Core.States.InGameStateObject.GameUi;
@@ -863,18 +871,22 @@ namespace LootValue
             var scanLeft = this.Settings.ShowStashOverlay || this.Settings.ShowStashTabTotal || this.Settings.ShowSlotDebugInfo;
             var scanRight = this.Settings.ShowInventoryOverlay || this.Settings.ShowSlotDebugInfo;
             var scanRitual = this.Settings.ShowRitualOverlay || this.Settings.ShowSlotDebugInfo;
+            var scanWarSpoils = this.Settings.ShowWarSpoilsOverlay || this.Settings.ShowSlotDebugInfo;
             var scanShop = this.Settings.ShowShopOverlay || this.Settings.ShowSlotDebugInfo;
             var leftAddress = scanLeft && gameUi.LeftPanel.IsVisible ? gameUi.LeftPanel.Address : IntPtr.Zero;
             var rightAddress = scanRight && gameUi.RightPanel.IsVisible ? gameUi.RightPanel.Address : IntPtr.Zero;
             var ritualAddress = scanRitual ? this.ResolveVisibleGrid(gameUi.Address, RitualRewardGridPath) : IntPtr.Zero;
+            var warSpoilsAddress = scanWarSpoils ? this.ResolveVisibleWarSpoilsGrid(gameUi) : IntPtr.Zero;
             var shopAddress = scanShop ? this.ResolveVisibleGrid(gameUi.Address, ShopGridPath) : IntPtr.Zero;
 
             if (leftAddress != this.cachedLeftPanelAddress || rightAddress != this.cachedRightPanelAddress ||
-                ritualAddress != this.cachedRitualGridAddress || shopAddress != this.cachedShopGridAddress)
+                ritualAddress != this.cachedRitualGridAddress || warSpoilsAddress != this.cachedWarSpoilsGridAddress ||
+                shopAddress != this.cachedShopGridAddress)
             {
                 this.cachedLeftPanelAddress = leftAddress;
                 this.cachedRightPanelAddress = rightAddress;
                 this.cachedRitualGridAddress = ritualAddress;
+                this.cachedWarSpoilsGridAddress = warSpoilsAddress;
                 this.cachedShopGridAddress = shopAddress;
                 this.nextSlotScanUtc = DateTime.MinValue;
             }
@@ -925,21 +937,25 @@ namespace LootValue
                 }
 
                 this.ScanOfferGrid(ritualAddress, ref this.cachedRitualSlots, out this.ritualSlotReport);
+                this.ScanOfferGrid(warSpoilsAddress, ref this.cachedWarSpoilsSlots, out this.warSpoilsSlotReport);
                 this.ScanOfferGrid(shopAddress, ref this.cachedShopSlots, out this.shopSlotReport);
             }
 
             var leftScroll = GetScrollFrameState(this.cachedLeftSlots);
             var rightScroll = GetScrollFrameState(this.cachedRightSlots);
             var ritualScroll = GetScrollFrameState(this.cachedRitualSlots);
+            var warSpoilsScroll = GetScrollFrameState(this.cachedWarSpoilsSlots);
             var shopScroll = GetScrollFrameState(this.cachedShopSlots);
             var hidePrices = this.Settings.HideSlotPricesOnHover &&
                              (IsAnySlotHovered(this.cachedLeftSlots, leftScroll) ||
                               IsAnySlotHovered(this.cachedRightSlots, rightScroll) ||
                               IsAnySlotHovered(this.cachedRitualSlots, ritualScroll) ||
+                              IsAnySlotHovered(this.cachedWarSpoilsSlots, warSpoilsScroll) ||
                               IsAnySlotHovered(this.cachedShopSlots, shopScroll));
             this.DrawItemSlots(this.cachedLeftSlots, this.Settings.ShowStashOverlay, hidePrices, leftScroll);
             this.DrawItemSlots(this.cachedRightSlots, this.Settings.ShowInventoryOverlay, hidePrices, rightScroll);
             this.DrawItemSlots(this.cachedRitualSlots, this.Settings.ShowRitualOverlay, hidePrices, ritualScroll);
+            this.DrawItemSlots(this.cachedWarSpoilsSlots, this.Settings.ShowWarSpoilsOverlay, hidePrices, warSpoilsScroll);
             this.DrawItemSlots(this.cachedShopSlots, this.Settings.ShowShopOverlay, hidePrices, shopScroll);
             if (this.Settings.ShowStashTabTotal && leftAddress != IntPtr.Zero &&
                 this.cachedLeftTotalText.Length > 0)
@@ -964,6 +980,87 @@ namespace LootValue
 
             return this.TryGetVisibleChildren(root, out var tiles) && tiles.Length is > 0 and <= 256
                 ? root : IntPtr.Zero;
+        }
+
+        private IntPtr ResolveVisibleWarSpoilsGrid(ImportantUiElements gameUi)
+        {
+            var container = gameUi.GenericItemContainer;
+            if (!container.IsVisible || container.Address == IntPtr.Zero)
+            {
+                return IntPtr.Zero;
+            }
+
+            var candidate = this.ResolveVisibleGrid(container.Address, WarSpoilsGridRelPath);
+            if (this.HasValidDirectItemChild(candidate, 48))
+            {
+                return candidate;
+            }
+
+            // Fallback for controller mode or internal GenericItemContainer layout shifts:
+            // search inside the visible GenericItemContainer subtree for a valid item container.
+            var queue = new Queue<IntPtr>();
+            var visited = new HashSet<IntPtr>();
+            var anyValidItem = false;
+            queue.Enqueue(container.Address);
+
+            while (queue.Count > 0 && visited.Count < 256)
+            {
+                var current = queue.Dequeue();
+                if (current == IntPtr.Zero || !visited.Add(current)) continue;
+                if (!this.TryGetVisibleChildren(current, out var children)) continue;
+
+                if (current != candidate &&
+                    this.HasValidDirectItemChild(current, 48) &&
+                    PluginUiElementReflection.TryGetAbsoluteRect(current, out _, out var rectSize) &&
+                    rectSize.X >= 40f && rectSize.Y >= 40f)
+                {
+                    return current;
+                }
+
+                if (!anyValidItem && this.HasValidItemPointer(current))
+                {
+                    anyValidItem = true;
+                }
+
+                foreach (var child in children)
+                {
+                    if (child != IntPtr.Zero) queue.Enqueue(child);
+                }
+            }
+
+            return anyValidItem &&
+                   PluginUiElementReflection.TryGetAbsoluteRect(container.Address, out _, out var containerSize) &&
+                   containerSize.X >= 40f && containerSize.Y >= 40f
+                ? container.Address
+                : IntPtr.Zero;
+        }
+
+        private bool HasValidDirectItemChild(IntPtr container, int maxChildren)
+        {
+            if (!this.TryGetVisibleChildren(container, out var tiles) ||
+                tiles.Length < 1 || tiles.Length > maxChildren)
+            {
+                return false;
+            }
+
+            foreach (var tile in tiles)
+            {
+                if (this.HasValidItemPointer(tile))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private bool HasValidItemPointer(IntPtr element)
+        {
+            if (element == IntPtr.Zero || this.readIntPtrMethod == null) return false;
+            var pointerValue = this.readIntPtrMethod.Invoke(this.handleObj, new object[] { element + UiElementItemAddressOffset });
+            return pointerValue is IntPtr itemAddress &&
+                   itemAddress != IntPtr.Zero &&
+                   PluginUiElementReflection.TryValidateItemAddress(itemAddress, out _, out _);
         }
 
         private void ScanOfferGrid(IntPtr grid, ref List<SlotInfo> slots, out SlotScanReport report)
@@ -1253,6 +1350,9 @@ namespace LootValue
                 this.DrawSlotScanReport(this.PluginText.T("diagnostics.slots.right_panel", "Right panel (inventory)"), this.rightSlotReport);
                 ImGui.Separator();
                 this.DrawSlotScanReport(this.PluginText.T("diagnostics.slots.ritual_rewards", "Ritual rewards"), this.ritualSlotReport);
+                ImGui.Separator();
+                this.DrawSlotScanReport(this.PluginText.T("diagnostics.slots.war_spoils", "War Spoils"), this.warSpoilsSlotReport);
+                ImGui.Separator();
                 this.DrawSlotScanReport(this.PluginText.T("diagnostics.slots.shop", "Shop items"), this.shopSlotReport);
             }
 
