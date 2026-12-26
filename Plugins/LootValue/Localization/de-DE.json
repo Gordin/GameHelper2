@@ -60,5 +60,7 @@
   "settings.min_stash_total": "Mindestgesamtwert des Truhenfachs (ex)",
   "settings.compact_values": "Tausender abkürzen (1k)",
   "diagnostics.slots.shop": "Händlerangebote",
+  "diagnostics.slots.war_spoils": "Kriegsbeute (War Spoils)",
+  "settings.show_war_spoils_overlay": "Wert über Kriegsbeute anzeigen",
   "settings.show_shop_overlay": "Wert über Händlerangeboten anzeigen"
 }

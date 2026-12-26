@@ -24,7 +24,7 @@ namespace LootValue
     using Newtonsoft.Json.Linq;
 
     /// <summary>
-    ///     LootValue plugin — prices ground, stash, inventory, Ritual reward, and Currency Exchange items.
+    ///     LootValue plugin — prices ground, stash, inventory, shop, Ritual, War Spoils, and Currency Exchange items.
     ///     Unidentified uniques are revealed by name via their icon art.
     /// </summary>
     public sealed class LootValueCore : PCore<LootValueSettings>
@@ -44,7 +44,9 @@ namespace LootValue
         // Buy or Sell window, tab host, active page, item grid.
         private static ReadOnlySpan<int> ShopGridPath => [86, 7, 1, 0, 0];
         private static readonly int[] RitualRewardGridPath = { 80, 13 };
-        private static readonly int[] WarSpoilsGridRelPath = { 3, 2 };
+        private const int MaxGridTiles = 256;
+        private const int MaxWarSpoilsNodes = 256;
+        private static ReadOnlySpan<int> WarSpoilsGridRelPath => [3, 2];
 
         private readonly List<LootLabel> cachedLabels = new();
         private readonly Dictionary<uint, Tracked> trackWorld = new();
@@ -78,7 +80,7 @@ namespace LootValue
         private IntPtr cachedRightPanelAddress;
         private IntPtr cachedRitualGridAddress;
         private IntPtr cachedShopGridAddress;
-        private IntPtr cachedWarSpoilsGridAddress;
+        private IntPtr cachedWarSpoilsContainerAddress;
         private string cachedLeftTotalText = string.Empty;
         private Vector2 cachedLeftTotalAnchor;
         private bool hasLeftTotalAnchor;
@@ -192,7 +194,7 @@ namespace LootValue
             this.cachedRightPanelAddress = IntPtr.Zero;
             this.cachedRitualGridAddress = IntPtr.Zero;
             this.cachedShopGridAddress = IntPtr.Zero;
-            this.cachedWarSpoilsGridAddress = IntPtr.Zero;
+            this.cachedWarSpoilsContainerAddress = IntPtr.Zero;
             this.cachedLeftTotalText = string.Empty;
             this.cachedLeftTotalAnchor = Vector2.Zero;
             this.hasLeftTotalAnchor = false;
@@ -876,17 +878,20 @@ namespace LootValue
             var leftAddress = scanLeft && gameUi.LeftPanel.IsVisible ? gameUi.LeftPanel.Address : IntPtr.Zero;
             var rightAddress = scanRight && gameUi.RightPanel.IsVisible ? gameUi.RightPanel.Address : IntPtr.Zero;
             var ritualAddress = scanRitual ? this.ResolveVisibleGrid(gameUi.Address, RitualRewardGridPath) : IntPtr.Zero;
-            var warSpoilsAddress = scanWarSpoils ? this.ResolveVisibleWarSpoilsGrid(gameUi) : IntPtr.Zero;
+            // Core exposes this container only on the mouse and keyboard HUD.
+            var container = gameUi.GenericItemContainer;
+            var warSpoilsContainerAddress = scanWarSpoils && container.Address != IntPtr.Zero && container.IsVisible
+                ? container.Address : IntPtr.Zero;
             var shopAddress = scanShop ? this.ResolveVisibleGrid(gameUi.Address, ShopGridPath) : IntPtr.Zero;
 
             if (leftAddress != this.cachedLeftPanelAddress || rightAddress != this.cachedRightPanelAddress ||
-                ritualAddress != this.cachedRitualGridAddress || warSpoilsAddress != this.cachedWarSpoilsGridAddress ||
+                ritualAddress != this.cachedRitualGridAddress || warSpoilsContainerAddress != this.cachedWarSpoilsContainerAddress ||
                 shopAddress != this.cachedShopGridAddress)
             {
                 this.cachedLeftPanelAddress = leftAddress;
                 this.cachedRightPanelAddress = rightAddress;
                 this.cachedRitualGridAddress = ritualAddress;
-                this.cachedWarSpoilsGridAddress = warSpoilsAddress;
+                this.cachedWarSpoilsContainerAddress = warSpoilsContainerAddress;
                 this.cachedShopGridAddress = shopAddress;
                 this.nextSlotScanUtc = DateTime.MinValue;
             }
@@ -937,7 +942,7 @@ namespace LootValue
                 }
 
                 this.ScanOfferGrid(ritualAddress, ref this.cachedRitualSlots, out this.ritualSlotReport);
-                this.ScanOfferGrid(warSpoilsAddress, ref this.cachedWarSpoilsSlots, out this.warSpoilsSlotReport);
+                this.ScanOfferGrid(warSpoilsContainerAddress, ref this.cachedWarSpoilsSlots, out this.warSpoilsSlotReport, isWarSpoils: true);
                 this.ScanOfferGrid(shopAddress, ref this.cachedShopSlots, out this.shopSlotReport);
             }
 
@@ -978,80 +983,58 @@ namespace LootValue
                 root = children[index];
             }
 
-            return this.TryGetVisibleChildren(root, out var tiles) && tiles.Length is > 0 and <= 256
+            return this.TryGetVisibleChildren(root, out var tiles) && tiles.Length is > 0 and <= MaxGridTiles
                 ? root : IntPtr.Zero;
         }
 
-        private IntPtr ResolveVisibleWarSpoilsGrid(ImportantUiElements gameUi)
+        private readonly record struct OfferGrid(IntPtr Address, Vector2 Position, Vector2 Size);
+
+        private OfferGrid ResolveWarSpoilsGrid(IntPtr container)
         {
-            var container = gameUi.GenericItemContainer;
-            if (!container.IsVisible || container.Address == IntPtr.Zero)
-            {
-                return IntPtr.Zero;
-            }
+            if (container == IntPtr.Zero) return default;
 
-            var candidate = this.ResolveVisibleGrid(container.Address, WarSpoilsGridRelPath);
-            if (this.HasValidDirectItemChild(candidate, 48))
-            {
-                return candidate;
-            }
+            var candidate = this.ResolveVisibleGrid(container, WarSpoilsGridRelPath);
+            var grid = this.ValidateOfferGrid(candidate);
+            if (grid.Address != IntPtr.Zero) return grid;
 
-            // Fallback for controller mode or internal GenericItemContainer layout shifts:
-            // search inside the visible GenericItemContainer subtree for a valid item container.
+            // Allow layout shifts within the visible container. Bound the queue as well as the reads.
             var queue = new Queue<IntPtr>();
-            var visited = new HashSet<IntPtr>();
-            var anyValidItem = false;
-            queue.Enqueue(container.Address);
-
-            while (queue.Count > 0 && visited.Count < 256)
+            var visited = new HashSet<IntPtr> { container };
+            queue.Enqueue(container);
+            while (queue.TryDequeue(out var current))
             {
-                var current = queue.Dequeue();
-                if (current == IntPtr.Zero || !visited.Add(current)) continue;
                 if (!this.TryGetVisibleChildren(current, out var children)) continue;
-
-                if (current != candidate &&
-                    this.HasValidDirectItemChild(current, 48) &&
-                    PluginUiElementReflection.TryGetAbsoluteRect(current, out _, out var rectSize) &&
-                    rectSize.X >= 40f && rectSize.Y >= 40f)
+                if (current != candidate)
                 {
-                    return current;
-                }
-
-                if (!anyValidItem && this.HasValidItemPointer(current))
-                {
-                    anyValidItem = true;
+                    grid = this.ValidateOfferGrid(current, children);
+                    if (grid.Size.X >= 40f && grid.Size.Y >= 40f) return grid;
                 }
 
                 foreach (var child in children)
                 {
-                    if (child != IntPtr.Zero) queue.Enqueue(child);
+                    if (visited.Count >= MaxWarSpoilsNodes) break;
+                    if (child != IntPtr.Zero && visited.Add(child)) queue.Enqueue(child);
                 }
             }
 
-            return anyValidItem &&
-                   PluginUiElementReflection.TryGetAbsoluteRect(container.Address, out _, out var containerSize) &&
-                   containerSize.X >= 40f && containerSize.Y >= 40f
-                ? container.Address
-                : IntPtr.Zero;
+            return default;
         }
 
-        private bool HasValidDirectItemChild(IntPtr container, int maxChildren)
+        // All offer grids must have a valid direct item tile. Only validate at the rescan interval.
+        private OfferGrid ValidateOfferGrid(IntPtr address, IntPtr[]? tiles = null)
         {
-            if (!this.TryGetVisibleChildren(container, out var tiles) ||
-                tiles.Length < 1 || tiles.Length > maxChildren)
-            {
-                return false;
-            }
+            if (address == IntPtr.Zero) return default;
+            if (tiles == null && !this.TryGetVisibleChildren(address, out tiles)) return default;
+            if (tiles.Length is 0 or > MaxGridTiles) return default;
 
             foreach (var tile in tiles)
             {
-                if (this.HasValidItemPointer(tile))
-                {
-                    return true;
-                }
+                if (!this.HasValidItemPointer(tile)) continue;
+                return PluginUiElementReflection.TryGetAbsoluteRect(address, out var position, out var size)
+                    ? new OfferGrid(address, position, size) : default;
             }
 
-            return false;
+            return default;
         }
 
         private bool HasValidItemPointer(IntPtr element)
@@ -1063,28 +1046,19 @@ namespace LootValue
                    PluginUiElementReflection.TryValidateItemAddress(itemAddress, out _, out _);
         }
 
-        private void ScanOfferGrid(IntPtr grid, ref List<SlotInfo> slots, out SlotScanReport report)
+        private void ScanOfferGrid(IntPtr address, ref List<SlotInfo> slots, out SlotScanReport report, bool isWarSpoils = false)
         {
-            // Validate direct tiles only at the rescan interval, not on every frame.
-            if (this.TryGetVisibleChildren(grid, out var tiles) &&
-                PluginUiElementReflection.TryGetAbsoluteRect(grid, out var position, out var size))
+            var grid = isWarSpoils ? this.ResolveWarSpoilsGrid(address) : this.ValidateOfferGrid(address);
+            if (grid.Address != IntPtr.Zero)
             {
-                foreach (var tile in tiles)
-                {
-                    var pointer = this.readIntPtrMethod?.Invoke(this.handleObj, new object[] { tile + UiElementItemAddressOffset });
-                    if (pointer is IntPtr item && item != IntPtr.Zero &&
-                        PluginUiElementReflection.TryValidateItemAddress(item, out _, out _))
-                    {
-                        slots = this.ScanItemSlots(grid, position, size, out report, out _);
-                        return;
-                    }
-                }
+                slots = this.ScanItemSlots(grid.Address, grid.Position, grid.Size, out report, out _);
+                return;
             }
 
             // Hot Reload can add the shop cache to an already running plugin instance.
             slots ??= new List<SlotInfo>();
             slots.Clear();
-            report = new SlotScanReport(grid);
+            report = new SlotScanReport(address);
         }
 
         private List<SlotInfo> ScanItemSlots(
