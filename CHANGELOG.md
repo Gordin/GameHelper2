@@ -7,19 +7,24 @@ Sections marked **For plugin devs** cover plugin APIs, compatibility and tooling
 
 ## [Unreleased]
 
+## [3.0.13] - 2026-12-26
+
+### Added
+
+- **LootValue** now shows item prices in War Spoils chests when using
+  mouse and keyboard. You can turn these labels off in LootValue settings.
+  Thanks to [@iemn02](https://github.com/iemn02) for the contribution.
+
 ### Fixed
 
 - **Radar** now finds the large map and minimap in controller mode and
   refreshes their placement when switching input modes in the same area.
   Thanks to [@oqpsk](https://github.com/oqpsk) for the controller fix and
   regression tests.
+- **Radar** now removes nearby estimated Abyss pit markers when it finds
+  the actual pit, preventing duplicate markers in areas such as Crypt.
 - Switching input modes now clears stale passive tree nodes so plugins
   can tell when the tree is closed.
-
-## [3.0.13] - 2026-12-24
-
-### Fixed
-
 - **AutoHotKeyTrigger** rules now work across changes to buff source IDs.
   Use `PlayerBuffs.Has("invocation_skill_ready")` for new rules. Existing
   rules and **PlayerBuffBar** watchlists still accept two-digit hexadecimal
