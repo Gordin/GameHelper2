@@ -33,7 +33,7 @@ namespace Radar
                 return !visible;
             }
 
-            // Abyss cracks retire on proximity independently of HideReachedPaths.
+            // Abyss cracks and pit estimates retire on proximity independently of HideReachedPaths.
             return this.areaPaths.Reached.Contains(VisitKey(key)) &&
                 (this.Settings.HideReachedPaths || key.StartsWith("abyss|", StringComparison.Ordinal));
         }

@@ -1666,7 +1666,8 @@ namespace Radar
                     continue;
                 }
 
-                if (node.Value.IconKey == "Abyss Crack" && this.IsAbyssNodeReached(node.Key, reachedCheckPos, gridPos))
+                if ((node.Value.IsEstimate || node.Value.IconKey == "Abyss Crack") &&
+                    this.IsAbyssNodeReached(node.Key, reachedCheckPos, gridPos))
                 {
                     continue;
                 }
@@ -2061,6 +2062,13 @@ namespace Radar
 
                 if (node.Value.IconKey == RadarSettings.AbyssPitKey)
                 {
+                    // A scatter ring can exist without a pit. Retire only the estimate so
+                    // a real pit discovered later at the same position remains routable.
+                    if (node.Value.IsEstimate && this.IsAbyssNodeReached(node.Key, pPos, gridPos))
+                    {
+                        continue;
+                    }
+
                     var distance = Vector2.DistanceSquared(pPos, gridPos);
                     if (distance < bestDistance ||
                         (distance == bestDistance && string.CompareOrdinal(node.Key, nearest?.key) < 0))
@@ -2806,7 +2814,7 @@ namespace Radar
         }
 
         /// <summary>
-        /// Whether a cached Abyss crack has been reached. Abyss entities can disappear
+        /// Whether a cached Abyss crack or pit estimate has been reached. Abyss entities can disappear
         /// while their tracked nodes intentionally remain cached, so this uses the node's stable
         /// position key and the per-area reached set to keep both its icon and path retired after
         /// leaving and returning to the same map instance.
