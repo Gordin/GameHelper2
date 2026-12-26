@@ -119,6 +119,7 @@ namespace LootValue
 
             PoeNinjaPriceFetcher.Configure(this.Settings.PriceSource, this.Settings.League ?? string.Empty, this.Settings.RefreshIntervalMin);
             PoeNinjaPriceFetcher.Initialize(this.DllDirectory);
+            ItemNameDatabase.Initialize(this.DllDirectory);
         }
 
         private bool TryMigrateLeagueDefault()
@@ -525,7 +526,16 @@ namespace LootValue
                 if (firstLine.Length < 3) continue;
 
                 if (!TryParseTagLabel(firstLine, out var count, out var name)) continue;
-                if (!this.groundDropsByName.ContainsKey(name)) continue;
+                if (!this.groundDropsByName.ContainsKey(name))
+                {
+                    // An identified unique shows its own name first and the base type on line 2.
+                    // Ground matching knows the localized base type, but not the localized unique name.
+                    if (newline < 0) continue;
+                    var secondLine = text[(newline + 1)..].Split('\n')[0].Trim();
+                    if (!this.groundDropsByName.ContainsKey(secondLine)) continue;
+                    name = secondLine;
+                }
+
                 if (!PluginUiElementReflection.TryGetAbsoluteRect(el, out var pos, out var size)) continue;
                 if (size.X <= 0f || pos == Vector2.Zero) continue;
 
@@ -547,7 +557,7 @@ namespace LootValue
         {
             count = 1;
             name = text;
-            var m = Regex.Match(text, @"^(\d+)\s*x\s+(.+)$", RegexOptions.IgnoreCase);
+            var m = Regex.Match(text, @"^(\d+)\s*[x×х]\s+(.+)$", RegexOptions.IgnoreCase);
             if (m.Success)
             {
                 if (!int.TryParse(m.Groups[1].Value, out count) || count < 1)
@@ -850,7 +860,7 @@ namespace LootValue
             text = string.Empty;
             color = 0;
             highlight = false;
-            var price = PoeNinjaPriceFetcher.GetPrice(itemName);
+            var price = PoeNinjaPriceFetcher.GetPrice(ItemNameDatabase.EnglishByName(itemName));
             if (price == null) return false;
 
             var priced = new PoeNinjaPrice { PriceChaos = price.PriceChaos * amount };
@@ -1539,6 +1549,7 @@ namespace LootValue
                 var baseName = item.TryGetComponent<Base>(out var b) ? b.BaseItemName : string.Empty;
                 var art = item.TryGetComponent<RenderItem>(out var ri) ? ExtractArtBasename(ri.ResourcePath) : string.Empty;
                 var ok = this.TryPriceItem(item, out var ex, out var lbl);
+                var english = ItemNameDatabase.EnglishByPath(item.Path, "?");
                 if (ok)
                 {
                     priced++;
@@ -1548,8 +1559,8 @@ namespace LootValue
                 if (this.diagSamples.Count < 20)
                 {
                     this.diagSamples.Add(ok
-                        ? $"{rarity} {baseName} [art={art}] -> {lbl} ({ex:0.##} ex)"
-                        : $"{rarity} {baseName} [art={art}] -> {this.PluginText.T("diagnostics.no_price", "NO PRICE")}");
+                        ? $"{rarity} {baseName} (en={english}) [art={art}] -> {lbl} ({ex:0.##} ex)"
+                        : $"{rarity} {baseName} (en={english}) [path={item.Path}] [art={art}] -> {this.PluginText.T("diagnostics.no_price", "NO PRICE")}");
                 }
             }
 
@@ -1603,6 +1614,9 @@ namespace LootValue
             var baseName = item.TryGetComponent<Base>(out var baseComp) ? baseComp.BaseItemName?.Trim() ?? string.Empty : string.Empty;
             var artBasename = item.TryGetComponent<RenderItem>(out var renderItem) ? ExtractArtBasename(renderItem.ResourcePath) : string.Empty;
             var fullItemPath = item.Path ?? string.Empty;
+
+            // Price sources only know English names; the client may be in another language.
+            baseName = ItemNameDatabase.EnglishByPath(fullItemPath, baseName);
             var internalName = fullItemPath.Contains('/') ? fullItemPath[(fullItemPath.LastIndexOf('/') + 1)..] : fullItemPath;
 
             var itemName = baseName;
@@ -1615,7 +1629,10 @@ namespace LootValue
             if (string.IsNullOrWhiteSpace(itemName)) return false;
 
             var modLines = rarity == Rarity.Unique ? ItemModHelper.GetModLines(item) : null;
-            var price = PoeNinjaPriceFetcher.GetPrice(itemName, modLines, internalName, fullItemPath, baseType: baseName);
+            var price = PoeNinjaPriceFetcher.GetPrice(itemName, modLines, internalName, fullItemPath,
+                // For non-uniques the exact base name must win over guesses made from the path.
+                scoutText: rarity == Rarity.Unique ? null : baseName,
+                baseType: baseName);
             if (price == null) return false;
 
             var stack = item.TryGetComponent<Stack>(out var stackComp) && stackComp.Count > 1 ? stackComp.Count : 1;
