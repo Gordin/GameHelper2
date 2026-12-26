@@ -5,6 +5,17 @@ Path of Exile 2. Game patch numbers in the entries refer to the targeted game ve
 
 Sections marked **For plugin devs** cover plugin APIs, compatibility and tooling.
 
+## [Unreleased]
+
+### Fixed
+
+- **Radar** now finds the large map and minimap in controller mode and
+  refreshes their placement when switching input modes in the same area.
+  Thanks to [@oqpsk](https://github.com/oqpsk) for the controller fix and
+  regression tests.
+- Switching input modes now clears stale passive tree nodes so plugins
+  can tell when the tree is closed.
+
 ## [3.0.13] - 2026-12-24
 
 ### Fixed
