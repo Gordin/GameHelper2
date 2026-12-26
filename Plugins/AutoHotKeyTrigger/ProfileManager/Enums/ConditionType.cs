@@ -95,5 +95,8 @@ namespace AutoHotKeyTrigger.ProfileManager.Enums
         /// </summary>
         DYNAMIC,
 
+        /// <summary>Glory available for a particular skill.</summary>
+        SKILL_GLORY,
+
     }
 }

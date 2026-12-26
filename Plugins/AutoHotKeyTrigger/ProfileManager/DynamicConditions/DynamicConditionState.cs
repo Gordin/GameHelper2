@@ -21,6 +21,22 @@ namespace AutoHotKeyTrigger.ProfileManager.DynamicConditions
     [DynamicLinqType]
     public class DynamicConditionState : IDynamicConditionState
     {
+        private readonly Actor? gloryActor;
+        private IReadOnlyDictionary<string, Actor.SkillGlory>? glory;
+
+        // DynamicConditionState is shared across rules for one update. Read only on first use.
+        private Actor.SkillGlory? FindGlory(string id)
+        {
+            this.glory ??= this.gloryActor?.ReadGloryBySkillId();
+            return this.glory != null && this.glory.TryGetValue(id, out var skill) ? skill : null;
+        }
+
+        public bool GloryReady(string id) => this.FindGlory(id)?.IsReady == true;
+
+        public int? GloryCurrent(string id) => this.FindGlory(id)?.Current;
+
+        public int? GloryRequired(string id) => this.FindGlory(id)?.Required;
+
         private readonly Lazy<NearbyMonsterInfo> nearbyMonsterInfo = null!;
 
         /// <summary>
@@ -42,6 +58,7 @@ namespace AutoHotKeyTrigger.ProfileManager.DynamicConditions
 
                 if (player.TryGetComponent<Actor>(out var actorComponent))
                 {
+                    this.gloryActor = actorComponent;
                     this.PlayerAnimation = (int)actorComponent.Animation;
                     this.PlayerSkillIsUseable = actorComponent.IsSkillUsable;
                     this.MinionCommandSkillIsUsable = actorComponent.UsableMinionCommandSkills;

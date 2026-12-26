@@ -7,6 +7,25 @@ Sections marked **For plugin devs** cover plugin APIs, compatibility and tooling
 
 ## [Unreleased]
 
+## [3.0.14] - 2026-12-26
+
+### Added
+
+- **PlayerBuffBar** can now show current and required Glory for each
+  selected skill. Open **Skill Glory** on a bar and select an equipped
+  skill. Its icon lights up when you have enough Glory.
+- **AutoHotKeyTrigger** now offers a `SKILL_GLORY` condition for checking
+  whether a skill has enough Glory or comparing its current amount with
+  a threshold. Dynamic rules can use `GloryReady("eclipse")`,
+  `GloryCurrent("eclipse") >= 40` and `GloryRequired("eclipse")`.
+
+### For plugin devs
+
+- `Actor.ReadGloryBySkillId()` returns current and required Glory by stable
+  skill ID, combining matching weapon sets. Use `Actor.ReadSkillGlory()`
+  for individual skill keys. The shared `SkillInfo.Rows` catalog maps
+  ActiveSkills rows to IDs, names and icon slots.
+
 ## [3.0.13] - 2026-12-26
 
 ### Added

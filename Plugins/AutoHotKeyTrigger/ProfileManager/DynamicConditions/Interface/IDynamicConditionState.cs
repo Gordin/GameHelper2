@@ -30,6 +30,15 @@ namespace AutoHotKeyTrigger.ProfileManager.DynamicConditions.Interface
         /// </summary>
         HashSet<string> PlayerSkillIsUseable { get; }
 
+        /// <summary>Checks only the Glory requirement for a stable ActiveSkills ID.</summary>
+        bool GloryReady(string id);
+
+        /// <summary>Current Glory, or null if the skill is unavailable.</summary>
+        int? GloryCurrent(string id);
+
+        /// <summary>Computed Glory requirement, or null if the skill is unavailable.</summary>
+        int? GloryRequired(string id);
+
         /// <summary>
         ///     The names of minion "command" skills usable on at least one summoned minion.
         /// </summary>

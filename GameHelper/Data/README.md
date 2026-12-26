@@ -26,7 +26,7 @@ Refresh both files together after a game update. The cooldown record gives
 the zero-based ActiveSkills row. The exporter reads the stable ID, English
 display name and icon path at bytes 0, 8 and 40 respectively (348-byte rows
 in 1.0), extracts the referenced DDS textures and writes
-`Plugins/PlayerBuffBar/SkillIcons.png` and `SkillIcons.json`. The JSON maps
+`Plugins/PlayerBuffBar/SkillIcons.png` and `GameHelper/Data/SkillIcons.json`. The JSON maps
 each row to its ID, name and a 64-pixel cell or -1 for no icon. Row order can change even
 when the artwork stays the same.
 

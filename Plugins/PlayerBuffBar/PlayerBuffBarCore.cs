@@ -225,6 +225,7 @@
 
             ImGui.Separator();
             this.DrawSkillSettings(barIndex, bar);
+            this.DrawGlorySettings(barIndex, bar);
             ImGui.TextUnformatted(this.PluginText.T("section.watchlist", "Watchlist"));
             ImGui.TextWrapped(
                 this.PluginText.T("settings.watchlist_help", "One buff id substring per line. Not for charges/rage. Examples: puppet_master, refutation, archon_undeath."));
@@ -721,7 +722,13 @@
                 }
                 else if (entry.Cooldown is { } cooldown)
                 {
-                    this.DrawSkillCell(draw, new Vector2(x, y), iconSize, entry.WatchId, cooldown);
+                    this.DrawSkillCell(draw, new Vector2(x, y), iconSize, entry.WatchId, cooldown.ActiveSkillsRow,
+                        cooldown.Available, cooldown.Maximum, entry.IsActive, cooldown.NextUseSeconds);
+                }
+                else if (entry.Glory is { } glory)
+                {
+                    this.DrawSkillCell(draw, new Vector2(x, y), iconSize, entry.WatchId, glory.ActiveSkillsRow,
+                        glory.Current, glory.Required, entry.IsActive, null);
                 }
                 else
                 {
@@ -1208,6 +1215,11 @@
                 }
             }
 
+            foreach (var id in bar.GlorySkills)
+            {
+                if (this.gloryEntries.TryGetValue(id, out var glory)) result.Add(glory);
+            }
+
             foreach (var id in bar.CooldownSkills)
             {
                 if (this.skillEntries.TryGetValue(id, out var skill)) result.Add(skill);
@@ -1516,6 +1528,7 @@
         private sealed class BuffDisplayEntry
         {
             public Actor.SkillCooldown? Cooldown;
+            public Actor.SkillGlory? Glory;
             public bool IsTotem;
             public string WatchId = string.Empty;
             public bool IsActive;

@@ -1,4 +1,7 @@
 {
+  "section.glory": "Skill Glory",
+  "settings.glory_help": "Show current and required Glory for selected skills. The icon lights up when enough Glory is available.",
+  "glory.display": "{0} Glory {1}/{2}",
   "section.cooldowns": "Skill cooldowns",
   "settings.cooldowns_help": "Select skills to show available uses and the time until the next use recovers. Only equipped skills with cooldowns appear on the bar.",
   "settings.show_totems": "Show Totems",

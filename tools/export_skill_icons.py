@@ -61,7 +61,7 @@ def main():
     args = parser.parse_args()
     sheet, indices = export(args.game_dir / "Bundles2")
     png = DEST / "SkillIcons.png"
-    index = DEST / "SkillIcons.json"
+    index = ROOT / "GameHelper/Data" / "SkillIcons.json"
     if args.check:
         with Image.open(png) as old:
             if old.size != sheet.size or old.convert("RGBA").tobytes() != sheet.tobytes():

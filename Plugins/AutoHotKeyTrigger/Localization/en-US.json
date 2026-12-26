@@ -86,6 +86,8 @@
   "template.range.tooltip": "Distance is in the same units as the inner/outer circle (default outer circle is 70). Capped at ~150 (the network bubble); monsters beyond that are not loaded by the game.",
   "template.rarity": "rarity",
   "template.shape_shifted": "Player is shape shifted to daemon/wolf/etc.",
+  "template.glory_empty": "Equip a skill that uses Glory to select it.",
+  "template.glory_ready": "Has enough Glory",
   "template.skill": "Skill",
   "template.status_compare.tooltip": "What to compare. {0} ranges from 0 to 100, 0 being buff will expire imminently and 100 meaning it was just applied",
   "template.status_effect.tooltip": "Open Core -> DV -> States -> InGameStateObject -> CurrentAreaInstance -> Player -> Components -> Buffs -> Status Effect to figure out what value to put here. Make sure that (de)buff is active.",

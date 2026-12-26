@@ -29,6 +29,7 @@ namespace AutoHotKeyTrigger.ProfileManager.Templates
                 ConditionType.FLASK_CHARGES => FlaskChargesTemplate.Add(),
                 ConditionType.AILMENT => AilmentTemplate.Add(),
                 ConditionType.FLASK_IS_USEABLE => FlaskIsUseableTemplate.Add(),
+                ConditionType.SKILL_GLORY => SkillGloryTemplate.Add(),
                 ConditionType.IS_SKILL_USEABLE => IsSkillUseableTemplate.Add(),
                 ConditionType.MINION_COMMAND_USEABLE => IsMinionCommandUseableTemplate.Add(),
                 ConditionType.DEPLOYED_OBJECT_COUNT => DeployedObjectTemplate.Add(),

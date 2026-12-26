@@ -21,6 +21,8 @@ namespace PlayerBuffBar
 
         public List<string> CooldownSkills = new();
 
+        public List<string> GlorySkills = new();
+
         public bool AnchorToHealthBar = true;
 
         public bool ShowPositionDummy;
