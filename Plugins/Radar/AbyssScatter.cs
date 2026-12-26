@@ -24,6 +24,10 @@ namespace Radar
 
         private readonly ConcurrentDictionary<uint, Vector2> points = new();
 
+        // Use the same spacing when a confirmed pit replaces a terrain estimate.
+        // In Crypt the estimated center can be a full tile off on one axis and half on the other.
+        internal static bool IsSamePit(Vector2 a, Vector2 b) => Vector2.DistanceSquared(a, b) < 33 * 33;
+
         internal void Observe(Entity entity, float[][] heights)
         {
             if (this.points.ContainsKey(entity.Id) ||
@@ -78,7 +82,7 @@ namespace Radar
             {
                 if (center.X <= 0 || center.Y <= 0 || blocked.Contains(center) || ring.Count < 4 ||
                     !LineWalker.IsWalkable(walkable, bytesPerRow, (int)center.X, (int)center.Y) ||
-                    result.Any(other => Vector2.DistanceSquared(center, other) < 33 * 33))
+                    result.Any(other => IsSamePit(center, other)))
                 {
                     continue;
                 }

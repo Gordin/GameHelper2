@@ -2510,7 +2510,7 @@ namespace Radar
 
             if (node.IsEstimate &&
                 this.trackedNodes.Any(pair => !pair.Value.IsEstimate && pair.Value.IconKey == RadarSettings.AbyssPitKey &&
-                    Vector2.DistanceSquared(pair.Value.GridPos, node.GridPos) <= 23f * 23f))
+                    AbyssScatter.IsSamePit(pair.Value.GridPos, node.GridPos)))
             {
                 return null;
             }
