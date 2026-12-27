@@ -726,13 +726,6 @@ namespace Radar
                 this.importantTgtsEdited = false;
             }
 
-            if (this.Settings.BossArenaTgts.Count > 0)
-            {
-                var bossfiles = JsonConvert.SerializeObject(
-                    this.Settings.BossArenaTgts, Formatting.Indented);
-                File.WriteAllText(this.BossArenaTgtPathName, bossfiles);
-            }
-
             if (this.Settings.StairsTgts.Count > 0)
             {
                 var stairsfiles = JsonConvert.SerializeObject(
