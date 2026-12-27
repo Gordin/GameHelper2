@@ -341,7 +341,8 @@ namespace Radar
         internal void ObservePreload(string path)
         {
             // PathNames strips @level. A preload proves a variant, never its multiplicity.
-            if (RadarSettings.AzmeriSpiritPathMap.TryGetValue(path, out var key))
+            if (path.StartsWith(RadarSettings.AzmeriSpiritPathPrefix, StringComparison.Ordinal) &&
+                Radar.SpiritIconKey(path) is { } key)
             {
                 if (!this.spirits.ContainsKey(key))
                 {

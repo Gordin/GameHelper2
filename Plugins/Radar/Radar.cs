@@ -2534,9 +2534,10 @@ namespace Radar
 
         internal static string? SpiritIconKey(string path)
         {
-            // Match the base name before @level, excluding PossesedDaemon variants.
+            // RabbitSacred_ retains the underscore in preloads and before @level on entities.
+            // Match the remaining name exactly to exclude PossesedDaemon variants.
             var level = path.IndexOf('@');
-            var basePath = level < 0 ? path.AsSpan() : path.AsSpan(0, level);
+            var basePath = (level < 0 ? path.AsSpan() : path.AsSpan(0, level)).TrimEnd('_');
             foreach (var (spiritPath, key) in RadarSettings.AzmeriSpiritPathMap)
             {
                 if (basePath.SequenceEqual(spiritPath.AsSpan()))
