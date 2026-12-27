@@ -43,6 +43,13 @@ works in-game in controller mode. The broader gameplay regression checklist is:
   this patch does not change co-op camera tracking or input-mode detection.
 
 The current build keeps upstream's keyboard lookup. The synthetic keyboard
-fixture checks that the controller resolver rejects the legacy keyboard layout.
+fixture checks that the controller resolver rejects the legacy keyboard layout
+unless its parent is positively identified as the controller `map_overlay` layer.
+If both fixed paths fail, the fallback checks direct HUD children by control name,
+then validates both viewports. Its name lookup follows the approach in
+[poe2-access](https://github.com/Ali-Bueno/poe2-access/blob/643b48c7f85b4f4107626d6d28d2d8db38e505d4/Poe2Accessibility/Services/Layout/InGameFields.cs).
+The moved-layer cases are synthetic. For a live failure, use Radar's **Copy map
+diagnostics** with the large map open and again with only the minimap visible.
+
 Only 0.5.5 rendering was verified in game. For each new game version, check the HUD
 with Radar's Draw Area/Zone Map setting enabled.

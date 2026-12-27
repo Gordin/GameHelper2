@@ -74,6 +74,7 @@
   "section.culling_advanced": "Culling window advance options",
   "section.icons_setting": "Icons Setting",
   "settings.auto_detect_coop": "Auto-Detect Local Co-op Mode",
+  "settings.copy_map_diagnostics": "Copy map diagnostics",
   "settings.auto_detect_coop.tooltip": "Automatically detects when you are playing local co-op in controller mode and adjusts map centering.",
   "settings.culling_fullscreen": "Make Culling Window Cover Whole Game",
   "settings.draw_area_map": "Draw Area/Zone Map (maphack)",

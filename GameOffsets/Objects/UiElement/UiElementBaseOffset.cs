@@ -20,6 +20,7 @@ namespace GameOffsets.Objects.UiElement
         // No idea what InGameState+0xXXX is pointing to
         // [FieldOffset(0x0C0)] public IntPtr UnknownPtr;
 
+        [FieldOffset(0x098)] public StdWString ControlName; // Layout name, independent of display language.
         [FieldOffset(0x0B8)] public IntPtr ParentPtr; // UiElement.
         [FieldOffset(0x100)] public StdTuple2D<float> RelativePosition; // variable
         [FieldOffset(0x118)] public float LocalScaleMultiplier;

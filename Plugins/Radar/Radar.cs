@@ -128,11 +128,48 @@ namespace Radar
 
         private string StairsTgtPathName => Path.Join(this.DllDirectory, "stairs_tgt_files.txt");
 
+        // Include the individual menu gates so a controller report can distinguish
+        // a missing viewport from an unrelated HUD element suppressing Radar.
+        private string MapDiagnostics()
+        {
+            var ui = Core.States.InGameStateObject.GameUi;
+            static object Viewport(GameHelper.RemoteObjects.UiElement.MapUiElement map) =>
+                new { Found = map.Address != IntPtr.Zero, map.IsVisible, map.Zoom, Width = map.Size.X, Height = map.Size.Y };
+
+            return JsonConvert.SerializeObject(new
+            {
+                State = Core.States.GameCurrentState.ToString(),
+                Core.GHSettings.EnableControllerMode,
+                Large = Viewport(ui.LargeMap),
+                Mini = Viewport(ui.MiniMap),
+                ui.IsAnyLargePanelOpen,
+                Left = ui.LeftPanel.IsVisible,
+                Right = ui.RightPanel.IsVisible,
+                World = ui.WorldMapPanel.IsVisible,
+                AtlasSkills = ui.AtlasSkillsPanel.IsVisible,
+                Temple = ui.TempleConsole.IsVisible,
+                Exchange = ui.CurrencyExchangePanel.IsVisible,
+                Gems = ui.GemcuttingPanel.IsVisible,
+                SupportGems = ui.SupportGemcuttingPanel.IsVisible,
+                Trial = ui.SekhemasTrialMapPanel.IsVisible,
+                ui.IsPassiveSkillTreeOpen,
+                this.Settings.DrawWhenNotPaused,
+                this.Settings.DrawWhenForeground,
+                this.Settings.DrawWhenNotInHideoutOrTown,
+                this.Settings.DrawWalkableMap,
+            }, Formatting.Indented);
+        }
+
         /// <inheritdoc/>
         public override void DrawSettings()
         {
             ImGui.TextWrapped(this.PluginText.T("settings.intro", "If your mini/large map icon are not working/visible. Open this " +
                 "setting window, click anywhere on it and then hide this setting window. It will fix the issue."));
+            if (ImGui.Button(this.PluginText.Label("settings.copy_map_diagnostics", "Copy map diagnostics", "RadarCopyMapDiagnostics")))
+            {
+                ImGui.SetClipboardText(this.MapDiagnostics());
+            }
+
             ImGui.DragFloat(this.PluginText.Label("settings.large_map_fix", "Large Map Fix", "RadarLargeMapFix"), ref this.Settings.LargeMapScaleMultiplier, 0.001f, 0.1f, 2.0f);
             ImGuiHelper.ToolTip(this.PluginText.T("settings.large_map_fix.tooltip", "This slider is for fixing large map (icons) offset. " +
                 "You have to use it if you feel that LargeMap Icons " +

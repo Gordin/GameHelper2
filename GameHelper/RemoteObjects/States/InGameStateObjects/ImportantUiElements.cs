@@ -84,6 +84,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
         private readonly UiElementParents rootCache;
         private readonly UiElementParents passiveSkillTreeCache;
         private bool? lastControllerMode;
+        private readonly MapUiResolver.ControllerFallback controllerMaps = new();
         private readonly List<AtlasMapNode> atlasMaps = new();
         private readonly List<AtlasRegionButton> atlasOceanButtons = new();
         private readonly List<PlayerMarker> atlasMarkers = new();
@@ -526,9 +527,14 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
             {
                 // The controller HUD can be recreated without changing the area.
                 // A failed lookup returns two zero addresses, clearing stale viewports.
-                MapUiResolver.TryResolveFromGameUi(this.Address, true,
+                if (!MapUiResolver.TryResolveFromGameUi(this.Address, true,
                     reader.TryReadMemory, reader.TryReadMemory, reader.TryReadMemory,
-                    out var largeMap, out var miniMap);
+                    out var largeMap, out var miniMap))
+                {
+                    this.controllerMaps.TryResolveNamedOverlay(this.Address, Environment.TickCount64,
+                        reader.TryReadMemory, reader.TryReadMemory, reader.TryReadMemory, reader.ReadStdWString,
+                        out largeMap, out miniMap);
+                }
                 this.LargeMap.Address = largeMap;
                 this.MiniMap.Address = miniMap;
                 this.UpdateWorldMapPanelAddresses(ResolveChildAddress(this.Address, [23]), ResolveChildAddress(this.Address, [26]));

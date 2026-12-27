@@ -10,6 +10,31 @@ using GameOffsets.Objects.UiElement;
 var passed = 0;
 Run("resolves the live child vector", memory => ExpectResolved(memory));
 Run("resolves keyboard GameUi[6][0/1]", memory => ExpectGameUiResolved(memory, false));
+Run("finds a moved controller map layer and rechecks cached slots", memory =>
+{
+    memory.SetControllerLayout(4);
+    memory.Parent.ParentPtr = Memory.GameUiAddress;
+    memory.Parent.ControlName.Length = "map_overlay".Length;
+    memory.CheckFallback(0, true);
+    memory.CheckFallback(10, true);
+    memory.SetControllerLayout(5);
+    memory.CheckFallback(20, false);
+    memory.CheckFallback(1000, true);
+    memory.MiniMap.Zoom = 0;
+    memory.CheckFallback(1010, false);
+});
+Run("requires a named overlay for alternate children and rejects stale parents", memory =>
+{
+    memory.Parent.ParentPtr = Memory.GameUiAddress;
+    memory.Parent.ControlName.Length = "map_overlay".Length;
+    memory.CheckFallback(0, false, "other_panel");
+    var reads = memory.ReadCount;
+    memory.CheckFallback(100, false);
+    Assert(memory.ReadCount == reads, "Repeated a failed search every frame.");
+    memory.CheckFallback(1000, true);
+    memory.Parent.ParentPtr = new IntPtr(0x1234);
+    memory.CheckFallback(2000, false);
+});
 Run("resolves legacy controller GameUi[0][1/2]", memory =>
 {
     memory.SetControllerLayout(0);
@@ -192,6 +217,16 @@ sealed class Memory
     };
     public MapUiElementOffset LargeMap = CreateMap(LargeAddress);
     public MapUiElementOffset MiniMap = CreateMap(MiniAddress);
+    private readonly MapUiResolver.ControllerFallback fallback = new();
+
+    public void CheckFallback(long now, bool expected, string name = "map_overlay")
+    {
+        var found = fallback.TryResolveNamedOverlay(GameUiAddress, now, Read, Read, Read, _ => name,
+            out var large, out var mini);
+        if (found != expected || large != (expected ? FirstChild : IntPtr.Zero) ||
+            mini != (expected ? SecondChild : IntPtr.Zero))
+            throw new InvalidOperationException($"Unexpected fallback pair at {now}: {large}, {mini}.");
+    }
 
     public void SetControllerLayout(int index = 2)
     {
