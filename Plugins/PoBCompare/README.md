@@ -2,6 +2,8 @@
 
 Hover identified equipment with the inventory or stash open. The comparison appears beside the game tooltip after 150 ms by default. The hovered tile provides an item pointer. PoBCompare reads the item's rarity, base, quality, sockets, runes and modifier rolls from the game and sends them to the same converter used for equipment sync. It does not simulate input or change the clipboard.
 
+Hover a node on the character passive tree to see the effect of allocating it. When PoB finds a path of several points, the second section shows the total change and the average per point. For an allocated node, the comparison previews a refund and includes dependent nodes in a separate section when applicable. The preview uses PoB's tree and configuration and leaves your allocations unchanged. Turn off **Compare hovered passive tree nodes** to keep only equipment comparisons.
+
 ## Setup
 
 1. Use a trusted Windows x64 PoB2 installation, extracted portable release or [source checkout](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2). Save your imported character with the desired main skill and Full DPS settings. PoB can then be closed.
@@ -44,6 +46,8 @@ For elemental resistances the game column removes the current area penalty and a
 
 PoB calculates each valid slot using the current headless build. Hovering equipped gear can still show a change for the *other* ring or weapon slot. The result depends on PoB's support for the item and modifiers. Unsaved edits in the desktop PoB window are invisible to the worker.
 
+For weapons, PoB can include hidden fire, cold, lightning and chaos damage directly in the base. PoBCompare checks the underlying game stats against that exact base before skipping a hidden implicit. Mixed modifiers with visible effects still use PoB's modifier templates.
+
 The game UI identifies the hovered tile and supplies the rectangle for placement. Identified unique names and modifier rolls come from item data. For properties that PoB cannot map directly, PoBCompare falls back to English title and modifier text. This fallback may miss hidden effects, advanced descriptions or rune attribution. Neither path uses game colors to determine rarity or identify modifiers. The comparison panel still uses PoB's own output colors to display gains and losses.
 
 A game patch can change the tile and tooltip pointers in HoverReader or component layouts in GearReader. Items without a readable entity or complete data can be skipped.
@@ -63,7 +67,7 @@ These checks can wait until the appropriate character or item is available. Comp
 
 ## Development
 
-After a Release build, run `python Plugins/PoBCompare/test_sync.py <PoB2-checkout>` from the repository root. This uses a temporary tree 1_0 build and tests an ascendancy change, third-ring comparisons, removal and minion reservations without accessing a character save.
+After a Release build, run `python Plugins/PoBCompare/test_sync.py <PoB2-checkout>` from the repository root. This uses a temporary tree 1_0 build and tests an ascendancy change, third-ring comparisons, removal, minion reservations and passive previews without accessing a character save. A passive hover uses a JSON string such as `"passive:27513"` with the unsigned skill graph ID.
 
 Build the whole solution with `dotnet build GameOverlay.sln -c Release`. The plugin stages a separate x64 .NET worker under its Worker directory. Each worker loads one XML file and accepts one JSON-encoded string (serialized item snapshot or PoB item text) for a comparison or an object containing gear, skills, passives, jewels, campaign, level and export for synchronization per line on stdin. Stdout carries JSON responses and stderr carries PoB diagnostics. It uses PoB's own item tooltip code and suppresses writes to the checkout.
 

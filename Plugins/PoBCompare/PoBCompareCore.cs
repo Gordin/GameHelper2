@@ -128,7 +128,7 @@ namespace PoBCompare
                 this.Scan();
             }
 
-            var found = this.reader.TryRead(this.session, this.gear, out var item, out var from, out var to);
+            var found = this.reader.TryRead(this.session, this.gear, this.Settings.ComparePassives, out var item, out var from, out var to);
             this.UpdateHover(now, ImGui.GetIO().MousePos, found ? item : null, from, to);
             if (this.hovered == null || now - this.since < Math.Clamp(this.Settings.HoverDelayMs, 0, 1000))
             {

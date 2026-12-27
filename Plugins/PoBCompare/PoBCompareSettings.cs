@@ -16,6 +16,7 @@ namespace PoBCompare
         public string BuildPath = string.Empty;
 
         public bool LiveSync = true;
+        public bool ComparePassives = true;
         public bool ExportLiveBuild;
         public int HoverDelayMs = 150;
         public int FontSize = 16;

@@ -12,6 +12,7 @@ namespace PoBCompare
     using GameHelper.Plugin;
     using GameHelper.RemoteEnums;
     using GameHelper.RemoteObjects.UiElement;
+    using GameOffsets.Objects.States.InGameState;
     using GameOffsets.Objects.UiElement;
 
     /// <summary>Uses the hovered tile to resolve the underlying item and position its comparison.</summary>
@@ -23,6 +24,9 @@ namespace PoBCompare
         private const int HoverOwner = 0x770;
         private const int TileEntity = 0x4E0;
         private const int TooltipLink = 0x120;
+        // PoE2 1.0 tree node -> skill info -> PassiveSkills.dat row.
+        private const int NodeSkillInfo = 0x2C8;
+        private const int GraphId = 0x30;
 
         private static readonly Regex Markup = new(@"<[^>\n]+>\{|\}|\[(?:[^\]|\n]+\|)?([^\]\n]+)\]", RegexOptions.CultureInvariant);
 
@@ -36,7 +40,7 @@ namespace PoBCompare
 
         public string Status { get; private set; } = string.Empty;
 
-        public bool TryRead(ComparisonSession session, GearReader gear, out string itemText, out Vector2 topLeft, out Vector2 bottomRight)
+        public bool TryRead(ComparisonSession session, GearReader gear, bool passives, out string itemText, out Vector2 topLeft, out Vector2 bottomRight)
         {
             itemText = string.Empty;
             topLeft = bottomRight = default;
@@ -44,17 +48,26 @@ namespace PoBCompare
             if (Core.States.GameCurrentState != GameStateTypes.InGameState || ui.Address == IntPtr.Zero ||
                 !Pointer(ui.Address, UiContext, out var context) ||
                 !Pointer(context, HoverOwner, out var owner) ||
-                !Pointer(owner, TileEntity, out var entity) ||
                 !Pointer(owner, TooltipLink, out var link) ||
                 !Pointer(link, 0, out var tooltip) ||
                 !Core.Process.TryRead<UiElementBaseOffset>(tooltip, out var header) ||
-                header.Self != tooltip || header.ParentPtr != owner ||
-                !PluginUiElementReflection.TryGetAbsoluteRect(tooltip, out topLeft, out var size))
+                header.Self != tooltip || header.ParentPtr != owner)
             {
                 this.cachedTooltip = IntPtr.Zero;
                 return false;
             }
 
+            if (ui.IsPassiveSkillTreeOpen && TryGetPassive(ui.Address, owner, out var id))
+            {
+                this.cachedTooltip = IntPtr.Zero;
+                if (!passives || !PassiveBounds(header, out topLeft, out bottomRight) ||
+                    !Pointer(context, HoverOwner, out var currentOwner) || currentOwner != owner) return false;
+                this.Status = itemText = $"passive:{id}";
+                return true;
+            }
+
+            if (!Pointer(owner, TileEntity, out var entity) ||
+                !PluginUiElementReflection.TryGetAbsoluteRect(tooltip, out topLeft, out var size)) return false;
             bottomRight = topLeft + size;
             var now = Environment.TickCount64;
             if (entity != this.cachedEntity || owner != this.cachedOwner || tooltip != this.cachedTooltip ||
@@ -105,6 +118,38 @@ namespace PoBCompare
 
         private static bool Pointer(IntPtr address, int offset, out IntPtr value) =>
             Core.Process.TryRead(address + offset, out value) && value != IntPtr.Zero;
+
+        private static bool TryGetPassive(nint ui, nint owner, out ushort id)
+        {
+            id = 0;
+            // Items can be hovered while the tree is open. Verify the node's group
+            // belongs to the character tree before interpreting any node fields.
+            return Core.Process.TryRead(ui, out ImportantUiElementsOffsets panels) &&
+                panels.PassiveSkillTreePanel != 0 &&
+                Core.Process.TryRead(panels.PassiveSkillTreePanel, out UiElementBaseOffset panel) &&
+                panel.Self == panels.PassiveSkillTreePanel && Child(panel, 2, out var tree) &&
+                Core.Process.TryRead(owner, out UiElementBaseOffset node) && node.Self == owner &&
+                node.ParentPtr != 0 && Core.Process.TryRead(node.ParentPtr, out UiElementBaseOffset group) &&
+                group.Self == node.ParentPtr && group.ParentPtr == tree.Self &&
+                Pointer(owner, NodeSkillInfo, out var info) && Pointer(info, 0, out var row) &&
+                Core.Process.TryRead(row + GraphId, out id) && id != 0;
+        }
+
+        private static bool PassiveBounds(UiElementBaseOffset tooltip, out Vector2 start, out Vector2 end)
+        {
+            // The container has no usable size. Its title and body are separate rectangles.
+            start = end = default;
+            if (!Child(tooltip, 0, out var title) || !Visible(title) ||
+                !PluginUiElementReflection.TryGetAbsoluteRect(title.Self, out start, out var size)) return false;
+            end = start + size;
+            if (Child(tooltip, 1, out var body) && Visible(body) &&
+                PluginUiElementReflection.TryGetAbsoluteRect(body.Self, out var pos, out var bodySize))
+            {
+                start = Vector2.Min(start, pos);
+                end = Vector2.Max(end, pos + bodySize);
+            }
+            return true;
+        }
 
         // Tooltip children are transient. Read bounded snapshots without putting them into
         // GameHelper's persistent UI parent cache.

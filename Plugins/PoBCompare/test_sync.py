@@ -8,6 +8,35 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 
+def weapon(base, path, implicit, explicit=None):
+    return json.dumps(dict(name="Test Weapon", rarity="Rare", baseName=base,
+                           metadata="Metadata/Items/Weapons/" + path, quality=0, runes=[],
+                           implicitMods=[implicit], explicitMods=explicit or [], enchantMods=[]))
+
+
+def weapon_cases():
+    hidden = "local_weapon_implicit_hidden_"
+    cold = dict(id="DaggerImplicitColdDamage1", values=[25], hiddenStats=[hidden + "%_base_damage_is_cold"])
+    dagger = weapon("Hexed Blade", "OneHandWeapons/Daggers/FourDagger2Endgame", cold,
+                    [dict(id="LocalAddedColdDamage6", values=[26, 39])])
+    # This mixed implicit also has a visible stat, so the reader leaves it to PoB's template.
+    dirk = weapon("Charged Dirk", "OneHandWeapons/Daggers/FourDagger12",
+                  dict(id="DaggerImplicitLightningDamageAndElectricImpales1", values=[30, 1]))
+    yield dict(gear={"Weapon 1": dirk, "Weapon 2": dagger}, export=True)
+    yield dagger
+    # Synthetic IDs deliberately have no matching PoB modifier template.
+    yield weapon("Smithing Hammer", "OneHandWeapons/OneHandMaces/FourOneHandMace2",
+                 dict(id="TestFire", values=[50], hiddenStats=[hidden + "%_base_damage_is_fire"]))
+    yield weapon("Crackling Quarterstaff", "TwoHandWeapons/Staves/FourQuarterstaff4",
+                 dict(id="TestLightning", values=[1, 35], hiddenStats=[
+                     hidden + "added_minimum_lightning_damage", hidden + "added_maximum_lightning_damage"]))
+    yield weapon("Cultist Bow", "TwoHandWeapons/Bows/FourBow7",
+                 dict(id="TestChaos", values=[7, 19], hiddenStats=[
+                     hidden + "added_minimum_chaos_damage", hidden + "added_maximum_chaos_damage"]))
+    # A cold stat on a lightning base must still trigger the normal fallback.
+    yield weapon("Charged Dirk", "OneHandWeapons/Daggers/FourDagger12", cold)
+
+
 def test_sync(checkout):
     root = Path(__file__).resolve().parents[2]
     worker = root / "GameHelper/bin/Release/net10.0-windows/win-x64/Plugins/PoBCompare/Worker/PobWorker.exe"
@@ -23,6 +52,11 @@ def test_sync(checkout):
         gem = dict(gemId="Metadata/Items/Gems/SkillGemSkeletalReaver", level=10, quality=0,
                    supports=[], setMask=3, reservations=[count, 0])
         commands.append(dict(skills=dict(groups=[gem], weaponSet=1, complete=True)))
+    # Shimmering has a multi-node route from the Huntress start. The allocated
+    # Ritualist mana passive also has a dependent node in this fixture.
+    commands.extend(["passive:53941", "passive:58574", "passive:53941", dict(level=58)])
+    weapon_start = len(commands) + 1  # The worker sends a build reply before processing commands.
+    commands.extend(weapon_cases())
 
     with tempfile.TemporaryDirectory() as folder:
         save = Path(folder) / "Amazon.xml"
@@ -34,10 +68,17 @@ def test_sync(checkout):
                                  input="".join(json.dumps(cmd) + "\n" for cmd in commands),
                                  capture_output=True, encoding="utf-8")
     replies = list(map(json.loads, process.stdout.splitlines()))
+    assert len(replies) == len(commands) + 1
+    mismatch = replies.pop()
+    assert mismatch.get("needsTooltip") and "DaggerImplicitColdDamage1" in mismatch["error"], mismatch
     for reply in replies:
         assert not reply.get("error"), reply.get("error")
         assert not reply.get("warning"), reply.get("warning")
-    start, before, equipped, after, removed, one, two, zero = replies
+    sync, *hovers = replies[weapon_start:]
+    assert all(hover.get("compared") for hover in hovers), hovers
+    assert sync["xml"].count("Adds 26 to 39 Cold Damage") == 1
+    assert "Impales inflicted with this Weapon are Electrified" in sync["xml"]
+    start, before, equipped, after, removed, one, two, zero, allocate, refund, repeat, final = replies[:weapon_start]
     assert "Ring 3" not in "\n".join(before["lines"])
     assert "Ring 3" in "\n".join(after["lines"])
     assert ET.fromstring(equipped["xml"]).find("Tree/Spec").get("ascendancyInternalId") == "Huntress3"
@@ -45,7 +86,12 @@ def test_sync(checkout):
     assert ET.fromstring(removed["xml"]).find(".//Slot[@name='Ring 3']").get("itemId") == "0"
     spirit = [reply["stats"]["SpiritUnreserved"] for reply in (zero, one, two)]
     assert spirit[0] > spirit[1] > spirit[2] and spirit[0] - spirit[1] == spirit[1] - spirit[2], spirit
-    print("Ascendancy, third ring, hover comparisons and minion reservations passed.")
+    assert "Allocating this node" in allocate["lines"][0]
+    assert any("per point" in line for line in allocate["lines"])
+    assert "Unallocating this node" in refund["lines"][0]
+    assert any("dependent nodes (2 points)" in line for line in refund["lines"])
+    assert repeat == allocate and final["stats"] == zero["stats"]
+    print("Ascendancy, third ring, weapon implicits, item and passive comparisons and minion reservations passed.")
 
 
 if __name__ == "__main__":

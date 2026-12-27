@@ -46,7 +46,8 @@ namespace PoBCompare
         [InlineArray(32)] private struct AsciiName { private byte first; }
         [InlineArray(128)] private struct WideName { private char first; }
 
-        private sealed record Roll(string id, int[] values);
+        private sealed record Roll(string id, int[] values,
+            [property: JsonProperty(NullValueHandling = NullValueHandling.Ignore)] string[]? hiddenStats);
         // PoE2 1.0 Armour points to the immutable base row. Local affixes and quality are applied by PoB.
         private readonly record struct BaseDefences(int Evasion, int Armour, int EnergyShield, int Ward);
         private sealed record GearSample(nint Entity, nint Entry, int Revision, string Data, long RefreshAt);
@@ -247,7 +248,8 @@ namespace PoBCompare
             }
 
             var groups = details.Details0.Mods;
-            if (!Rolls(groups.ImplicitMods, out var implicitMods) || !Rolls(groups.ExplicitMods, out var explicitMods) ||
+            var weapon = metadata.StartsWith("Metadata/Items/Weapons/", StringComparison.Ordinal);
+            if (!Rolls(groups.ImplicitMods, out var implicitMods, weapon) || !Rolls(groups.ExplicitMods, out var explicitMods) ||
                 !Rolls(groups.EnchantMods, out var enchantMods)) return false;
 
             // Reject incomplete or unidentified magic and rare items instead of comparing an empty base.
@@ -285,7 +287,24 @@ namespace PoBCompare
             return true;
         }
 
-        private static bool Rolls(StdVector vector, out List<Roll> rolls)
+        // PoE2 1.0 Mods.dat has four consecutive Stats.dat references starting
+        // at 0x1E. Only classify a whole modifier when every roll is accounted for.
+        private static string[]? HiddenWeaponStats(nint row, int count)
+        {
+            if (count is < 1 or > 4) return null;
+            var stats = new string[count];
+            for (var i = 0; i < count; i++)
+            {
+                if (!ReadAt(row + 0x1E + 16 * i, out nint stat) || stat == 0 ||
+                    !Text(stat, out var name) || !name.StartsWith("local_weapon_implicit_hidden_", StringComparison.Ordinal))
+                    return null;
+                stats[i] = name;
+            }
+
+            return stats;
+        }
+
+        private static bool Rolls(StdVector vector, out List<Roll> rolls, bool weaponImplicit = false)
         {
             rolls = new();
             if (!Count<ModArrayStruct>(vector, 32, out var count)) return false;
@@ -296,7 +315,7 @@ namespace PoBCompare
                 var values = new int[length];
                 for (var k = 0; k < length; k++)
                     if (!ReadAt(mod.Values.First + k * 4, out values[k])) return false;
-                rolls.Add(new Roll(id, values));
+                rolls.Add(new Roll(id, values, weaponImplicit ? HiddenWeaponStats(mod.ModsPtr, length) : null));
             }
 
             return true;

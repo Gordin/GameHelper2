@@ -118,10 +118,48 @@ local function loadXml(xml)
     return description()
 end
 
+local function statCollector()
+    local stats = { lines = {}, AddSeparator = function() end }
+    function stats:AddLine(size, text)
+        for line in text:gmatch("[^\r\n]+") do
+            self.lines[#self.lines + 1] = line
+        end
+    end
+    return stats
+end
+
+-- Use the same overrides as PassiveTreeView. Never allocate or refund a real
+-- node in the worker's spec, even temporarily.
+local function comparePassive(id)
+    local node = assert(build.spec.nodes[id], "Unknown PoB passive " .. id)
+    if node.type == "ClassStart" or node.isAscendancyStart then return {} end
+    local stats = statCollector()
+    local calculate, baseline = build.calcsTab:GetMiscCalculator(build)
+    local granted = build.calcsTab.mainEnv.grantedPassives[id]
+    local removing = node.alloc or granted
+    local action = removing and "removeNodes" or "addNodes"
+    local key = granted and not node.alloc and id or node
+    local output = calculate({ [action] = { [key] = true } })
+    local header = node.alloc and "^7Unallocating this node" or granted and "^7Removing this item-granted node" or "^7Allocating this node"
+    build:AddStatComparesToTooltip(stats, baseline, output, header)
+
+    local path = node.alloc and node.depends or node.path
+    if not granted and path and #path > 1 and (node.alloc or #node.intuitiveLeapLikesAffecting == 0) then
+        local nodes = {}
+        for _, step in ipairs(path) do nodes[step] = true end
+        local total = calculate({ [action] = nodes })
+        local label = node.alloc and "^7Removing this node and dependent nodes" or "^7Allocating this node and its path"
+        build:AddStatComparesToTooltip(stats, baseline, total, label .. " (" .. #path .. " points)", #path)
+    end
+    return { lines = stats.lines, compared = true }
+end
+
 local function compareItem(text)
     if not loaded then
         error("No PoB build loaded.", 0)
     end
+    local passive = text:match("^passive:(%d+)$")
+    if passive then return comparePassive(tonumber(passive)) end
     if ("\n" .. text .. "\n"):find("\nUnidentified\r?\n") then
         error("Unidentified item.", 0)
     end
@@ -139,14 +177,8 @@ local function compareItem(text)
 
     -- Let PoB choose slots, evaluate replacements and format gains/losses.
     -- Only collect the native stat comparison section of the tooltip.
-    local lines = {}
     local tooltip = { AddSeparator = function() end, AddLine = function() end }
-    local stats = {}
-    function stats:AddLine(size, text)
-        for line in text:gmatch("[^\r\n]+") do
-            lines[#lines + 1] = line
-        end
-    end
+    local stats = statCollector()
     local compared = false
     local addStats = build.AddStatComparesToTooltip
     function build:AddStatComparesToTooltip(target, ...)
@@ -158,7 +190,7 @@ local function compareItem(text)
     if not ok then
         error(err, 0)
     end
-    return { lines = lines, compared = compared }
+    return { lines = stats.lines, compared = compared }
 end
 
 function loadBuild(xml)
