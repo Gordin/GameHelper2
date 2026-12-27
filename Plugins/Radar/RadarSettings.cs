@@ -988,7 +988,8 @@ namespace Radar
 
         private void AddDefaultBossIcons(string iconPathName)
         {
-            this.BossIcons.TryAdd("Boss Arena", new IconPicker(iconPathName, 6, 57, 50, IconSize));
+            this.BossIcons.TryAdd("Boss Arena", new IconPicker(iconPathName, 6, 57, 50, IconSize,
+                showPath: true, pathColor: new Vector4(1f, 125f / 255f, 0f, 1f)));
         }
     }
 }

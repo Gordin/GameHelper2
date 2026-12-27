@@ -7,6 +7,7 @@
   "Metadata/Terrain/Maps/UberDoryani/Tiles/Doryani_Arena_01.tdtx:7-y:7": "Boss",
   "Metadata/Terrain/Jungle/SnakePit/MapAugury/AuguryArena.tdtx:7-y:7": "Boss",
   "Metadata/Terrain/Maps/Spring/Tiles/SpringArena_01.tdtx:4-y:4": "Boss",
+  "Metadata/Terrain/Maps/Steppe/Tiles/SteppeArena03.tdtx:12-y:12": "Boss",
   "Metadata/Terrain/Maps/SulphuricCaverns/Tiles/Features/SulphuricCaverns_Boss_01.tdtx:9-y:9": "Boss",
   "Metadata/Terrain/Woods/Features_Cairns/CairnBrecon.tdtx:1-y:1": "Boss",
   "Metadata/Terrain/Maps/Cenotes/Tiles/CenotesArena01.tdtx:5-y:6": "Boss",
