@@ -7,6 +7,7 @@ namespace PoBCompare
     using System;
     using System.Collections.Generic;
     using System.Runtime.CompilerServices;
+    using System.Runtime.InteropServices;
     using System.Text;
     using GameHelper;
     using GameHelper.RemoteEnums;
@@ -350,8 +351,25 @@ namespace PoBCompare
         internal static bool BaseName(Dictionary<string, nint> components, out string name)
         {
             name = "";
-            return components.TryGetValue("Base", out var address) && ReadAt(address, out BaseOffsets data) &&
-                data.DisplayNameRowPtr != 0 && Text(data.DisplayNameRowPtr + BaseOffsets.DisplayNameOffset, out name);
+            if (!components.TryGetValue("Base", out var address) || !ReadAt(address, out BaseOffsets data) ||
+                data.DisplayNameRowPtr == 0 ||
+                !ReadAt(data.DisplayNameRowPtr + BaseOffsets.DisplayNameOffset, out StdWString display) ||
+                display.Length is <= 0 or >= 128 || display.Length > display.Capacity) return false;
+
+            // MSVC stores up to seven UTF-16 characters inline, including names
+            // like Emerald. Only longer buffers hold a pointer to the text.
+            if (display.Capacity < 8)
+            {
+                var inline = MemoryMarshal.Cast<StdWString, char>(new ReadOnlySpan<StdWString>(in display));
+                name = new string(inline[..display.Length]);
+            }
+            else
+            {
+                if (!ReadAt(display.Buffer, out WideName buffer)) return false;
+                name = new string(buffer[..display.Length]);
+            }
+
+            return !name.Contains('\0');
         }
 
         internal static bool Text(nint field, out string value)

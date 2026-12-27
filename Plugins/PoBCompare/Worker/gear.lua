@@ -153,9 +153,20 @@ function gearText(raw, slotName)
     if not same and gear.quality > 0 and (base.type == "Ring" or base.type == "Amulet" or base.type == "Belt") then
         error("Hover jewellery to identify the catalyst", 0)
     end
+    local radius
     for _, mod in ipairs(gear.implicitMods) do
         if build.data.itemMods.Corruption[mod.id] then corrupted = true end
-        if not includedInWeaponBase(exactBase and exactBase.weapon, mod) then
+        if mod.id == "JewelRadiusImplicit" and base.subType == "Radius" then
+            -- Time-Lost jewels store their base radius as a distance. PoB
+            -- expects a property and handles radius upgrades separately.
+            for _, tier in ipairs(build.data.jewelRadius) do
+                if tier.inner == 0 and not tier.increased and tier.outer == mod.values[1] then
+                    radius = tier.label
+                    break
+                end
+            end
+            assert(radius, "Unknown jewel radius")
+        elseif not includedInWeaponBase(exactBase and exactBase.weapon, mod) then
             for _, line in ipairs(renderMod(mod, true)) do table.insert(implicit, line) end
         end
     end
@@ -190,8 +201,7 @@ function gearText(raw, slotName)
         assert(table.concat(explicit, "\n"):find("Only affects Passives in ", 1, true), "Missing jewel ring size")
         table.insert(result, "Radius: Variable")
     elseif base.type == "Jewel" and base.subType == "Radius" then
-        -- Radius upgrades are applied by PoB from the explicit modifiers.
-        table.insert(result, "Radius: Small")
+        table.insert(result, "Radius: " .. (radius or "Small"))
     end
     table.insert(result, "Quality: " .. gear.quality)
     local sockets = gear.socketCount or #gear.runes
@@ -205,7 +215,8 @@ function gearText(raw, slotName)
         end
     end
     -- Keep imported catalyst, defence rolls and crafting metadata on unchanged items.
-    if same and (old.itemSocketCount or 0) == sockets and sameLines(old.implicitModLines, implicit) then
+    if same and (not radius or old.jewelRadiusLabel == radius)
+        and (old.itemSocketCount or 0) == sockets and sameLines(old.implicitModLines, implicit) then
         return old.raw, gear.defences
     end
     table.insert(result, "Implicits: " .. (#implicit + #enchants))

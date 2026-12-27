@@ -55,6 +55,16 @@ def test_sync(checkout):
     # Shimmering has a multi-node route from the Huntress start. The allocated
     # Ritualist mana passive also has a dependent node in this fixture.
     commands.extend(["passive:53941", "passive:58574", "passive:53941", dict(level=58)])
+    emerald = dict(name="Test Jewel", baseName="Emerald", metadata="Metadata/Items/Jewels/JewelDex",
+                   rarity="Rare", quality=0, runes=[], implicitMods=[], enchantMods=[],
+                   explicitMods=[dict(id="JewelProjectileSpeed", values=[8]),
+                                 dict(id="JewelCompanionLife", values=[12]),
+                                 dict(id="JewelMarkCastSpeed", values=[10])])
+    time_lost = dict(emerald, baseName="Time-Lost Emerald", metadata="Metadata/Items/Jewels/JewelRadiusDex",
+                     implicitMods=[dict(id="JewelRadiusImplicit", values=[1000])],
+                     explicitMods=[dict(id="JewelRadiusBowDamage", values=[1])])
+    for jewel in (emerald, time_lost):
+        commands.append(dict(jewels={"0": json.dumps(jewel)}, export=True))
     weapon_start = len(commands) + 1  # The worker sends a build reply before processing commands.
     commands.extend(weapon_cases())
 
@@ -78,7 +88,11 @@ def test_sync(checkout):
     assert all(hover.get("compared") for hover in hovers), hovers
     assert sync["xml"].count("Adds 26 to 39 Cold Damage") == 1
     assert "Impales inflicted with this Weapon are Electrified" in sync["xml"]
-    start, before, equipped, after, removed, one, two, zero, allocate, refund, repeat, final = replies[:weapon_start]
+    start, before, equipped, after, removed, one, two, zero, allocate, refund, repeat, final, normal, radius = replies[:weapon_start]
+    for jewel in (normal, radius):
+        assert jewel["jewelCount"] == 1 and not jewel.get("jewelWarning"), jewel.get("jewelWarning")
+    assert "Emerald" in normal["xml"] and "8% increased Projectile Speed" in normal["xml"]
+    assert "Time-Lost Emerald" in radius["xml"] and "Radius: Small" in radius["xml"]
     assert "Ring 3" not in "\n".join(before["lines"])
     assert "Ring 3" in "\n".join(after["lines"])
     assert ET.fromstring(equipped["xml"]).find("Tree/Spec").get("ascendancyInternalId") == "Huntress3"
