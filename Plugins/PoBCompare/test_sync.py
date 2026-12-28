@@ -65,7 +65,20 @@ def test_sync(checkout):
                      explicitMods=[dict(id="JewelRadiusBowDamage", values=[1])])
     for jewel in (emerald, time_lost):
         commands.append(dict(jewels={"0": json.dumps(jewel)}, export=True))
-    weapon_start = len(commands) + 1  # The worker sends a build reply before processing commands.
+    worn_start = len(commands) + 1  # The worker sends a build reply before processing commands.
+    helm = "Rarity: Rare\nTest Hat\nIron Crown\n--------\n+100 to maximum Life"
+    dagger = "Rarity: Rare\nTest Blade\nHexed Blade\n--------\n+30 to Dexterity"
+    commands.extend([
+        dict(gear={"Helmet": helm, "Ring 1": ring, "Weapon 1": dagger.replace("+30", "+15"), "Weapon 2": dagger}),
+        "equipped:Helmet\n" + helm,
+        "equipped:Ring 1\n" + ring,
+        "equipped:Weapon 2 Swap|Weapon 2\n" + dagger,
+        ring,  # Identical inventory copy.
+        dict(level=58),
+        dict(gear={"Ring 1": None}),
+        "equipped:Ring 1\n" + ring,  # Stale hover after removal.
+    ])
+    weapon_start = len(commands) + 1
     commands.extend(weapon_cases())
 
     with tempfile.TemporaryDirectory() as folder:
@@ -88,7 +101,22 @@ def test_sync(checkout):
     assert all(hover.get("compared") for hover in hovers), hovers
     assert sync["xml"].count("Adds 26 to 39 Cold Damage") == 1
     assert "Impales inflicted with this Weapon are Electrified" in sync["xml"]
-    start, before, equipped, after, removed, one, two, zero, allocate, refund, repeat, final, normal, radius = replies[:weapon_start]
+    worn, hat, finger, blade, copy, unchanged, empty, stale = replies[worn_start:weapon_start]
+    assert "Removing this item from Helmet" in "\n".join(hat["lines"]), hat
+    assert any("-100 Total Life" in line for line in hat["lines"]), hat
+    assert any("Equipping this item in Ring 3" in line for line in finger["lines"]), finger
+    assert any("-20 Dexterity" in line for line in finger["lines"]), finger
+    assert any("-30 Dexterity" in line for line in blade["lines"]), blade
+    assert any("+15 Dexterity" in line for line in blade["lines"]), blade
+    for preview, current, other in ((finger, "Ring 1", "Ring 2"), (blade, "Weapon 2", "Weapon 1")):
+        lines = "\n".join(preview["lines"])
+        assert "Removing this item from " + current in lines, lines
+        assert "Equipping this item in " + other in lines, lines
+    for preview in (copy, stale):
+        assert "Removing this item" not in "\n".join(preview["lines"]), preview
+    assert worn["stats"] == unchanged["stats"]
+    assert worn["stats"]["Dex"] == empty["stats"]["Dex"] + 20
+    start, before, equipped, after, removed, one, two, zero, allocate, refund, repeat, final, normal, radius = replies[:worn_start]
     for jewel in (normal, radius):
         assert jewel["jewelCount"] == 1 and not jewel.get("jewelWarning"), jewel.get("jewelWarning")
     assert "Emerald" in normal["xml"] and "8% increased Projectile Speed" in normal["xml"]
@@ -105,7 +133,7 @@ def test_sync(checkout):
     assert "Unallocating this node" in refund["lines"][0]
     assert any("dependent nodes (2 points)" in line for line in refund["lines"])
     assert repeat == allocate and final["stats"] == zero["stats"]
-    print("Ascendancy, third ring, weapon implicits, item and passive comparisons and minion reservations passed.")
+    print("Ascendancy, third ring, weapon implicits, equipped item removal, alternate slots, passive previews and minion reservations passed.")
 
 
 if __name__ == "__main__":

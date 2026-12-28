@@ -56,9 +56,25 @@ namespace PoBCompare
         private Dictionary<string, string?> previous = new();
         private readonly Dictionary<string, string?> emitted = new();
         private readonly Dictionary<nint, (string Data, string Text)> observed = new();
+        private readonly Dictionary<nint, (string Slots, nint Cell)> equipped = new();
         private nint server;
         public string Status { get; private set; } = "";
         public int SharedWeapons { get; private set; }
+
+        internal void TrackEquipped(nint entity, string slot, nint cell) =>
+            this.equipped[entity] = (slot, cell);
+
+        internal string HoverKey(nint entity, string item)
+        {
+            // Recheck the cell between sync scans. An item moved into the backpack
+            // can keep its entity, and two distinct rings can have identical rolls.
+            if (this.equipped.TryGetValue(entity, out var worn) &&
+                ReadAt(worn.Cell, out nint entry) && entry != 0 &&
+                ReadAt(entry, out nint current) && current == entity)
+                return $"equipped:{worn.Slots}\n{item}";
+
+            return item;
+        }
 
         // Use visible text only for unsupported items. Require an exact roll
         // fingerprint as well as a matching entity so a reused address cannot inherit stale text.
@@ -79,6 +95,7 @@ namespace PoBCompare
 
         public Dictionary<string, string?>? Read()
         {
+            this.equipped.Clear();
             var address = Core.States.InGameStateObject.CurrentAreaInstance.ServerDataObject.Address;
             if (this.server != address)
             {
@@ -108,7 +125,7 @@ namespace PoBCompare
                 if (row.InventoryId == (int)InventoryName.Ring3) expected = Slots.Count;
                 seen++;
                 if (row.InventoryPtr0 == 0 || row.InventoryPtr1 + 16 != row.InventoryPtr0 ||
-                    !TrySlot(row.InventoryPtr0, out var entity, out var entry, out var revision)) continue;
+                    !TrySlot(row.InventoryPtr0, out var entity, out var entry, out var revision, out var cell)) continue;
                 if (entity == 0)
                 {
                     this.samples.Remove(slot);
@@ -117,6 +134,7 @@ namespace PoBCompare
                 }
 
                 equipped++;
+                this.TrackEquipped(entity, slot, cell);
                 // Swaps change the entry, entity, or inventory revision. Recheck one unchanged
                 // slot per scan as well, so in-place crafting that leaves all three intact is seen.
                 if (!this.samples.TryGetValue(slot, out var sample) || sample.Entity != entity ||
@@ -132,8 +150,9 @@ namespace PoBCompare
 
             // Reject incomplete inventory tables and loading screens. Accept removals only after
             // two consistent complete cell scans. A failed component read never counts as empty.
-            if (seen != expected || equipped == 0 || !ApplyWeaponLinks(player, snapshot, out var linked))
+            if (seen != expected || equipped == 0 || !this.ApplyWeaponLinks(player, snapshot, out var linked))
             {
+                this.equipped.Clear();
                 this.previous.Clear();
                 return null;
             }
@@ -154,7 +173,7 @@ namespace PoBCompare
 
         // PoE2 1.0 stores shared weapons as (destination, source) zero-based
         // inventory ids. The destination inventory itself stays empty.
-        private static bool ApplyWeaponLinks(nint player, Dictionary<string, string?> snapshot, out int linked)
+        private bool ApplyWeaponLinks(nint player, Dictionary<string, string?> snapshot, out int linked)
         {
             linked = 0;
             const int linksOffset = 0x338;
@@ -173,6 +192,10 @@ namespace PoBCompare
                     && snapshot.TryGetValue(Slots[source], out var shared) && shared != null)
                 {
                     snapshot[slot] = shared;
+                    // A locked hand occupies one game cell but two PoB slots.
+                    if (this.samples.TryGetValue(Slots[source], out var sample) &&
+                        this.equipped.TryGetValue(sample.Entity, out var worn))
+                        this.equipped[sample.Entity] = (worn.Slots + "|" + slot, worn.Cell);
                     linked++;
                 }
                 else
@@ -200,9 +223,9 @@ namespace PoBCompare
             return Count<InventoryArrayStruct>(inventories, 512, out count);
         }
 
-        private static bool TrySlot(nint address, out nint entity, out nint selected, out int revision)
+        private static bool TrySlot(nint address, out nint entity, out nint selected, out int revision, out nint cell)
         {
-            entity = selected = 0;
+            entity = selected = cell = 0;
             revision = 0;
             if (!ReadAt(address, out InventoryStruct inv) || !Count<nint>(inv.ItemList, 16, out var cells) ||
                 cells == 0 || cells != inv.TotalBoxes.X * inv.TotalBoxes.Y) return false;
@@ -213,6 +236,7 @@ namespace PoBCompare
                 if (entry == 0) continue;
                 if (selected != 0 && selected != entry) return false;
                 selected = entry;
+                cell = inv.ItemList.First + j * 8;
             }
 
             return selected == 0 || (ReadAt(selected, out entity) && entity != 0);

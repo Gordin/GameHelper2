@@ -55,6 +55,7 @@ local function request(fn, input)
 end
 
 local liveItems = {}
+local syncedGear = {}
 local jewelErrors = {}
 local removedGroups, preferredMain, latestSkills
 local validationKeys = {
@@ -110,6 +111,7 @@ local function loadXml(xml)
     end
     build.itemsTab.showStatDifferences = true
     liveItems = {}
+    syncedGear = {}
     jewelErrors = {}
     removedGroups = {}
     latestSkills = nil
@@ -154,28 +156,57 @@ local function comparePassive(id)
     return { lines = stats.lines, compared = true }
 end
 
+-- The game identifies the actual equipped entity. Only reuse PoB's selected
+-- object if the worker has successfully applied that exact snapshot to the slot.
+local function equippedItem(slots, source)
+    local tab = build.itemsTab
+    local weaponSet = build.calcsTab.mainEnv.weaponSet or tab.activeItemSet.weaponSet
+    for name in slots:gmatch("[^|]+") do
+        local slot = tab.slots[name]
+        if slot and syncedGear[name] == source and (not slot.weaponSet or slot.weaponSet == weaponSet) then
+            return tab.items[slot.selItemId], slot
+        end
+    end
+end
+
 local function compareItem(text)
     if not loaded then
         error("No PoB build loaded.", 0)
     end
     local passive = text:match("^passive:(%d+)$")
     if passive then return comparePassive(tonumber(passive)) end
+    local item, slot
+    local slots, source = text:match("^equipped:([^\n]+)\n(.*)$")
+    if slots then
+        item, slot = equippedItem(slots, source)
+        text = source
+    end
     if ("\n" .. text .. "\n"):find("\nUnidentified\r?\n") then
         error("Unidentified item.", 0)
     end
     -- Hover snapshots arrive as a JSON string, separate from sync commands.
     local defences
-    if text:sub(1, 1) == "{" then
+    if not item and text:sub(1, 1) == "{" then
         local ok, raw, row = pcall(gearText, text)
         if not ok then return { needsTooltip = true, error = tostring(raw) } end
         text, defences = raw, row
     end
-    local item = liveItem(text, defences)
+    item = item or liveItem(text, defences)
     if not item.base or not item.baseName then
         error("PoB could not recognize this item base.", 0)
     end
 
-    -- Let PoB choose slots, evaluate replacements and format gains/losses.
+    -- For flasks and charms PoB normally previews activation, not an empty slot.
+    if slot and (item.base.flask or item.base.charm) then
+        local calculate, baseline = build.calcsTab:GetMiscCalculator()
+        local stats = statCollector()
+        build:AddStatComparesToTooltip(stats, baseline, calculate({ repSlotName = slot.slotName }),
+            "^7Removing this item from " .. (slot.label or slot.slotName) .. " will give you:")
+        return { lines = stats.lines, compared = true }
+    end
+
+    -- PoB previews removal for the selected item by object identity and
+    -- still evaluates the usual replacements in every other eligible slot.
     -- Only collect the native stat comparison section of the tooltip.
     local tooltip = { AddSeparator = function() end, AddLine = function() end }
     local stats = statCollector()
@@ -513,6 +544,7 @@ local function applySync(payload)
     table.sort(slots) -- Validate offhands against the new main hand.
     for _, slot in ipairs(slots) do
         local ok, err = pcall(equip, slot, payload.gear[slot])
+        syncedGear[slot] = ok and payload.gear[slot] ~= json.null and payload.gear[slot] or nil
         if not ok then table.insert(warnings, slot .. ": " .. tostring(err)) end
     end
     if payload.skills and payload.skills ~= json.null then latestSkills = payload.skills end

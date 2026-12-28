@@ -87,7 +87,8 @@ namespace PoBCompare
                     || raw.Contains("Metadata/Items/Amulets/", StringComparison.Ordinal)
                     || raw.Contains("Metadata/Items/Belts/", StringComparison.Ordinal);
                 // Keep using that fallback until the item's actual rolls change.
-                if (raw == this.fallbackRaw || session.NeedsTooltip(raw))
+                var rawKey = gear.HoverKey(entity, raw);
+                if (raw == this.fallbackRaw || session.NeedsTooltip(rawKey))
                 {
                     this.fallbackRaw = raw;
                     if (!TryReadFallback(header, baseName, rarity, out itemText)) return false;
@@ -108,7 +109,7 @@ namespace PoBCompare
                 if (!Pointer(owner, TileEntity, out var current) || current != entity) return false;
                 if (raw == this.fallbackRaw) gear.ObserveFallback(entity, raw, itemText);
                 this.Status = baseName;
-                this.cachedText = itemText;
+                this.cachedText = itemText == raw ? rawKey : gear.HoverKey(entity, itemText);
                 this.refreshAt = now + 250;
             }
 

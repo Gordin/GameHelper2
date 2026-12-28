@@ -44,7 +44,9 @@ For elemental resistances the game column removes the current area penalty and a
 
 ## Interpretation
 
-PoB calculates each valid slot using the current headless build. Hovering equipped gear can still show a change for the *other* ring or weapon slot. The result depends on PoB's support for the item and modifiers. Unsaved edits in the desktop PoB window are invisible to the worker.
+With live sync enabled, hover an equipped item to see how your stats would change if you removed it. Rings and weapons also keep PoB's usual comparisons for other eligible slots. Each preview starts from the same headless build and leaves your gear unchanged.
+
+PoBCompare checks the hovered item against the game equipment slot and the worker's last successful sync. An identical item in your backpack or stash still gets a normal equip comparison. If a slot hasn't synced or the weapon belongs only to an inactive set, PoBCompare also uses the normal comparison. The result depends on PoB's support for the item and modifiers. Unsaved edits in the desktop PoB window are invisible to the worker.
 
 For weapons, PoB can include hidden fire, cold, lightning and chaos damage directly in the base. PoBCompare checks the underlying game stats against that exact base before skipping a hidden implicit. Mixed modifiers with visible effects still use PoB's modifier templates.
 

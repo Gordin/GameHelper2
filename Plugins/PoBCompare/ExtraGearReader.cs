@@ -20,7 +20,7 @@ namespace PoBCompare
         private static readonly string[] CoinSlots = ["Prospero's Coin 1", "Prospero's Coin 2"];
 
         private readonly Dictionary<string, string?> emitted = new();
-        private Dictionary<string, (nint Address, string? Value)> previous = new();
+        private Dictionary<string, (nint Cell, nint Entity, string? Value)> previous = new();
         public string Status { get; private set; } = "";
 
         public Dictionary<string, string?>? Read(GearReader gear)
@@ -32,7 +32,7 @@ namespace PoBCompare
                 return null;
             }
 
-            var snapshot = new Dictionary<string, (nint Address, string? Value)>();
+            var snapshot = new Dictionary<string, (nint Cell, nint Entity, string? Value)>();
             var available = 0;
             for (var i = 0; i < count; i++)
             {
@@ -50,6 +50,7 @@ namespace PoBCompare
             var changes = new Dictionary<string, string?>();
             foreach (var (slot, sample) in snapshot)
             {
+                if (sample.Entity != 0) gear.TrackEquipped(sample.Entity, slot, sample.Cell);
                 if (this.previous.TryGetValue(slot, out var prior) && prior == sample &&
                     (!this.emitted.TryGetValue(slot, out var last) || last != sample.Value))
                     changes[slot] = this.emitted[slot] = sample.Value;
@@ -61,7 +62,7 @@ namespace PoBCompare
         }
 
         private static void ReadGrid(GearReader gear, nint address, string[] slots, int width, int height,
-            Dictionary<string, (nint Address, string? Value)> snapshot)
+            Dictionary<string, (nint Cell, nint Entity, string? Value)> snapshot)
         {
             if (!ReadAt(address, out InventoryStruct inv) || inv.TotalBoxes.X != width || inv.TotalBoxes.Y != height ||
                 !Count<nint>(inv.ItemList, width * height, out var cells) || cells != width * height) return;
@@ -75,7 +76,7 @@ namespace PoBCompare
                 if (flask && (!ReadAt(cell + width * 8, out nint lower) || lower != entry)) continue;
                 if (entry == 0)
                 {
-                    snapshot[slots[x]] = (address, null);
+                    snapshot[slots[x]] = (cell, 0, null);
                     continue;
                 }
 
@@ -84,7 +85,7 @@ namespace PoBCompare
                     item.SlotEnd.Y != (flask ? 2 : 1) ||
                     !TryDescribe(item.Item, out var raw, out _, out _) ||
                     !gear.TryResolve(item.Item, raw, out var value)) continue;
-                snapshot[slots[x]] = (address, value);
+                snapshot[slots[x]] = (cell, item.Item, value);
             }
 
             if (!ReadAt(address, out InventoryStruct after) || inv.ServerRequestCounter != after.ServerRequestCounter ||
