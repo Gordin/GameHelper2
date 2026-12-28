@@ -60,7 +60,8 @@ namespace Radar
 
         private string currentAreaName = string.Empty;
         private const string ForcedBlankTile = "Metadata/Terrain/forced_blank.tdtx:0-y:0";
-        private List<Vector2>? overlookArena;
+        private List<Vector2>? squareBossArena;
+        private bool UsesSquareBossArena => this.currentAreaName is "MapOverlook" or "MapTrail";
         private EntityPois entityPois = new(null);
         private bool importantTgtsEdited;
         private string tmpTileName = string.Empty;
@@ -1150,9 +1151,9 @@ namespace Radar
             }
         }
 
-        // Vaal City (85FABAF8): the two boss doors straddle a 6x6 forced blank
-        // square. A separate 3x3 patch uses the same tile, so never mark every blank.
-        internal static Vector2? FindOverlookArena(List<Vector2> blanks)
+        // Vaal City (85FABAF8) and Creek (804152FC) have an isolated 6x6 forced
+        // blank square for the boss. Smaller patches use the same tile elsewhere.
+        internal static Vector2? FindSquareBossArena(List<Vector2> blanks)
         {
             const int side = 6;
             var step = TileStructure.TileToGridConversion;
@@ -1192,8 +1193,8 @@ namespace Radar
         }
 
         private List<Vector2>? BossLocations(string tile, List<Vector2> locations) =>
-            tile == ForcedBlankTile && this.currentAreaName == "MapOverlook"
-                ? this.overlookArena
+            tile == ForcedBlankTile && this.UsesSquareBossArena
+                ? this.squareBossArena
                 : this.Settings.BossArenaTgts.ContainsKey(tile) ? locations : null;
 
         private void DrawTgtIcons(Vector2 mapCenter, Vector2 trackingPos, float trackingHeight, float iconSizeMultiplier)
@@ -3046,12 +3047,12 @@ namespace Radar
             this.observedAreaInstanceAddress = instance.Address;
             this.observedAreaHash = instance.AreaHash;
             this.currentAreaName = Core.States.InGameStateObject.CurrentWorldInstance.AreaDetails.Id;
-            if (this.currentAreaName == "MapOverlook" &&
+            if (this.UsesSquareBossArena &&
                 instance.TgtTilesLocations.TryGetValue(ForcedBlankTile, out var blanks) &&
-                FindOverlookArena(blanks) is { } center &&
+                FindSquareBossArena(blanks) is { } center &&
                 LineWalker.IsWalkable(instance.GridWalkableData, instance.TerrainMetadata.BytesPerRow, (int)center.X, (int)center.Y))
             {
-                this.overlookArena = [center];
+                this.squareBossArena = [center];
             }
             this.Settings.ImportantTgts.TryGetValue(this.currentAreaName, out var defaults);
             this.entityPois = new(defaults);
@@ -3416,7 +3417,7 @@ namespace Radar
             this.tileIconPathSnapshot.Clear();
             this.RemoveMapTexture();
             this.currentAreaName = string.Empty;
-            this.overlookArena = null;
+            this.squareBossArena = null;
             this.entityPois = new(null);
             this.observedAreaInstanceAddress = IntPtr.Zero;
             this.observedAreaHash = string.Empty;
