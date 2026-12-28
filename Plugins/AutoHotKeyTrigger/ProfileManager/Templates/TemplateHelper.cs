@@ -1,4 +1,4 @@
-﻿// <copyright file="TemplateHelper.cs" company="PlaceholderCompany">
+// <copyright file="TemplateHelper.cs" company="PlaceholderCompany">
 // Copyright (c) PlaceholderCompany. All rights reserved.
 // </copyright>
 
@@ -35,6 +35,7 @@ namespace AutoHotKeyTrigger.ProfileManager.Templates
                 ConditionType.DEPLOYED_OBJECT_COUNT => DeployedObjectTemplate.Add(),
                 ConditionType.NEARBY_MONSTER_COUNT => NearbyMonsterTemplate.Add(),
                 ConditionType.NEARBY_MONSTER_COUNT_IN_RANGE => NearbyMonsterInRangeTemplate.Add(),
+                ConditionType.MONSTER_STATUS_EFFECT => MonsterStatusEffectTemplate.Add(),
                 ConditionType.ON_KEY_PRESSED_FOR_ACTION => IsKeyPressedTemplate.Add(),
                 ConditionType.WEAPON_SET_ACTIVE => WeaponSetActiveTemplate.Add(),
                 ConditionType.SHAPESHIFTED => ShapeShiftedTemplate.Add(),

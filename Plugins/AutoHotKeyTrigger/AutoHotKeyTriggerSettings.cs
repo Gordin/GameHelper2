@@ -1,4 +1,4 @@
-﻿// <copyright file="AutoHotKeyTriggerSettings.cs" company="PlaceholderCompany">
+// <copyright file="AutoHotKeyTriggerSettings.cs" company="PlaceholderCompany">
 // Copyright (c) PlaceholderCompany. All rights reserved.
 // </copyright>
 
@@ -42,6 +42,7 @@ namespace AutoHotKeyTrigger
             this.ShouldRunInHideout = false;
             this.DumpStatusEffectOnMe = VK.F10;
             this.ScanUniqueInvulnMarkers = false;
+            this.ShowMouseOverBuffs = false;
         }
 
         /// <summary>
@@ -97,5 +98,11 @@ namespace AutoHotKeyTrigger
         ///     signal can be identified, then wired into a proper condition.
         /// </summary>
         public bool ScanUniqueInvulnMarkers;
+
+        /// <summary>
+        ///     Gets a value indicating whether to show the window that lists the buffs
+        ///     (status effects) of the entity currently under the mouse cursor.
+        /// </summary>
+        public bool ShowMouseOverBuffs;
     }
 }

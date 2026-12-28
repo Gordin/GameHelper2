@@ -1,4 +1,4 @@
-﻿// <copyright file="IDynamicConditionState.cs" company="PlaceholderCompany">
+// <copyright file="IDynamicConditionState.cs" company="PlaceholderCompany">
 // Copyright (c) PlaceholderCompany. All rights reserved.
 // </copyright>
 
@@ -170,6 +170,44 @@ namespace AutoHotKeyTrigger.ProfileManager.DynamicConditions.Interface
         /// <param name="rarity">The rarity selector for corpse search</param>
         /// <param name="maxDistance">Maximum distance from the player</param>
         int CorpseCountInRange(MonsterRarity rarity, int maxDistance);
+
+        /// <summary>
+        ///     True if any living hostile monster has a status effect from the given group
+        ///     in StatusEffectGroup.json (no distance limit).
+        /// </summary>
+        /// <param name="groupName">Key from StatusEffectGroup.json (e.g. "Frozen").</param>
+        bool AnyNearbyMonsterHasStatusGroup(string groupName);
+
+        /// <summary>
+        ///     True if any living hostile monster within maxDistance has a status effect from
+        ///     the given group in StatusEffectGroup.json.
+        /// </summary>
+        /// <param name="groupName">Key from StatusEffectGroup.json (e.g. "Frozen").</param>
+        /// <param name="maxDistance">Maximum distance from the player (0 = unlimited).</param>
+        bool AnyNearbyMonsterHasStatusGroup(string groupName, int maxDistance);
+
+        /// <summary>
+        ///     True if any living hostile monster is frozen (no distance limit).
+        /// </summary>
+        bool AnyNearbyMonsterFrozen();
+
+        /// <summary>
+        ///     True if any living hostile monster within maxDistance is frozen.
+        /// </summary>
+        /// <param name="maxDistance">Maximum distance from the player (0 = unlimited).</param>
+        bool AnyNearbyMonsterFrozen(int maxDistance);
+
+        /// <summary>
+        ///     True if the living hostile monster under the mouse cursor has a status effect
+        ///     from the given group in StatusEffectGroup.json. False if nothing is hovered.
+        /// </summary>
+        /// <param name="groupName">Key from StatusEffectGroup.json (e.g. "Frozen").</param>
+        bool MouseOverEntityHasStatusGroup(string groupName);
+
+        /// <summary>
+        ///     True if the living hostile monster under the mouse cursor is frozen.
+        /// </summary>
+        bool MouseOverEntityFrozen();
 
         /// <summary>
         ///     Detect a keypress event

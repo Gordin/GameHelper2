@@ -1,4 +1,4 @@
-﻿// <copyright file="AutoHotKeyTriggerCore.cs" company="PlaceholderCompany">
+// <copyright file="AutoHotKeyTriggerCore.cs" company="PlaceholderCompany">
 // Copyright (c) PlaceholderCompany. All rights reserved.
 // </copyright>
 
@@ -82,6 +82,11 @@ namespace AutoHotKeyTrigger
                                     "invulnerable, cannot_die, immune, untargetable, etc.). It only logs when a monster's marker set CHANGES, " +
                                     "so the damageable<->invulnerable transition is easy to spot. Output goes to the AHK Debug Window " +
                                     "(enable Debug Mode to see it live) and is appended to unique_invuln_markers.txt in the plugin folder."));
+                ImGui.Checkbox(this.PluginText.Label("settings.show_mouse_over_buffs", "Show buffs of the entity under the mouse", "AhkShowMouseOverBuffs"),
+                    ref this.Settings.ShowMouseOverBuffs);
+                ImGuiHelper.ToolTip(this.PluginText.T("settings.show_mouse_over_buffs.tooltip", "Opens a window listing the status effect ids of the monster/entity under your mouse cursor. " +
+                                    "Use it to find the exact id (e.g. the freeze buff) and add it to StatusEffectGroup.json. " +
+                                    "Click an id in the window to copy it."));
                 ImGuiHelper.IEnumerableComboBox(this.PluginText.Label("settings.profile", "Profile", "AhkProfile"), this.Settings.Profiles.Keys, ref this.Settings.CurrentProfile);
                 if (ImGui.Button(this.PluginText.Label("button.default_profile", "Add/Reset and Activate League Start Default Profile", "AhkDefaultProfile")))
                 {
@@ -158,6 +163,11 @@ namespace AutoHotKeyTrigger
         public override void DrawUI()
         {
             AhkText.Current = this.PluginText;
+            if (this.Settings.ShowMouseOverBuffs)
+            {
+                MouseOverBuffWindow.Draw(ref this.Settings.ShowMouseOverBuffs);
+            }
+
             if (this.Settings.ScanUniqueInvulnMarkers)
             {
                 this.ScanUniqueInvulnMarkers();
