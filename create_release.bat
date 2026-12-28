@@ -79,11 +79,28 @@ if errorlevel 1 (
     exit /b 1
 )
 
+REM Sign only versioned releases. The key must be pinned in the actual tagged build.
+set "SIGN_FAILED="
+if "%REF:~0,1%"=="v" (
+    pwsh -NoProfile -File "%ROOT%\tools\Sign-GameHelperRelease.ps1" -Zip "%ZIPPATH%" -BuiltAssembly "%BUILDOUT%\GameHelper.dll" -PublicKeys "%WORKTREE%\GameHelper\Updates\ReleaseKeys.txt"
+    if errorlevel 1 set "SIGN_FAILED=1"
+)
+
 echo === Cleaning up worktree ===
 git -C "%ROOT%" worktree remove --force "%WORKTREE%" >nul 2>&1
 if exist "%WORKTREE%" rmdir /s /q "%WORKTREE%"
 
 echo.
+if defined SIGN_FAILED (
+    echo ERROR: Signing failed. Do not publish the ZIP.
+    exit /b 1
+)
+if "%REF:~0,1%"=="v" (
+    echo Created: %ROOT%\GameHelper2_%SAFEREF%.manifest.json
+    echo Created: %ROOT%\GameHelper2_%SAFEREF%.manifest.sig
+) else (
+    echo Local unsigned build. Updater will reject this ZIP.
+)
 echo === DONE ===
 echo Created: %ZIPPATH%
 endlocal

@@ -58,6 +58,7 @@ namespace GameHelper.Settings
         internal static void InitializeCoroutines()
         {
             HideOnStartCheck();
+            InitializeUpdates();
             CoroutineHandler.Start(SaveCoroutine());
             Core.CoroutinesRegistrar.Add(CoroutineHandler.Start(
                 RenderCoroutine(),
@@ -72,6 +73,10 @@ namespace GameHelper.Settings
                 return;
             }
 
+#if LOCAL_UPDATE_TEST
+            ImGui.TextColored(new Vector4(1, 0.4f, 0, 1), "LOCAL UPDATE TEST");
+            ImGui.SameLine();
+#endif
             ImGui.PushStyleColor(ImGuiCol.Text, ImGuiTheme.TextMuted);
             ImGui.Text($"GameHelper {Core.GetVersion()}");
             ImGui.PopStyleColor();
@@ -126,6 +131,9 @@ namespace GameHelper.Settings
             ImGui.PopStyleColor();
 
             DrawNavigationItem(GeneralPageId, L.T("settings.tabs.general", "General"));
+            DrawNavigationItem(UpdatePageId, latest?.Version > Updates.OfficialRelease.Current
+                ? L.F("settings.tabs.updates_available", "Updates ({0})", latest.Version)
+                : L.T("settings.tabs.updates", "Updates"));
             var updates = PluginUpdateService.Sources.Count(s => s.Available && (s.FromSource || s.Installed != null));
             DrawNavigationItem(PluginManagerPageId, updates > 0
                 ? L.F("settings.tabs.plugins_with_updates", "Plugins ({0} updates)", updates)
@@ -171,6 +179,12 @@ namespace GameHelper.Settings
 
         private static void DrawSelectedSettingsPage(IReadOnlyCollection<PluginContainer> enabledPlugins)
         {
+            if (selectedSettingsPage == UpdatePageId)
+            {
+                DrawUpdates();
+                return;
+            }
+
             if (selectedSettingsPage == GeneralPageId)
             {
                 DrawCoreSettings();
@@ -201,7 +215,7 @@ namespace GameHelper.Settings
 
         private static void EnsureSelectedSettingsPage(IReadOnlyCollection<PluginContainer> enabledPlugins)
         {
-            if (selectedSettingsPage == GeneralPageId || selectedSettingsPage == PluginManagerPageId)
+            if (selectedSettingsPage == GeneralPageId || selectedSettingsPage == UpdatePageId || selectedSettingsPage == PluginManagerPageId)
             {
                 return;
             }
@@ -1025,6 +1039,7 @@ namespace GameHelper.Settings
             while (true)
             {
                 yield return new Wait(GameHelperEvents.OnRender);
+                DrawUpdateNotice();
                 if (Utils.IsKeyPressedAndNotTimeout(Core.GHSettings.MainMenuHotKey))
                 {
                     if (isSettingsWindowVisible)

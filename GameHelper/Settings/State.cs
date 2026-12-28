@@ -79,6 +79,12 @@ namespace GameHelper.Settings
         /// </summary>
         public OverlayLanguage UiLanguage = OverlayLanguage.English;
 
+        /// <summary>Check stable GameHelper releases at startup at most once per 24 hours.</summary>
+        public bool CheckGameHelperUpdates;
+
+        /// <summary>Stage verified updates for the next launch.</summary>
+        public bool DownloadGameHelperUpdates;
+
         /// <summary>
         ///     Gets or sets a value indicating whether the overlay is running or not.
         /// </summary>

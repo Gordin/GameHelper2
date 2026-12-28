@@ -106,6 +106,54 @@ Do not run `Launcher.exe` from `Launcher\bin\...` unless you know what you are d
 
 If the target game is running as administrator, start GameHelper as administrator too. The application manifest requests administrator privileges for the main executable.
 
+## GameHelper updates
+
+Open **Settings → Updates** to check for a stable release or download the latest version. After a verified download, select **Restart now** to install it immediately or wait until your next launch. Startup checks and automatic downloads are opt-in. Scheduled checks run at most once per 24 hours, including failed attempts. Manual checks are always available before a download is staged.
+
+To stage a release manually, put one unmodified `GameHelper2_vX.Y.Z.zip` from [Gordin/GameHelper2 releases](https://github.com/Gordin/GameHelper2/releases) in `Updates\` beside `GameHelper.exe`. The next start checks the exact tag and asset against GitHub, even with automatic checks off. This requires internet access. An unverified ZIP stays in place for inspection or removal. Remove it to stop retries.
+
+The updater requires a newer stable version and an ECDSA P-256 signature from a key embedded in your installed build. The signed manifest binds the version, filename, size, product, channel and SHA-256 to the publisher. Both GitHub's digest and the ZIP must match. GameHelper verifies the file before opening it as an archive and keeps it locked through extraction. The initial install, signing machine and local backup must be trusted. Keep the installation in a directory you control.
+
+After verification, GameHelper closes, saves the files it will replace, installs the release and restarts. **Restore backup and restart** restores those files and removes files added by the update. A restore consumes the backup. **Clear backup** deletes it without changing the installed version. Core settings, plugin config folders and unrelated files stay in place. The backup covers one update and is not a full copy of your settings.
+
+Maintainers should publish a stable `vX.Y.Z` tag matching the three-part assembly version with exactly one `GameHelper2_vX.Y.Z.zip` asset containing the `GameHelper\` folder. After a Release build, run `pwsh -NoProfile -File tools/Test-GameHelperUpdater.ps1` with PowerShell 7.6 or later. Add `-Live` to test against the current GitHub release in a temporary directory.
+
+### Test updates locally
+
+From the repository root, use PowerShell 7.6+, Python 3.10+ on PATH, Git and the .NET 10 SDK. Run one of these commands.
+
+```powershell
+# Interactive overlay
+pwsh -NoProfile -File tools/Start-LocalUpdateTest.ps1
+
+# Interactive failure simulation
+pwsh -NoProfile -File tools/Start-LocalUpdateTest.ps1 -Scenario WrongSigningKey
+
+# Automated download, install, restart, restore and failure tests
+pwsh -NoProfile -File tools/Start-LocalUpdateTest.ps1 -Automated
+```
+
+The harness builds the current version and the next patch version in a temporary directory. It uses the committed solution project list and working-tree source files, disposable signing keys and a loopback-only release server. Test builds run as the current user. Production builds have no local endpoint setting. No release is published.
+
+For interactive testing, use **Settings → Updates → Check now → Download latest** in the window marked **LOCAL UPDATE TEST**. Click **Restart now**, or exit the test overlay and press Enter in the terminal. The worker installs the update and restarts the overlay. Try **Restore backup and restart** to return to the original build. Exit the test overlay and type **q** to stop the server and remove the temporary files. Failed runs leave the printed test directory for diagnosis.
+
+Scenarios are `Valid`, `CorruptZip`, `InvalidSignature`, `WrongSigningKey`, `MissingSignature`, `ModifiedManifest`, `Offline` and `OlderRelease`. Automated mode drives the updater without rendering ImGui. It also checks the daily limit, tampering after download, rollback on a locked file, settings preservation and backup deletion.
+
+### Release signing for maintainers
+
+Before tagging the first signed build, run this once from the repository root with PowerShell 7.6 or later.
+
+```powershell
+pwsh -NoProfile -File .\tools\Sign-GameHelperRelease.ps1 -Initialize
+dotnet build GameOverlay.sln -c Release
+```
+
+Back up the encrypted PKCS#8 private key at `$HOME\.gamehelper-signing\release-private.pem` separately from its passphrase. Commit the public key list in `GameHelper/Updates/ReleaseKeys.txt` before tagging. Each line is a base64-encoded SubjectPublicKeyInfo. Empty lists reject all updates. Never commit private keys or passphrases.
+
+Run `create_release.bat vX.Y.Z` from a trusted checkout. Enter the signing passphrase locally and upload the ZIP, matching `.manifest.json` and binary `.manifest.sig` together. The signature covers the exact compact UTF-8 manifest bytes using SHA-256 and 64-byte IEEE P1363 encoding. Do not edit the manifest after signing.
+
+For planned rotation, use `-Initialize -KeyPath "$HOME\.gamehelper-signing\next.pem"` to append another public key. Ship a transition release trusting both keys, signed with the old key. After adoption, securely archive the old private key, put the new one at the default path and remove the old public key from subsequent builds. Users who missed the transition need a trusted manual upgrade.
+
 ## Third-party plugins
 
 1. Open **Settings → Plugins → Add from GitHub**. Paste the public repository URL, such as `https://github.com/YourGitHubName/Example`, then choose **Add**. If prompted, select **Use DLL** to install a published release.
@@ -308,7 +356,8 @@ When asked to "create a new release with version vX.Y.Z", use this procedure:
 6. Tag the release commit with `vX.Y.Z`, then force-update the local `latest` tag
    to point to the same commit.
 7. Run `create_release.bat vX.Y.Z` from the repository root. Confirm that it
-   creates `GameHelper2_vX.Y.Z.zip` and that the archive contains a top-level
+   creates `GameHelper2_vX.Y.Z.zip`, `GameHelper2_vX.Y.Z.manifest.json` and
+   `GameHelper2_vX.Y.Z.manifest.sig`. Verify the archive contains a top-level
    `GameHelper` folder.
 
 Creating the commit and tags is local only; pushing the commit, tags, or release

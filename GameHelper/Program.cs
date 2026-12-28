@@ -34,7 +34,35 @@ namespace GameHelper
                 return Task.CompletedTask;
             }
 
-            return RunOverlayAsync();
+            if (args is ["--gh-worker", var parent, var operation] && int.TryParse(parent, out var pid))
+            {
+                return Updates.UpdateWorker.Run(pid, operation == "restore");
+            }
+
+            return StartAsync();
+        }
+
+        private static async Task StartAsync()
+        {
+            try
+            {
+                if (await Updates.UpdateWorker.Startup())
+                {
+                    return;
+                }
+            }
+            catch (Exception)
+            {
+                Updates.UpdateWorker.Notice = Updates.UpdateNotice.Failed;
+            }
+
+#if LOCAL_UPDATE_TEST
+            if (await Settings.SettingsWindow.RunLocalTest())
+            {
+                return;
+            }
+#endif
+            await RunOverlayAsync();
         }
 
         private static async Task RunOverlayAsync()

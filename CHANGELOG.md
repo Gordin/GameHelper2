@@ -7,6 +7,32 @@ Sections marked **For plugin devs** cover plugin APIs, compatibility and tooling
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-28
+
+### Added
+
+- **Settings → Updates** checks for stable GameHelper releases on GitHub.
+  You can opt into daily startup checks and automatic downloads. Choose
+  **Restart now** after downloading or install on your next launch.
+- GameHelper verifies the publisher signature and SHA-256 checksum before
+  opening an update ZIP. You can restore the previous version or clear
+  its backup from the Updates page.
+- **Radar** recognizes the Steppe and Mire boss arenas. New boss arena
+  icons show orange paths by default. Map diagnostics are available for
+  troubleshooting controller mode.
+- **PoBCompare** previews passive tree changes when you hover a node.
+
+### Fixed
+
+- Controller mode can find the map and minimap after their UI layers move.
+- **Radar** hides estimated Abyss pit icons and paths when you reach them,
+  recognizes Azmeri spirit paths with trailing underscores and preserves
+  the boss list on reload.
+- **PoBCompare** handles implicit weapon damage, inline item names and
+  time-lost jewel radii.
+- Resolved compiler warnings in world area tag loading and the animated
+  model path documentation.
+
 ## [3.0.14] - 2026-12-26
 
 ### Added

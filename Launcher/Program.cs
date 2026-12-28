@@ -6,23 +6,15 @@ namespace Launcher
 {
     using System;
     using System.Diagnostics;
-    using System.Threading.Tasks;
 
     public static class Program
     {
-        private static async Task Main(string[] args)
+        private static void Main(string[] args)
         {
             if (!GameHelperFinder.TryFindGameHelperExe(out var gameHelperDir, out var gameHelperLoc))
             {
                 Console.WriteLine($"GameHelper.exe was not found in {gameHelperDir}");
                 Console.ReadKey();
-                return;
-            }
-            
-            var updateAvailable = await AutoUpdate.CheckAndUpdateAsync(gameHelperLoc);
-            if (updateAvailable)
-            {
-                AutoUpdate.LaunchUpdateAndExit();
                 return;
             }
             
