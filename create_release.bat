@@ -3,15 +3,20 @@ setlocal enabledelayedexpansion
 
 REM ============================================================
 REM  GameHelper2 release builder
-REM  Usage: create_release.bat <commit-or-tag>
+REM  Usage: release.bat <commit-or-tag-or-branch>
 REM  - Checks out the given ref into .\release_build (git worktree)
 REM  - Builds the solution in Release
 REM  - Produces GameHelper2_<ref>.zip with a top-level GameHelper\ folder
+REM  - Saves the zip AND an unzipped GameHelper\ folder into OUTDIR (below)
+REM  NOTE: only COMMITTED changes are built. Commit your changes first.
 REM ============================================================
+
+REM ---- Where the finished release is saved ----
+set "OUTDIR=C:\Users\ziffr\Documents\PathGamingCHair\GH2"
 
 if "%~1"=="" (
     echo ERROR: No commit/tag specified.
-    echo Usage: %~nx0 ^<commit-or-tag^>
+    echo Usage: %~nx0 ^<commit-or-tag-or-branch^>
     exit /b 1
 )
 
@@ -23,7 +28,13 @@ set "WORKTREE=%ROOT%\release_build"
 REM Make the ref safe for use in a filename (replace / with _)
 set "SAFEREF=%REF:/=_%"
 set "ZIPNAME=GameHelper2_%SAFEREF%.zip"
-set "ZIPPATH=%ROOT%\%ZIPNAME%"
+set "ZIPPATH=%OUTDIR%\%ZIPNAME%"
+
+if not exist "%OUTDIR%" mkdir "%OUTDIR%"
+if not exist "%OUTDIR%" (
+    echo ERROR: Could not create output folder "%OUTDIR%".
+    exit /b 1
+)
 
 echo === Preparing clean worktree for ref "%REF%" ===
 
@@ -79,6 +90,14 @@ if errorlevel 1 (
     exit /b 1
 )
 
+REM Also keep an unzipped, ready-to-run copy in the output folder.
+REM Files are overwritten but nothing else in the folder is deleted, so saved settings survive.
+REM (Delete this block if you only want the zip.)
+powershell -NoProfile -Command "Copy-Item -Path '%STAGE%\GameHelper' -Destination '%OUTDIR%' -Recurse -Force"
+if errorlevel 1 (
+    echo WARNING: Could not copy the unzipped folder. Is GameHelper still running?
+)
+
 REM Sign only versioned releases. The key must be pinned in the actual tagged build.
 set "SIGN_FAILED="
 if "%REF:~0,1%"=="v" (
@@ -96,11 +115,12 @@ if defined SIGN_FAILED (
     exit /b 1
 )
 if "%REF:~0,1%"=="v" (
-    echo Created: %ROOT%\GameHelper2_%SAFEREF%.manifest.json
-    echo Created: %ROOT%\GameHelper2_%SAFEREF%.manifest.sig
+    echo Created: %OUTDIR%\GameHelper2_%SAFEREF%.manifest.json
+    echo Created: %OUTDIR%\GameHelper2_%SAFEREF%.manifest.sig
 ) else (
     echo Local unsigned build. Updater will reject this ZIP.
 )
 echo === DONE ===
 echo Created: %ZIPPATH%
+echo Ready to run: %OUTDIR%\GameHelper\GameHelper.exe
 endlocal
