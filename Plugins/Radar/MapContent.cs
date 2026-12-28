@@ -42,7 +42,8 @@ namespace Radar
         private bool stronghold;
         private volatile Vector2[] strongholdCenters = [];
         private volatile Vector2[] breachCenters = [];
-        private long nextCampCheck;
+        private volatile bool breachRoomsChecked;
+        private long nextBreachRoomCheck;
         private long nextStatCheck;
         private bool hasSpirit;
         private readonly Dictionary<uint, string> essenceRewards = new();
@@ -128,20 +129,20 @@ namespace Radar
             }
         }
 
-        internal bool ShouldCheckCamps(long now)
+        internal bool ShouldCheckBreachRooms(long now)
         {
-            if (!this.breach || this.stronghold || this.initiators.Count > 0 || this.breachCenters.Length < 2 || now < this.nextCampCheck)
+            if (!this.breach || this.stronghold || this.initiators.Count > 0 || this.breachCenters.Length == 0 || now < this.nextBreachRoomCheck)
             {
                 return false;
             }
 
-            this.nextCampCheck = now + 5000;
+            this.nextBreachRoomCheck = now + 5000;
             return true;
         }
 
-        // Plantation also reserves a 3x3 forced blank for the Expedition encampment.
-        // Publish the remaining candidates together after both entity lists have been read.
-        internal void ExcludeCamps(IEnumerable<Vector2> furniture)
+        // A supply room or Expedition camp may be the only isolated patch.
+        // Publish all exclusions together so a partial scan cannot pick a winner.
+        internal void ExcludeNonBreachRooms(IEnumerable<Vector2> furniture, IEnumerable<Vector2> supplies)
         {
             var remaining = new List<Vector2>(this.breachCenters);
             foreach (var piece in furniture)
@@ -149,25 +150,42 @@ namespace Radar
                 remaining.RemoveAll(center => Vector2.DistanceSquared(center, piece) < 23f * 23f);
             }
 
+            var halfWidth = 1.5f * GameOffsets.Objects.States.InGameState.TileStructure.TileToGridConversion;
+            foreach (var supply in supplies)
+            {
+                remaining.RemoveAll(center => Math.Abs(center.X - supply.X) < halfWidth &&
+                    Math.Abs(center.Y - supply.Y) < halfWidth);
+            }
+
             this.breachCenters = remaining.ToArray();
+            this.breachRoomsChecked = true;
         }
 
-        // Stronghold maps can also have normal Breaches. Only the matching live
-        // target supersedes the preview.
-        internal Vector2? BreachPreview => this.breach && (this.stronghold ? this.stabilisers : this.initiators).Count == 0 &&
+        // Wait for the first decoration scan before showing a terrain estimate.
+        // Strongholds use their own wall scan and are superseded only by a stabiliser.
+        internal Vector2? BreachPreview => this.breach &&
+            (this.stronghold ? this.stabilisers.Count == 0 : this.breachRoomsChecked && this.initiators.Count == 0) &&
             (this.stronghold ? this.strongholdCenters : this.breachCenters) is [var center] ? center : null;
 
         // A Breach occupies a 3x3 forced blank. Sinkhole also uses forced blanks
         // for other features, including larger rectangles and a second 3x3 patch.
-        internal static Vector2[] FindBreachCenters(Dictionary<string, List<Vector2>> tiles)
+        internal static Vector2[] FindBreachCenters(Dictionary<string, List<Vector2>> tiles,
+            byte[] walkable, int bytesPerRow)
         {
+            if (bytesPerRow <= 0 || walkable.Length == 0)
+            {
+                return [];
+            }
+
             const string halls = "Metadata/Terrain/Islands/Tiles/HallsOfTheDead/halls_";
+            const string prison = "Metadata/Terrain/Islands/Tiles/Prison/Prison_Forced_Blank_01.tdtx:";
             const string forced = "forced_blank.tdtx:0-y:0";
             var step = GameOffsets.Objects.States.InGameState.TileStructure.TileToGridConversion;
             var right = Vector2.UnitX * step;
             var down = Vector2.UnitY * step;
             var blocks = new HashSet<Vector2>();
             var isHalls = false;
+            var isPrison = false;
             var isSinterRift = false;
             foreach (var (key, locations) in tiles)
             {
@@ -175,6 +193,7 @@ namespace Radar
                 if (BreachTiles.IsForcedBlank(key))
                 {
                     isHalls |= key.Equals(halls + forced, StringComparison.OrdinalIgnoreCase);
+                    isPrison |= key.StartsWith(prison, StringComparison.OrdinalIgnoreCase);
                     blocks.UnionWith(locations);
                 }
             }
@@ -190,8 +209,18 @@ namespace Radar
                     continue;
                 }
 
-                // Reject 3x3 windows inside larger connected patches.
-                if (TouchesBlock(center, right, down) || TouchesBlock(center, down, right))
+                // Supply rooms can occupy an isolated 3x3 too. In Bastille 634B96A3
+                // the crate blocked the center, while the portal had a clear floor.
+                var position = center + new Vector2(step / 2f);
+                if (!LineWalker.IsWalkable(walkable, bytesPerRow, (int)position.X, (int)position.Y))
+                {
+                    continue;
+                }
+
+                // Reject windows inside larger patches. Prison corridors can touch
+                // the corners of a real portal room without extending its middle row.
+                if ((TouchesBlock(center, right, down) || TouchesBlock(center, down, right)) &&
+                    !(isPrison && IsOpenPrisonRoom(center)))
                 {
                     continue;
                 }
@@ -202,7 +231,7 @@ namespace Radar
                     continue;
                 }
 
-                result.Add(center + new Vector2(step / 2f));
+                result.Add(position);
             }
 
             // In Sinter Rift 8C75C567 the two competing rooms adjoined full
@@ -229,6 +258,28 @@ namespace Radar
 
             bool Flanked(Vector2 point, Vector2 axis, Vector2 normal) =>
                 blanks != null && FullLine(blanks, point - 2 * normal, axis) && FullLine(blanks, point + 2 * normal, axis);
+
+            bool IsOpenPrisonRoom(Vector2 point)
+            {
+                if (blocks.Contains(point - 2 * right) || blocks.Contains(point + 2 * right) ||
+                    blocks.Contains(point - 2 * down) || blocks.Contains(point + 2 * down))
+                {
+                    return false;
+                }
+
+                for (var y = (int)point.Y - step; y < point.Y + 2 * step; y++)
+                {
+                    for (var x = (int)point.X - step; x < point.X + 2 * step; x++)
+                    {
+                        if (!LineWalker.IsWalkable(walkable, bytesPerRow, x, y))
+                        {
+                            return false;
+                        }
+                    }
+                }
+
+                return true;
+            }
 
             bool TouchesBlock(Vector2 point, Vector2 axis, Vector2 normal)
             {
@@ -260,7 +311,8 @@ namespace Radar
             if (!this.checkedTiles && area.TgtTilesLocations.Count > 0)
             {
                 this.checkedTiles = true;
-                this.breachCenters = FindBreachCenters(area.TgtTilesLocations);
+                this.breachCenters = FindBreachCenters(area.TgtTilesLocations, area.GridWalkableData,
+                    area.TerrainMetadata.BytesPerRow);
 
                 foreach (var tile in area.TgtTilesLocations.Keys)
                 {

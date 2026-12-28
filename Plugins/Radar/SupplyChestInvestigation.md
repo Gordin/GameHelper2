@@ -11,7 +11,9 @@ Abandoned Prison, G4_5_1, instance 33992E6E. All coordinates below are grid X, Y
 
 ## Implications for Radar
 
-The bridge's cached sleeping list can be empty even when AreaInstance.ScanSleepingEntities has thousands of objects to inspect. Radar checks awake and sleeping Doodad entities for the supply model prefix below. It uses the decoration position as an approximate target and checks chest entities only for opening events.
+The bridge's cached sleeping list can be empty even when AreaInstance.ScanSleepingEntities has thousands of objects to inspect. Radar checks awake and sleeping Doodad entities for the supply model prefix below. It uses the decoration position as an approximate target and records chest entities even when their decorations are missing.
+
+In Bastille instance `634B96A3`, an isolated 3×3 forced blank centered at (1161.5, 379.5) contained a supply chest at (1169.5, 390.5). The center was blocked. The Breach at (908.5, 333.5) had a fully walkable 69×69 floor with extra blank tiles touching two corners. Radar excludes known supply rooms, including opened chests, before showing a terrain-based Breach preview. A live Breach initiator takes precedence.
 
 The largest distance between a supply model and the first server placement across the 24 applicable templates is 20.6 grid units. Radar uses a 24-unit radius to allow for placement rounding. An opened chest suppresses any matching marker in that radius for the remainder of the instance, including decorations observed later. Test fresh entry, rotated rooms and adjacent encounters separately. One distant match does not establish full-area availability on entry.
 

@@ -521,7 +521,7 @@ namespace Radar
                 else if (entity.EntitySubtype == EntitySubtypes.SuppliesChest &&
                          entity.TryGetComponent<Render>(out var suppliesRender))
                 {
-                    ObserveSupplyOpening(this.trackedNodes, entity, suppliesRender);
+                    ObserveSupplyChest(this.trackedNodes, entity, suppliesRender);
                 }
             }
 
@@ -2527,15 +2527,27 @@ namespace Radar
         private static bool MatchesSupply(TrackedNode node, Vector2 pos) =>
             node.Category == "supplies" && Vector2.DistanceSquared(node.GridPos, pos) <= 24f * 24f;
 
-        private static void ObserveSupplyOpening(ConcurrentDictionary<string, TrackedNode> target, Entity entity, Render render)
+        private static void ObserveSupplyChest(ConcurrentDictionary<string, TrackedNode> target, Entity entity, Render render)
         {
-            if (!entity.TryGetComponent<Chest>(out var chest) || !chest.IsOpened)
+            var grid = render.GridPosition;
+            if (!(grid.X > 0 && grid.Y > 0) || !float.IsFinite(grid.X) || !float.IsFinite(grid.Y) ||
+                !entity.TryGetComponent<Chest>(out var chest))
             {
                 return;
             }
 
-            var grid = render.GridPosition;
             var pos = new Vector2(grid.X, grid.Y);
+            if (!chest.IsOpened)
+            {
+                // A server chest identifies the room even if no decoration was matched.
+                if (entity.IsValid)
+                {
+                    RecordSupplyLocation(target, pos, render.TerrainHeight);
+                }
+
+                return;
+            }
+
             var key = $"opened|supplies|{(int)pos.X}|{(int)pos.Y}";
             if (target.ContainsKey(key))
             {
@@ -2683,10 +2695,12 @@ namespace Radar
                     }
                 }
             }
+            var content = this.mapContent;
+            var camp = content.ShouldCheckBreachRooms(now) ? new ConcurrentBag<Vector2>() : null;
             // Reading animated models for hundreds of generic decorations is more expensive
             // than classifying by entity path. Retry periodically as the area loads.
             SupplyRooms? rooms = null;
-            if (suppliesEnabled && now >= this.nextSupplyScanTime)
+            if (camp != null || (suppliesEnabled && now >= this.nextSupplyScanTime))
             {
                 this.nextSupplyScanTime = now + 5000;
                 rooms = new SupplyRooms();
@@ -2700,9 +2714,7 @@ namespace Radar
             }
 
             var areaHash = areaInstance.AreaHash;
-            var content = this.mapContent;
             const string doodad = "Metadata/MiscellaneousObjects/Doodad";
-            var camp = content.ShouldCheckCamps(now) ? new ConcurrentBag<Vector2>() : null;
 
             var walls = content.NeedsStrongholdScan ? new ConcurrentBag<Vector2>() : null;
 
@@ -2822,7 +2834,7 @@ namespace Radar
 
                         if (category == "supplies")
                         {
-                            ObserveSupplyOpening(target, entity, r);
+                            ObserveSupplyChest(target, entity, r);
                             return;
                         }
 
@@ -2830,11 +2842,14 @@ namespace Radar
                         var k = $"{category}|{iconKey}|{(int)gridPos.X}|{(int)gridPos.Y}";
                         target[k] = new TrackedNode(gridPos, r.TerrainHeight, category, iconKey);
                     });
+                rooms?.Find((pos, height) => RecordSupplyLocation(target, pos, height));
                 if (areaHash == areaInstance.AreaHash && ReferenceEquals(target, this.trackedNodes))
                 {
                     if (camp != null)
                     {
-                        content.ExcludeCamps(camp);
+                        // Opened crates still identify their room even after their icons disappear.
+                        content.ExcludeNonBreachRooms(camp, target.Where(pair => pair.Value.Category == "supplies")
+                            .Select(pair => pair.Value.GridPos));
                     }
 
                     if (walls != null)
@@ -2845,7 +2860,6 @@ namespace Radar
                     this.sleepingMarkers = markers.ToArray();
                 }
 
-                rooms?.Find((pos, height) => RecordSupplyLocation(target, pos, height));
                 if (scatter != null && ReferenceEquals(target, this.trackedNodes) && ReferenceEquals(scatter, this.abyssScatter))
                 {
                     var targets = scatter.Targets(areaInstance.GridWalkableData, areaInstance.TerrainMetadata.BytesPerRow);
