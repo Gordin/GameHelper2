@@ -83,8 +83,6 @@ namespace HealthBars
                     ImGui.TableNextColumn();
                     ImGui.Text(this.PluginText.T("settings.rarity_row", "white       magic      rare         unique"));
                     ImGui.DragInt4(this.PluginText.Label("settings.cull_strike_percent", "Cull Strike (%health)", "HealthBarsCullStrikePercent"), ref this.Settings.CullingStrikeRangePerRarity[0], 1, 0, 100);
-                    ImGui.TableNextColumn();
-                    ImGui.Checkbox(this.PluginText.Label("settings.show_mana_instead_of_es", "Show mana rather than ES on self player", "HealthBarsShowManaInsteadOfES"), ref this.Settings.ShowManaRatherThanESOnSelf);
                     ImGui.EndTable();
                 }
             }
@@ -154,7 +152,7 @@ namespace HealthBars
                     {
                         if (ImGui.BeginTabItem(this.PluginText.Title($"tab.player.{item.Key}", item.Key, $"HealthBarsPlayer{item.Key}")))
                         {
-                            item.Value.Draw(this.PluginText);
+                            item.Value.Draw(this.PluginText, item.Key == "self" ? this.Settings : null);
                             ImGui.EndTabItem();
                         }
                     }
@@ -305,28 +303,37 @@ namespace HealthBars
                 return;
             }
 
-            if (!entity.TryGetComponent<Render>(out var rComp))
-            {
-                return;
-            }
-
-            var curPos = rComp.WorldPosition;
-            curPos.Z -= rComp.ModelBounds.Z + healthbarConfig.Shift.Y;
-            var location = Core.States.InGameStateObject.CurrentWorldInstance.WorldToScreen(curPos, curPos.Z);
-            location.X += healthbarConfig.Shift.X;
             if (!entity.TryGetComponent<Life>(out var hComp))
             {
                 return;
             }
 
-            if (this.Settings.InterpolatePosition)
+            Vector2 location;
+            if (isSelf && this.Settings.AnchorSelfToScreen)
             {
-                if (this.bPositions.TryGetValue(entity.Id, out var prevLocation))
+                location = ImGui.GetIO().DisplaySize * (new Vector2(0.5f) + this.Settings.SelfScreenOffsetPercent / 100f);
+                this.bPositions.Remove(entity.Id);
+            }
+            else
+            {
+                if (!entity.TryGetComponent<Render>(out var rComp))
                 {
-                    location = MathHelper.Lerp(prevLocation, location, this.Settings.InterpolationRate / 1000f);
+                    return;
                 }
 
-                this.bPositions[entity.Id] = location;
+                var curPos = rComp.WorldPosition;
+                curPos.Z -= rComp.ModelBounds.Z + healthbarConfig.Shift.Y;
+                location = Core.States.InGameStateObject.CurrentWorldInstance.WorldToScreen(curPos, curPos.Z);
+                location.X += healthbarConfig.Shift.X;
+                if (this.Settings.InterpolatePosition)
+                {
+                    if (this.bPositions.TryGetValue(entity.Id, out var prevLocation))
+                    {
+                        location = MathHelper.Lerp(prevLocation, location, this.Settings.InterpolationRate / 1000f);
+                    }
+
+                    this.bPositions[entity.Id] = location;
+                }
             }
 
             var ptr = ImGui.GetBackgroundDrawList();
@@ -362,6 +369,11 @@ namespace HealthBars
                 }
             }
 
+            if (isSelf && this.Settings.ShowRageAndDarknessOnSelf && entity.TryGetComponent<Stats>(out var stats))
+            {
+                DrawRageAndDarkness(ptr, stats, healthbarConfig, new Vector2(start.X, end.Y + 2f));
+            }
+
             var tmp = start - Vector2.UnitY;
             for (var i = 0; i < healthbarConfig.Graduations; i++)
             {
@@ -374,6 +386,41 @@ namespace HealthBars
                 ptr.AddText(start - this.fontSize, ImGuiHelper.Color(healthbarConfig.TextColor),
                     this.healthToHumanReadable(hComp.Health.Current + hComp.Ward.Current + hComp.EnergyShield.Current));
             }
+        }
+
+        private static void DrawRageAndDarkness(ImDrawListPtr draw, Stats stats, Config config, Vector2 start)
+        {
+            int Read(GameStats key) => stats.StatsChangedByBuffAndActions.TryGetValue(key, out var value)
+                ? value : stats.StatsChangedByItems.GetValueOrDefault(key);
+
+            // Virtual maxima include the base pool. The raw stats are bonuses.
+            var maxRage = Read(GameStats.virtual_maximum_rage);
+            if (maxRage <= 0)
+            {
+                maxRage = 30 + Read(GameStats.maximum_rage);
+            }
+
+            var maxDarkness = Read(GameStats.virtual_maximum_darkness);
+            var (rage, darkness) = ResourceFractions(Read(GameStats.current_rage), maxRage, Read(GameStats.current_darkness), maxDarkness);
+            var end = start + new Vector2(config.Scale.X, MathF.Max(3f, config.Scale.Y / 2f));
+            draw.AddRectFilled(start, end, ImGuiHelper.Color(config.BackgroundColor));
+            if (rage > 0)
+            {
+                draw.AddRectFilled(start, new Vector2(start.X + config.Scale.X * rage, end.Y), ImGuiHelper.Color(new Vector4(1f, 0f, 0f, 1f)));
+            }
+
+            if (darkness > 0)
+            {
+                draw.AddRectFilled(new Vector2(end.X - config.Scale.X * darkness, start.Y), end, ImGuiHelper.Color(new Vector4(0f, 0.4f, 0.15f, 1f)));
+            }
+        }
+
+        private static (float Rage, float Darkness) ResourceFractions(int rage, int maxRage, int darkness, int maxDarkness)
+        {
+            // The larger pool keeps its share. The smaller can fill all remaining space at its own cap.
+            var red = maxRage > 0 ? Math.Clamp((float)rage / maxRage, 0f, 1f) : 0f;
+            var green = maxDarkness > 0 ? Math.Clamp((float)darkness / maxDarkness, 0f, 1f) : 0f;
+            return maxRage >= maxDarkness ? (red, Math.Min(green, 1f - red)) : (Math.Min(red, 1f - green), green);
         }
 
         private void UpdateOncePerDraw()

@@ -134,7 +134,7 @@
         /// <summary>
         ///     Display the Config on imgui.
         /// </summary>
-        public void Draw(PluginLocalization text)
+        public void Draw(PluginLocalization text, HealthBarsSettings? self = null)
         {
             ImGui.Text(text.T("config.manual_edit_note", "NOTE: For going above/below the limit, or for manual editing, press CTRL + Left Mouse Button click."));
             if (ImGui.BeginTable("config_table", 2))
@@ -158,7 +158,20 @@
                     "feel free to modify the texture height via your fav texture editor. " +
                     "This doesn't apply to x axis."));
                 ImGui.TableNextColumn();
-                ImGuiHelper.Vector2SliderInt(text.Label("config.shift", "Shift (x, y)", "HealthBarsConfigShift"), ImGui.GetColumnWidth(), ref this.Shift, -4000, 4000, -2500, 2500, ImGuiSliderFlags.Logarithmic);
+                if (self != null)
+                {
+                    ImGui.Checkbox(text.Label("settings.anchor_self_to_screen", "Position relative to screen center", "HealthBarsAnchorSelfToScreen"), ref self.AnchorSelfToScreen);
+                }
+
+                if (self?.AnchorSelfToScreen == true)
+                {
+                    ImGui.DragFloat2(text.Label("settings.screen_offset", "Center offset (X, Y)", "HealthBarsScreenOffset"), ref self.SelfScreenOffsetPercent, 0.1f, -50f, 50f, "%.1f%%");
+                    ImGuiHelper.ToolTip(text.T("settings.screen_offset.tooltip", "Offset from center as a percentage of screen width (X) and height (Y). Positive X moves right and positive Y moves down."));
+                }
+                else
+                {
+                    ImGuiHelper.Vector2SliderInt(text.Label("config.shift", "Shift (x, y)", "HealthBarsConfigShift"), ImGui.GetColumnWidth(), ref this.Shift, -4000, 4000, -2500, 2500, ImGuiSliderFlags.Logarithmic);
+                }
                 ImGui.TableNextColumn();
                 ImGui.ColorEdit4(text.Label("config.healthbar_color", "Healthbar", "HealthBarsConfigHealthbarColor"), ref this.HealthbarColor);
                 ImGui.TableNextColumn();
@@ -173,6 +186,14 @@
                     "Gradation marks are expensive to draw, on non rare/unique monsters keep it to 0."));
                 ImGui.TableNextColumn();
                 ImGui.ColorEdit4(text.Label("config.es_bar_color", "ES Bar", "HealthBarsConfigEsBarColor"), ref this.ESColor);
+                if (self != null)
+                {
+                    ImGui.TableNextColumn();
+                    ImGui.Checkbox(text.Label("settings.show_mana_instead_of_es", "Show mana rather than ES on self player", "HealthBarsShowManaInsteadOfES"), ref self.ShowManaRatherThanESOnSelf);
+                    ImGui.TableNextColumn();
+                    ImGui.Checkbox(text.Label("settings.show_rage_darkness", "Show Rage and Darkness below my health bar", "HealthBarsShowRageDarkness"), ref self.ShowRageAndDarknessOnSelf);
+                }
+
                 ImGui.EndTable();
             }
         }

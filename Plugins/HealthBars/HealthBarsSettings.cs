@@ -5,6 +5,7 @@
 namespace HealthBars
 {
     using System.Collections.Generic;
+    using System.Numerics;
     using GameHelper.Plugin;
 
     /// <summary>
@@ -46,6 +47,17 @@ namespace HealthBars
         ///     Gets a value indicating if user want to see mana on the healthbar rather than energyshield.
         /// </summary>
         public bool ShowManaRatherThanESOnSelf = false;
+
+        /// <summary>
+        ///     Show the shared Rage and Darkness bar below the local player's health.
+        /// </summary>
+        public bool ShowRageAndDarknessOnSelf = false;
+
+        /// <summary>Position the local player's bars relative to the screen center.</summary>
+        public bool AnchorSelfToScreen = true;
+
+        /// <summary>Percent of display width and height from center, positive right and down.</summary>
+        public Vector2 SelfScreenOffsetPercent = new(0f, -15.5f);
 
         /// <summary>
         ///     Healthbar config for monsters.
