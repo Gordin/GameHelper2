@@ -170,7 +170,7 @@ namespace Radar
         // A Breach occupies a 3x3 forced blank. Sinkhole also uses forced blanks
         // for other features, including larger rectangles and a second 3x3 patch.
         internal static Vector2[] FindBreachCenters(Dictionary<string, List<Vector2>> tiles,
-            byte[] walkable, int bytesPerRow)
+            byte[] walkable, int bytesPerRow, bool isPlaza = false)
         {
             if (bytesPerRow <= 0 || walkable.Length == 0)
             {
@@ -201,7 +201,10 @@ namespace Radar
             var blanks = isHalls && tiles.TryGetValue(halls + "blank.tdtx:0-y:0", out var ordinary)
                 ? new HashSet<Vector2>(ordinary) : null;
             var result = new List<Vector2>();
-            foreach (var center in blocks)
+            // In Plaza F239A0B2 every 3x3 patch touched other blanks. Only the
+            // reserved room slots held encounters (a portal and a supply chest).
+            var candidates = isPlaza ? PlazaRooms.FindEncounterTiles(blocks) : blocks;
+            foreach (var center in candidates)
             {
                 if (!FullLine(blocks, center - down, right) || !FullLine(blocks, center, right) ||
                     !FullLine(blocks, center + down, right))
@@ -219,7 +222,7 @@ namespace Radar
 
                 // Reject windows inside larger patches. Prison corridors can touch
                 // the corners of a real portal room without extending its middle row.
-                if ((TouchesBlock(center, right, down) || TouchesBlock(center, down, right)) &&
+                if (!isPlaza && (TouchesBlock(center, right, down) || TouchesBlock(center, down, right)) &&
                     !(isPrison && IsOpenPrisonRoom(center)))
                 {
                     continue;
@@ -296,7 +299,7 @@ namespace Radar
             }
         }
 
-        internal void ReadArea(AreaInstance area, string runePrefix)
+        internal void ReadArea(AreaInstance area, string runePrefix, string areaId)
         {
             // Preloads can be missed on re-entry. Read all presence flags together,
             // including late arrivals, independently of the discovery widget.
@@ -312,7 +315,7 @@ namespace Radar
             {
                 this.checkedTiles = true;
                 this.breachCenters = FindBreachCenters(area.TgtTilesLocations, area.GridWalkableData,
-                    area.TerrainMetadata.BytesPerRow);
+                    area.TerrainMetadata.BytesPerRow, areaId == "MapPlaza");
 
                 foreach (var tile in area.TgtTilesLocations.Keys)
                 {

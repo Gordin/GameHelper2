@@ -491,7 +491,7 @@ namespace Radar
             this.mapContent.Breaches.Clear();
             this.mapContent.Essences.Clear();
             // The Breach path also needs the preload signal when the summary is hidden.
-            this.mapContent.ReadArea(currentAreaInstance, RunestoneTgtPrefix);
+            this.mapContent.ReadArea(currentAreaInstance, RunestoneTgtPrefix, areaDetails.Id);
 
             // Remember static entities before path collection, even when neither map is visible.
             var findPois = this.Settings.ShowImportantPOI && this.entityPois.HasMissing;
