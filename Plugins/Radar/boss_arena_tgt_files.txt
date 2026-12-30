@@ -1,4 +1,5 @@
 {
+  "Metadata/Terrain/Interlude/Part1/P1_5/Holten_Prison_Bossroom.tdtx:6-y:6": "Boss",
   "Metadata/Terrain/Maps/Bluff/Tiles/Feature/Beacon_01.tdtx:0-y:0": "Boss",
   "Metadata/Terrain/Maps/LostTowers/Tiles/PillarArena01.tdtx:0-y:0": "Boss",
   "Metadata/Terrain/Maps/Mesa/Tiles/Peak.tdtx:0-y:0": "Boss",
