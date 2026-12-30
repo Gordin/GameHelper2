@@ -7,6 +7,35 @@ Sections marked **For plugin devs** cover plugin APIs, compatibility and tooling
 
 ## [Unreleased]
 
+## [3.1.1] - 2026-12-30
+
+### Added
+
+- **Radar** marks boss arenas and draws paths to them in Vaal City,
+  Creek, Sinkhole (Yama) and Bastille.
+- **HealthBars** can show Rage and Darkness together in a single bar
+  below your health.
+- **PoBCompare** previews how your stats would change if you removed
+  an equipped item. With live sync enabled, hover the item to see the
+  preview alongside any other eligible ring or weapon slot comparisons.
+
+### Changed
+
+- **HealthBars** now positions your own bars relative to the screen
+  center by default. In the **Self** tab, adjust the offset or turn off
+  **Position relative to screen center** to follow your character.
+  The option to show mana instead of energy shield is also in this tab.
+
+### Fixed
+
+- **Radar** locates Breaches in Plaza and Bastille more reliably and
+  excludes supply rooms from Breach previews, even after you open the crate.
+- **Radar** and **HealthBars** no longer show the Spirit of the Owl's
+  on-death effect as a monster. Temporary monsters now respect the
+  shared ignore list.
+- Fixed an error that could occur when GameHelper tried to read process
+  information after Path of Exile 2 closed.
+
 ## [3.1.0] - 2026-12-28
 
 ### Added
