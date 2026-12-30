@@ -88,6 +88,8 @@
             public string Type;             // "normal" or "unique"
             public List<string> Tags;       // e.g. "lineage", "arbiter"
             public bool Drawable;
+            public List<PointReward> Points;   // maps that grant points (see AtlasPoints.cs)
+            public string PointTag;
         }
         private readonly List<NodeData> nodeCache = new();
         private int cacheFrameCounter;
@@ -146,6 +148,7 @@
             LoadBiomeMap();
             LoadContentMap();
             nodeCache.Clear(); // Categories depend on the loaded content overrides.
+            pointMemory.Clear();
         }
 
         public override void SaveSettings()
@@ -284,6 +287,8 @@
             ImGuiHelper.ToolTip(L("atlas.show_hideout_window_hint", "Groups loaded player hideouts by reward. Select a hideout to draw a route from the nearest accessible map."));
             ImGui.Checkbox(Loc.Label("atlas.show_hideout_labels", "Show reward labels on hideouts", "Atlas2HideoutLabels"), ref Settings.ShowHideoutRewardLabels);
 
+            DrawPointSettings();
+
             if (ImGui.TreeNode("Ritual Atlas Line"))
             {
                 ImGui.Checkbox("Predict Ritual mods", ref Settings.ShowRitualPrediction);
@@ -414,6 +419,7 @@
             if (++cacheFrameCounter >= CacheRefreshFrames || cachedAtlasCount != atlasCount || nodeCache.Count == 0)
             {
                 this.RefreshNodeCache(atlasCount);
+                this.RebuildPointCache();
                 cacheFrameCounter = 0;
             }
 
@@ -563,6 +569,12 @@
                         routeColor = ImGuiHelper.Color(MostColorfulColor(routeCategory.FontColor, routeCategory.BackgroundColor));
                         maxHops = routeCategory.MaxHops;
                     }
+                    else if (Settings.DrawLinesToPoints && !completed && nd.Points is { Count: > 0 })
+                    {
+                        routeTarget = true;
+                        routeColor = ImGuiHelper.Color(Settings.PointPathColor);
+                        maxHops = Settings.PointMaxHops;
+                    }
 
                     if (Settings.HideCompletedMaps && completed)
                         continue;
@@ -669,6 +681,9 @@
                     drawList.AddRectFilled(bgPos, bgPos + bgSize, ImGuiHelper.Color(backgroundColor), rounding);
                     drawList.AddText(drawPosition, ImGuiHelper.Color(fontColor), mapName);
 
+                    if (Settings.HighlightPointMaps)
+                        DrawPointHighlight(drawList, nd, bgPos, bgSize, uiScale, completed);
+
                     if (Settings.ShowNodeIndex)
                     {
                         var indexText = nd.Index.ToString(CultureInfo.InvariantCulture);
@@ -774,6 +789,8 @@
                 drawList.ChannelsMerge();
                 if (Settings.ShowHideoutRewardsWindow)
                     DrawHideoutWindow();
+                if (Settings.ShowPointsWindow)
+                    DrawPointsWindow();
                 if (ritualLineMode && Settings.ShowRitualPlanner)
                     DrawPlannerWindow();
             }

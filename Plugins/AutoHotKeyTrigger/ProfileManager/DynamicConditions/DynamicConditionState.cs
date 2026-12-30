@@ -1,4 +1,4 @@
-﻿// <copyright file="DynamicConditionState.cs" company="PlaceholderCompany">
+// <copyright file="DynamicConditionState.cs" company="PlaceholderCompany">
 // Copyright (c) PlaceholderCompany. All rights reserved.
 // </copyright>
 
@@ -14,6 +14,8 @@ namespace AutoHotKeyTrigger.ProfileManager.DynamicConditions
     using AutoHotKeyTrigger.ProfileManager.DynamicConditions.Interface;
     using System.Linq.Dynamic.Core.CustomTypeProviders;
     using GameOffsets.Objects.Components;
+    using GameHelper;
+    using GameHelper.RemoteEnums.Entity;
 
     /// <summary>
     ///     The structure that can be queried using DynamicCondition
@@ -38,6 +40,8 @@ namespace AutoHotKeyTrigger.ProfileManager.DynamicConditions
         public int? GloryRequired(string id) => this.FindGlory(id)?.Required;
 
         private readonly Lazy<NearbyMonsterInfo> nearbyMonsterInfo = null!;
+        private readonly Dictionary<(string, int), bool> statusGroupCache = new();
+        private static readonly string[] BuiltInFrozenEffectIds = { "frozen", "frozen_8A", "cold_damage_and_freeze" };
 
         /// <summary>
         ///     Creates a new instance
@@ -282,5 +286,195 @@ namespace AutoHotKeyTrigger.ProfileManager.DynamicConditions
         ///     Capture the key press event
         /// </summary>
         public bool IsKeyPressedForAction(VK vk) => Utils.IsKeyPressed(vk);
+
+        /// <summary>
+        ///     Returns true if any living hostile monster has a status effect belonging to the
+        ///     specified group in StatusEffectGroup.json (no distance limit).
+        /// </summary>
+        /// <param name="groupName">Key from StatusEffectGroup.json (e.g. "Frozen").</param>
+        /// <returns>True if a matching monster is found.</returns>
+        public bool AnyNearbyMonsterHasStatusGroup(string groupName) =>
+            this.AnyNearbyMonsterHasStatusGroup(groupName, 0);
+
+        /// <summary>
+        ///     Returns true if any living hostile monster within maxDistance has a status effect
+        ///     belonging to the specified group in StatusEffectGroup.json. Results are cached for
+        ///     the lifetime of this state object (one frame).
+        /// </summary>
+        /// <param name="groupName">Key from StatusEffectGroup.json (e.g. "Frozen").</param>
+        /// <param name="maxDistance">Maximum distance from the player, same units as the
+        ///     inner/outer circle (0 = unlimited).</param>
+        /// <returns>True if a matching monster is found.</returns>
+        public bool AnyNearbyMonsterHasStatusGroup(string groupName, int maxDistance)
+        {
+            var cacheKey = (groupName, maxDistance);
+            if (this.statusGroupCache.TryGetValue(cacheKey, out var cached))
+            {
+                return cached;
+            }
+
+            var result = JsonDataHelper.StatusEffectGroups.TryGetValue(groupName, out var effectIds) &&
+                         effectIds.Count > 0 &&
+                         ScanMonstersForEffects(effectIds, maxDistance);
+            this.statusGroupCache[cacheKey] = result;
+            return result;
+        }
+
+        /// <summary>
+        ///     Returns true if any living hostile monster is frozen (no distance limit).
+        /// </summary>
+        /// <returns>True if a frozen monster is found.</returns>
+        public bool AnyNearbyMonsterFrozen() => this.AnyNearbyMonsterFrozen(0);
+
+        /// <summary>
+        ///     Returns true if any living hostile monster within maxDistance is frozen. Always
+        ///     checks the built-in freeze buff ids (including <c>frozen_8A</c>) in addition to
+        ///     whatever the "Frozen" group in StatusEffectGroup.json contains, so it keeps
+        ///     working even if the JSON is edited or fails to list them.
+        /// </summary>
+        /// <param name="maxDistance">Maximum distance from the player, same units as the
+        ///     inner/outer circle (0 = unlimited).</param>
+        /// <returns>True if a frozen monster is found.</returns>
+        public bool AnyNearbyMonsterFrozen(int maxDistance)
+        {
+            var cacheKey = ("\0frozen", maxDistance);
+            if (this.statusGroupCache.TryGetValue(cacheKey, out var cached))
+            {
+                return cached;
+            }
+
+            var result = ScanMonstersForEffects(GetFrozenEffectIds(), maxDistance);
+            this.statusGroupCache[cacheKey] = result;
+            return result;
+        }
+
+        /// <summary>
+        ///     Returns true if the monster currently under the mouse cursor has a status effect
+        ///     belonging to the specified group in StatusEffectGroup.json. False when nothing
+        ///     is hovered, or when the hovered entity is not a living hostile monster.
+        /// </summary>
+        /// <param name="groupName">Key from StatusEffectGroup.json (e.g. "Frozen").</param>
+        /// <returns>True if the hovered monster has a matching status effect.</returns>
+        public bool MouseOverEntityHasStatusGroup(string groupName)
+        {
+            var cacheKey = ("\0mouse:" + groupName, 0);
+            if (this.statusGroupCache.TryGetValue(cacheKey, out var cached))
+            {
+                return cached;
+            }
+
+            var result = JsonDataHelper.StatusEffectGroups.TryGetValue(groupName, out var effectIds) &&
+                         effectIds.Count > 0 &&
+                         HoveredMonsterHasEffects(effectIds);
+            this.statusGroupCache[cacheKey] = result;
+            return result;
+        }
+
+        /// <summary>
+        ///     Returns true if the monster currently under the mouse cursor is frozen. Always
+        ///     checks the built-in freeze buff ids (including <c>frozen_8A</c>) in addition to
+        ///     the "Frozen" group in StatusEffectGroup.json.
+        /// </summary>
+        /// <returns>True if the hovered monster is frozen.</returns>
+        public bool MouseOverEntityFrozen()
+        {
+            var cacheKey = ("\0mousefrozen", 0);
+            if (this.statusGroupCache.TryGetValue(cacheKey, out var cached))
+            {
+                return cached;
+            }
+
+            var result = HoveredMonsterHasEffects(GetFrozenEffectIds());
+            this.statusGroupCache[cacheKey] = result;
+            return result;
+        }
+
+        private static List<string> GetFrozenEffectIds()
+        {
+            var ids = new List<string>(BuiltInFrozenEffectIds);
+            if (JsonDataHelper.StatusEffectGroups.TryGetValue("Frozen", out var configured))
+            {
+                ids.AddRange(configured);
+            }
+
+            return ids;
+        }
+
+        /// <summary>
+        ///     Case-insensitive match against the buff ids, plus the same lookup the player buff
+        ///     dictionary uses (<see cref="BuffDictionary.Has"/>) so both agree on what a match is.
+        /// </summary>
+        private static bool BuffsMatchAny(Buffs buffs, IEnumerable<string> effectIds)
+        {
+            var effectSet = effectIds.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            if (buffs.StatusEffects.Keys.Any(effectSet.Contains))
+            {
+                return true;
+            }
+
+            var dictionary = new BuffDictionary(buffs.StatusEffects);
+            return effectSet.Any(dictionary.Has);
+        }
+
+        private static bool HoveredMonsterHasEffects(IEnumerable<string> effectIds)
+        {
+            var inGameState = Core.States?.InGameStateObject;
+            if (inGameState == null)
+            {
+                return false;
+            }
+
+            var hovered = inGameState.MouseOverEntity;
+            if (!hovered.IsValid ||
+                hovered.EntityType != EntityTypes.Monster ||
+                hovered.EntityState == EntityStates.MonsterFriendly)
+            {
+                return false;
+            }
+
+            if (!hovered.TryGetComponent<Life>(out var life) || !life.IsAlive)
+            {
+                return false;
+            }
+
+            return hovered.TryGetComponent<Buffs>(out var buffs) && BuffsMatchAny(buffs, effectIds);
+        }
+
+        private static bool ScanMonstersForEffects(IEnumerable<string> effectIds, int maxDistance)
+        {
+            var area = Core.States?.InGameStateObject?.CurrentAreaInstance;
+            var player = area?.Player;
+            if (area == null || player == null)
+            {
+                return false;
+            }
+
+            foreach (var entity in area.AwakeEntities.Values)
+            {
+                if (entity.EntityType != EntityTypes.Monster ||
+                    entity.EntityState == EntityStates.PinnacleBossHidden ||
+                    entity.EntityState == EntityStates.MonsterFriendly)
+                {
+                    continue;
+                }
+
+                if (maxDistance > 0 && entity.DistanceFrom(player) > maxDistance)
+                {
+                    continue;
+                }
+
+                if (!entity.TryGetComponent<Life>(out var life) || !life.IsAlive)
+                {
+                    continue;
+                }
+
+                if (entity.TryGetComponent<Buffs>(out var buffs) && BuffsMatchAny(buffs, effectIds))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
     }
 }

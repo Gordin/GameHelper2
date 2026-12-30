@@ -1,4 +1,4 @@
-﻿// <copyright file="ConditionType.cs" company="PlaceholderCompany">
+// <copyright file="ConditionType.cs" company="PlaceholderCompany">
 // Copyright (c) PlaceholderCompany. All rights reserved.
 // </copyright>
 
@@ -74,6 +74,12 @@ namespace AutoHotKeyTrigger.ProfileManager.Enums
         ///     optionally filtered by whether the monsters are currently damageable.
         /// </summary>
         NEARBY_MONSTER_COUNT_IN_RANGE,
+
+        /// <summary>
+        ///     Condition based on a monster (under the mouse or nearby) having a status effect
+        ///     group (e.g. Frozen).
+        /// </summary>
+        MONSTER_STATUS_EFFECT,
 
         /// <summary>
         ///     Condition based on the user pressing of mouse/keyboard key.
