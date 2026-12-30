@@ -127,9 +127,11 @@ namespace GameHelper.Utils
                 return false;
             }
 
-            if (Core.Process.Address != IntPtr.Zero)
+            // Capture the window before dispatch so the worker never accesses a detached process.
+            if (Core.Process.Address != IntPtr.Zero &&
+                Core.Process.Information?.MainWindowHandle is IntPtr window && window != IntPtr.Zero)
             {
-                sendingMessage = Task.Run(() => SendMessage(Core.Process.Information.MainWindowHandle, 0x101, (int)key, 0));
+                sendingMessage = Task.Run(() => SendMessage(window, 0x101, (int)key, 0));
                 return true;
             }
 

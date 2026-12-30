@@ -27,6 +27,7 @@ namespace GameHelper
     public class GameProcess
     {
         private readonly List<Process> processesInfo = new();
+        private volatile uint pid;
         private int clientSelected = -1;
         private bool showSelectGameMenu = false;
         private bool closeForcefully = false;
@@ -43,38 +44,9 @@ namespace GameHelper
         }
 
         /// <summary>
-        ///     Gets the Pid of the game or zero in case game isn't running..
+        ///     Gets the attached game's process ID, or zero while detached.
         /// </summary>
-        public uint Pid
-        {
-            get
-            {
-                try
-                {
-                    // Information is null until the game is found. Guard explicitly instead of
-                    // catching a NullReferenceException so the debugger doesn't break on a
-                    // first-chance exception every startup.
-                    var info = this.Information;
-                    if (info == null)
-                    {
-                        return 0;
-                    }
-
-                    return (uint)info.Id;
-                }
-                catch (InvalidOperationException)
-                {
-                    // Process exited; caller should re-attach. Returning 0 retains current behavior.
-                    return 0;
-                }
-                catch (Exception ex)
-                {
-                    // Unexpected (e.g., Win32Exception access denied). Log so it's diagnosable.
-                    Console.WriteLine($"[GameProcess.Pid] Unexpected exception: {ex.Message}");
-                    return 0;
-                }
-            }
-        }
+        public uint Pid => this.pid;
 
         /// <summary>
         ///     Gets a value indicating whether the game is foreground or not.
@@ -98,7 +70,7 @@ namespace GameHelper
                     var reader = this.Handle;
                     if (reader != null && !reader.IsClosed && !reader.IsInvalid)
                     {
-                        return this.Information.MainModule?.BaseAddress ?? IntPtr.Zero;
+                        return this.Information?.MainModule?.BaseAddress ?? IntPtr.Zero;
                     }
 
                     return IntPtr.Zero;
@@ -128,7 +100,7 @@ namespace GameHelper
         /// <summary>
         ///     Gets the game diagnostics information.
         /// </summary>
-        internal Process Information { get; private set; } = null!;
+        internal Process? Information { get; private set; }
 
         /// <summary>
         ///     Gets the game handle.
@@ -151,8 +123,11 @@ namespace GameHelper
         /// </param>
         internal void Close(bool monitorForNewGame = true)
         {
+            this.pid = 0;
+            var information = this.Information;
+            this.Information = null;
             this.Handle?.Dispose();
-            this.Information?.Close();
+            information?.Dispose();
             this.WindowArea = Rectangle.Empty;
             this.Foreground = false;
             CoroutineHandler.RaiseEvent(GameHelperEvents.OnClose);
@@ -286,17 +261,17 @@ namespace GameHelper
                 {
                     // Have to check MainWindowHandle because
                     // sometime HasExited returns false even when game isn't running..
-                    if (this.Information == null ||
-                        this.Information.HasExited ||
-                        this.Information.MainWindowHandle.ToInt64() <= 0x00 ||
-                        this.closeForcefully)
+                    var window = this.Information is { HasExited: false } process
+                        ? process.MainWindowHandle
+                        : IntPtr.Zero;
+                    if (window.ToInt64() <= 0 || this.closeForcefully)
                     {
                         shouldClose = true;
                     }
                     else
                     {
-                        this.UpdateIsForeground();
-                        this.UpdateWindowRectangle();
+                        this.UpdateIsForeground(window);
+                        this.UpdateWindowRectangle(window);
                     }
                 }
                 catch (InvalidOperationException)
@@ -337,7 +312,7 @@ namespace GameHelper
                     continue;
                 }
 
-                var mainModule = this.Information.MainModule;
+                var mainModule = this.Information?.MainModule;
                 if (mainModule == null)
                 {
                     continue;
@@ -361,13 +336,21 @@ namespace GameHelper
         /// </summary>
         private bool Open()
         {
+            if (this.Information == null)
+            {
+                return false;
+            }
+
             this.Handle?.Dispose();
-            this.Handle = new SafeMemoryHandle(this.Information.Id);
+            var processId = this.Information.Id;
+            this.Handle = new SafeMemoryHandle(processId);
             if (this.Handle.IsInvalid)
             {
                 return false;
             }
 
+            // Plugins may read Pid on other threads while Close disposes the Process.
+            this.pid = (uint)processId;
             Core.CoroutinesRegistrar.Add(CoroutineHandler.Start(
                 this.Monitor(), "[GameProcess] Monitoring Game Process"));
             CoroutineHandler.RaiseEvent(GameHelperEvents.OnOpened);
@@ -377,9 +360,9 @@ namespace GameHelper
         /// <summary>
         ///     Updates the Foreground Property of the GameProcess class.
         /// </summary>
-        private void UpdateIsForeground()
+        private void UpdateIsForeground(IntPtr window)
         {
-            var foreground = GetForegroundWindow() == this.Information.MainWindowHandle;
+            var foreground = GetForegroundWindow() == window;
             if (foreground != this.Foreground)
             {
                 this.Foreground = foreground;
@@ -390,10 +373,10 @@ namespace GameHelper
         /// <summary>
         ///     Gets the game process window area with reference to the monitor screen.
         /// </summary>
-        private void UpdateWindowRectangle()
+        private void UpdateWindowRectangle(IntPtr window)
         {
-            GetClientRect(this.Information.MainWindowHandle, out var size);
-            ClientToScreen(this.Information.MainWindowHandle, out var pos);
+            GetClientRect(window, out var size);
+            ClientToScreen(window, out var pos);
             var sizePos = size.ToRectangle(pos);
             if (sizePos != this.WindowArea && sizePos.Size != Size.Empty)
             {
