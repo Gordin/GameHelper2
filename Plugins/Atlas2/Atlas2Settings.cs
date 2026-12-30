@@ -80,6 +80,19 @@ namespace Atlas2
         public bool ShowRitualPlanner = true;
         public bool ShowHideoutRewardsWindow;
         public bool ShowHideoutRewardLabels = true;
+
+        // Point rewards: maps that grant Atlas passive points (or other content points).
+        public bool HighlightPointMaps = true;
+        public bool PointPulse = true;
+        public bool PointShowCompleted = false;
+        public float PointBorderThickness = 3.5f;
+        public bool DrawLinesToPoints = false;
+        public Vector4 PointPathColor = new(1f, 0.85f, 0.2f, 1f);
+        public int PointMaxHops = 15;
+        public bool ShowPointsWindow = false;
+        public bool PointsOnlyAccessible = false;
+        public Dictionary<string, Vector4> PointColors = CreateDefaultPointColors();
+        public List<PointRule> PointRules = [];
         public string RitualRewardFilter = string.Empty;
         public float RitualPlannerFontScale = 1f;
         // Nullable so a config written before market defaults existed can be migrated once,
@@ -144,6 +157,17 @@ namespace Atlas2
             MapGroups[^1].BackgroundColor = new(1f, 0.56f, 0f, 1f);
             AddNamed("Special", "special", new(1f, 1f, 1f, 1f), "Ice Cave");
         }
+
+        public static Dictionary<string, Vector4> CreateDefaultPointColors() => new()
+        {
+            ["Atlas"] = new(1f, 0.85f, 0.2f, 1f),
+            ["Breach"] = new(1f, 0.2f, 0.74f, 1f),
+            ["Delirium"] = new(0.85f, 0.85f, 1f, 1f),
+            ["Ritual"] = new(0.45f, 0.25f, 1f, 1f),
+            ["Expedition"] = new(0.36f, 0.76f, 0.93f, 1f),
+            ["Abyss"] = new(0.15f, 1f, 0f, 1f),
+            ["Other"] = new(1f, 0.5f, 0f, 1f),
+        };
 
         private static Dictionary<string, int> CreateDefaultRitualRewardWeights() => new(System.StringComparer.OrdinalIgnoreCase)
         {
@@ -236,6 +260,19 @@ namespace Atlas2
         public Dictionary<string, bool> BuiltInTargets = [];
         public List<string> Maps = [];
         public string MapNameInput = string.Empty;
+    }
+
+    /// <summary>
+    ///     User defined rule that marks a map as granting points, matched by the low 16 bits of a
+    ///     content id (an effect line, or a map badge when <see cref="IsBadge"/> is set).
+    /// </summary>
+    public class PointRule
+    {
+        public bool Enabled = true;
+        public string Label = "Other";
+        public string IdHex = string.Empty;
+        public bool IsBadge = false;
+        public Vector4 Color = new(1f, 0.5f, 0f, 1f);
     }
 
     public class ContentOverride
