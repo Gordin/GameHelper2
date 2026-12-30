@@ -616,6 +616,11 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
                     return false;
                 }
 
+                if (Core.GHSettings.MonstersPathsToIgnore.Any(this.Path.StartsWith))
+                {
+                    return false;
+                }
+
                 if (!pos.IsFriendly && this.TryGetComponent<DiesAfterTime>(out var _))
                 {
                     if (this.TryGetComponent<Targetable>(out var tComp) && tComp.IsTargetable)
@@ -638,10 +643,6 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
                     {
                         return false;
                     }
-                }
-                else if (Core.GHSettings.MonstersPathsToIgnore.Any(this.Path.StartsWith))
-                {
-                    return false;
                 }
                 else if (this.componentAddresses.ContainsKey("Monster") ||
                          this.componentAddresses.ContainsKey(nameof(Buffs)) ||

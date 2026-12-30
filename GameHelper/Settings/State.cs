@@ -284,6 +284,7 @@ namespace GameHelper.Settings
             "Metadata/Monsters/JellfishNettler/JellyfishNettlerFlying",
             "Metadata/Monsters/MarakethSanctumTrial/Hazards/GroundSpike",
             "Metadata/Monsters/MarakethSanctumTrial/Hazards/ProjectilePortal",
+            "Metadata/Monsters/TormentedSpirits/SpiritoftheOwlOnDeath",
         };
 
         /// <summary>
