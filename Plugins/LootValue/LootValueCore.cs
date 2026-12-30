@@ -1,4 +1,4 @@
-// <copyright file="LootValueCore.cs" company="None">
+﻿// <copyright file="LootValueCore.cs" company="None">
 // Copyright (c) None. All rights reserved.
 // </copyright>
 
@@ -27,7 +27,7 @@ namespace LootValue
     ///     LootValue plugin — prices ground, stash, inventory, shop, Ritual, War Spoils, and Currency Exchange items.
     ///     Unidentified uniques are revealed by name via their icon art.
     /// </summary>
-    public sealed class LootValueCore : PCore<LootValueSettings>
+    public sealed partial class LootValueCore : PCore<LootValueSettings>
     {
         /// <inheritdoc/>
         public override IReadOnlyCollection<string> ConflictsWith => new[] { "RitualHelper" };
@@ -201,6 +201,7 @@ namespace LootValue
             this.nextSlotScanUtc = DateTime.MinValue;
             this.cachedExchangeLabels.Clear();
             this.nextExchangeScanUtc = DateTime.MinValue;
+            this.ResetRuneshapeState();
         }
 
         /// <inheritdoc/>
@@ -236,6 +237,12 @@ namespace LootValue
             ImGui.Checkbox(this.PluginText.Label("settings.show_war_spoils_overlay", "Show value over War Spoils rewards", "LootValueShowWarSpoilsOverlay"), ref this.Settings.ShowWarSpoilsOverlay);
             ImGui.Checkbox(this.PluginText.Label("settings.show_shop_overlay", "Show value over shop items", "LootValueShowShopOverlay"), ref this.Settings.ShowShopOverlay);
             ImGui.Checkbox(this.PluginText.Label("settings.show_currency_exchange_overlay", "Show owned-stack values in Currency Exchange", "LootValueShowCurrencyExchangeOverlay"), ref this.Settings.ShowCurrencyExchangeOverlay);
+            ImGui.Checkbox(this.PluginText.Label("settings.show_runeshape_overlay", "Show reward values in Expedition Runeshape Combinations", "LootValueShowRuneshapeOverlay"), ref this.Settings.ShowRuneshapeOverlay);
+            ImGui.Indent();
+            ImGui.BeginDisabled(!this.Settings.ShowRuneshapeOverlay);
+            ImGui.Checkbox(this.PluginText.Label("settings.highlight_best_runeshape_reward", "Highlight the most valuable reward", "LootValueHighlightBestRuneshapeReward"), ref this.Settings.HighlightBestRuneshapeReward);
+            ImGui.EndDisabled();
+            ImGui.Unindent();
             ImGui.Checkbox(this.PluginText.Label("settings.hide_when_game_unfocused", "Hide values when game is not focused", "LootValueHideWhenGameUnfocused"), ref this.Settings.HideWhenGameInBackground);
             ImGui.Checkbox(this.PluginText.Label("settings.hide_slot_prices_on_hover", "Hide item-panel values while hovering an item", "LootValueHideSlotPricesOnHover"), ref this.Settings.HideSlotPricesOnHover);
             ImGui.Checkbox(this.PluginText.Label("settings.reveal_unidentified_uniques", "Reveal unidentified uniques (by art)", "LootValueRevealUnidentifiedUniques"), ref this.Settings.RevealUnidentifiedUniques);
@@ -375,6 +382,11 @@ namespace LootValue
             if (this.Settings.ShowCurrencyExchangeOverlay)
             {
                 this.DrawCurrencyExchangeValues();
+            }
+
+            if (this.Settings.ShowRuneshapeOverlay)
+            {
+                this.DrawRuneshapeValuesGuarded();
             }
         }
 
@@ -845,7 +857,8 @@ namespace LootValue
             long amount,
             out string text,
             out uint color,
-            out bool highlight)
+            out bool highlight,
+            bool applyMinValue = true)
         {
             text = string.Empty;
             color = 0;
@@ -855,7 +868,7 @@ namespace LootValue
 
             var priced = new PoeNinjaPrice { PriceChaos = price.PriceChaos * amount };
             var (exValue, _) = PoeNinjaPriceFetcher.GetDisplayPrice(priced, 1);
-            if (exValue < this.Settings.MinValueEx) return false;
+            if (applyMinValue && exValue < this.Settings.MinValueEx) return false;
 
             var (displayValue, displayCurrency) = PoeNinjaPriceFetcher.GetDisplayPrice(priced, this.Settings.DisplayCurrency);
             text = FormatValue(displayValue, displayCurrency);
