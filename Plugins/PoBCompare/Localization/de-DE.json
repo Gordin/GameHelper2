@@ -1,6 +1,6 @@
 {
   "power.title": "Power-Finder",
-  "power.waiting": "Warte auf Path of Building…",
+  "power.waiting": "Warte auf Path of Building...",
   "power.progress": "Berechne {0} von {1}",
   "power.misaligned": "Markierungen sind ausgeblendet, weil sie nicht zur Position des Baums passen. Die Liste stimmt trotzdem.",
   "power.none": "Kein Punkt in Reichweite verbessert diesen Wert.",

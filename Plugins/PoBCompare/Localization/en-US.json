@@ -74,7 +74,7 @@
   "settings.setup.save": "5. Save the build in PoB. You can now close PoB. Save again whenever you change these settings.",
   "settings.setup.verify": "Return to PoE2 on the same character for live sync. Check the build and main skill below, then hover an identified item to compare it.",
   "power.title": "Power finder",
-  "power.waiting": "Waiting for Path of Building…",
+  "power.waiting": "Waiting for Path of Building...",
   "power.progress": "Calculating {0} of {1}",
   "power.misaligned": "Markers are hidden because they do not match the tree position. The list is still valid.",
   "power.none": "No node in range improves this stat.",

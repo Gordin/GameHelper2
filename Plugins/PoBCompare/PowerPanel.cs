@@ -235,7 +235,7 @@ namespace PoBCompare
                 if (this.timeless) this.DrawSeedOptions(settings, text);
                 else DrawOptions(settings, text);
                 if (session.PowerError is { Length: > 0 } error) ImGui.TextWrapped(error);
-                else if (report == null) ImGui.TextWrapped(text.T("power.waiting", "Waiting for Path of Building…"));
+                else if (report == null) ImGui.TextWrapped(text.T("power.waiting", "Waiting for Path of Building..."));
                 if (session.PowerProgress is var (done, total) && total > 0)
                     ImGui.ProgressBar((float)done / total, new Vector2(-1, 0), text.F("power.progress", "Calculating {0} of {1}", done, total));
                 if (!this.tree.Aligned)
