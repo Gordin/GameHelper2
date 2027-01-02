@@ -209,7 +209,7 @@ namespace PoBCompare
                 if (this.TreeProblem is { } problem)
                 {
                     ImGui.PushStyleColor(ImGuiCol.Text, 0xFF5050FF);
-                    ImGui.TextWrapped(text.F("power.tree.missing",
+                    Wrapped(text.F("power.tree.missing",
                         "Your passive tree was not taken from the game. All results use the saved build. ({0})", problem));
                     ImGui.PopStyleColor();
                 }
@@ -234,17 +234,17 @@ namespace PoBCompare
                 DrawStat(settings, text);
                 if (this.timeless) this.DrawSeedOptions(settings, text);
                 else DrawOptions(settings, text);
-                if (session.PowerError is { Length: > 0 } error) ImGui.TextWrapped(error);
-                else if (report == null) ImGui.TextWrapped(text.T("power.waiting", "Waiting for Path of Building..."));
+                if (session.PowerError is { Length: > 0 } error) Wrapped(error);
+                else if (report == null) Wrapped(text.T("power.waiting", "Waiting for Path of Building..."));
                 if (session.PowerProgress is var (done, total) && total > 0)
                     ImGui.ProgressBar((float)done / total, new Vector2(-1, 0), text.F("power.progress", "Calculating {0} of {1}", done, total));
                 if (!this.tree.Aligned)
-                    ImGui.TextWrapped(text.T("power.misaligned", "Markers are hidden because they do not match the tree position. The list is still valid."));
+                    Wrapped(text.T("power.misaligned", "Markers are hidden because they do not match the tree position. The list is still valid."));
                 if (report?.Nodes is { Length: 0 })
-                    ImGui.TextWrapped(text.T("power.none", "No node in range improves this stat."));
+                    Wrapped(text.T("power.none", "No node in range improves this stat."));
                 if (nodes.Length > 0) this.DrawTable(text, report!, nodes);
                 if (this.timeless && (settings.SeedView == 0 ? report?.Notables?.Length : report?.Seeds?.Length) == 0)
-                    ImGui.TextWrapped(text.T("power.seed.none", "No jewel socket has a notable in range. Allow more points."));
+                    Wrapped(text.T("power.seed.none", "No jewel socket has a notable in range. Allow more points."));
                 if (settings.SeedView == 0 && report?.Notables is { Length: > 0 } notables) this.DrawNotables(settings, text, report, notables);
                 if (settings.SeedView != 0 && Rows(settings, report) is { Length: > 0 } seeds) this.DrawSeeds(settings, text, report!, seeds);
                 ReturnFocus();
@@ -280,7 +280,7 @@ namespace PoBCompare
             ImGui.SetNextItemWidth(ImGui.GetFontSize() * 7);
             ImGui.InputInt(text.Label("power.seed.number", "Number on the jewel (0 = search all)", "powerSeed"), ref this.seed, 0);
             if (this.seed != 0 && (this.seed < kind.Min || this.seed > kind.Max))
-                ImGui.TextWrapped(text.F("power.seed.range", "This jewel uses numbers from {0} to {1}.", kind.Min, kind.Max));
+                Wrapped(text.F("power.seed.range", "This jewel uses numbers from {0} to {1}.", kind.Min, kind.Max));
             ImGui.SetNextItemWidth(ImGui.GetFontSize() * 7);
             ImGui.SliderInt(text.Label("power.seed.points", "Points for new passives", "powerSeedPoints"), ref settings.SeedPoints, 0, 20);
             string[] views =
@@ -298,7 +298,7 @@ namespace PoBCompare
                 ImGui.EndCombo();
             }
 
-            ImGui.TextWrapped(text.T("power.seed.note", "Compared with the jewel you have now. Timeless Jewel calculations by FrZRyZe, github.com/FrZRyZe/poe2-timeless-jewels"));
+            Wrapped(text.T("power.seed.note", "Compared with the jewel you have now. Timeless Jewel calculations by FrZRyZe, github.com/FrZRyZe/poe2-timeless-jewels"));
             ImGui.Separator();
         }
 
@@ -308,7 +308,7 @@ namespace PoBCompare
             // Passives you have cost nothing, so they come first when sorted per point.
             var sorted = settings.SeedPerPoint
                 ? nodes.OrderByDescending(n => n.PerPoint is null && n.Change > 0).ThenByDescending(n => n.PerPoint ?? n.Change).ToArray() : nodes;
-            ImGui.TextWrapped(text.T("power.seed.click", "Click a row to show it in the tree. Click it again to hide it."));
+            Wrapped(text.T("power.seed.click", "Click a row to show it in the tree. Click it again to hide it."));
             var lines = Math.Min(nodes.Length, 14) + 1.5f;
             if (ImGui.BeginTable("##seedNodes", 7, ImGuiTableFlags.RowBg | ImGuiTableFlags.ScrollY | ImGuiTableFlags.ScrollX |
                 ImGuiTableFlags.BordersInnerV | ImGuiTableFlags.SizingFixedFit, new Vector2(0, lines * ImGui.GetTextLineHeightWithSpacing())))
@@ -326,7 +326,7 @@ namespace PoBCompare
                 ImGui.EndTable();
             }
 
-            ImGui.TextWrapped(text.T("power.seed.one", "One jewel has one number for all passives in range. The changes of several rows cannot be added up."));
+            Wrapped(text.T("power.seed.one", "One jewel has one number for all passives in range. The changes of several rows cannot be added up."));
             if (this.active is var (row, _)) this.DrawSeedDetails(settings, text, report, row);
         }
 
@@ -363,15 +363,15 @@ namespace PoBCompare
         private void DrawSeeds(PoBCompareSettings settings, PluginLocalization text, PowerReport report, SeedRow[] rows)
         {
             if (rows.Any(r => r.Keystones > 0))
-                ImGui.TextWrapped(text.T("power.seed.keystone", "A keystone in range is replaced too. It is counted as lost, because the new one depends on the name on the jewel."));
+                Wrapped(text.T("power.seed.keystone", "A keystone in range is replaced too. It is counted as lost, because the new one depends on the name on the jewel."));
             if (report.Reference is { Points: > 0 } plain)
             {
-                ImGui.TextWrapped(text.F("power.seed.reference", "Without this jewel, {0} points give {1}: {2}",
+                Wrapped(text.F("power.seed.reference", "Without this jewel, {0} points give {1}: {2}",
                     plain.Points, Format(plain.Gain, report.Base), string.Join(", ", plain.Names)));
             }
 
             ImGui.Spacing();
-            ImGui.TextWrapped(text.T("power.seed.click", "Click a row to show it in the tree. Click it again to hide it."));
+            Wrapped(text.T("power.seed.click", "Click a row to show it in the tree. Click it again to hide it."));
             var lines = Math.Min(rows.Length, 9) + 1.5f;
             if (ImGui.BeginTable("##seedTable", 4, ImGuiTableFlags.RowBg | ImGuiTableFlags.ScrollY | ImGuiTableFlags.BordersInnerV |
                 ImGuiTableFlags.SizingFixedFit, new Vector2(0, lines * ImGui.GetTextLineHeightWithSpacing())))
@@ -412,7 +412,7 @@ namespace PoBCompare
         {
             ImGui.SeparatorText(text.F("power.seed.shown", "What each passive changes (number {0})", row.Seeds[0]));
             if (!row.NewSocket)
-                ImGui.TextWrapped(text.F("power.seed.current", "In this socket now: {0}", row.Current?.ToString() ?? text.T("power.seed.empty", "nothing")));
+                Wrapped(text.F("power.seed.current", "In this socket now: {0}", row.Current?.ToString() ?? text.T("power.seed.empty", "nothing")));
             if (ImGui.BeginTable("##seedSteps", 2, ImGuiTableFlags.SizingFixedFit))
             {
                 ImGui.TableSetupColumn("gain");
@@ -439,11 +439,11 @@ namespace PoBCompare
             }
 
             ImGui.Spacing();
-            ImGui.TextWrapped(text.F("power.seed.same", "Exactly this result: {0}", List(row.SameSeeds, row.Same)));
+            Wrapped(text.F("power.seed.same", "Exactly this result: {0}", List(row.SameSeeds, row.Same)));
             if (row.Current is { Seed: > 0 } mine && mine.Name == Jewels[this.jewel].Name && row.SameSeeds.Contains(mine.Seed))
-                ImGui.TextWrapped(text.T("power.seed.mine", "Your jewel already gives this result."));
-            if (row.OtherSeeds.Length > 0) ImGui.TextWrapped(this.OnlyOne(settings, text, report, row));
-            ImGui.TextWrapped(text.T("power.seed.hover", "Hover a marked passive in the tree to compare before and after."));
+                Wrapped(text.T("power.seed.mine", "Your jewel already gives this result."));
+            if (row.OtherSeeds.Length > 0) Wrapped(this.OnlyOne(settings, text, report, row));
+            Wrapped(text.T("power.seed.hover", "Hover a marked passive in the tree to compare before and after."));
             this.DrawTrade(settings, text, row);
         }
 
@@ -465,13 +465,13 @@ namespace PoBCompare
             // A button never mixes numbers with exactly this result and numbers that differ elsewhere.
             var exact = TradeLink.Searches(kind, row.SameSeeds, settings.TradeNumbers);
             var searches = exact.Concat(TradeLink.Searches(kind, row.OtherSeeds, settings.TradeNumbers)).ToArray();
-            ImGui.TextWrapped(text.F("power.trade.note", "Opens your browser. Each button searches {0} of the numbers above.", TradeLink.PerSearch(kind, settings.TradeNumbers)));
+            Wrapped(text.F("power.trade.note", "Opens your browser. Each button searches {0} of the numbers above.", TradeLink.PerSearch(kind, settings.TradeNumbers)));
             var right = ImGui.GetCursorScreenPos().X + ImGui.GetContentRegionAvail().X;
             for (var i = 0; i < searches.Length; i++)
             {
                 var label = string.Join(", ", searches[i].Take(3)) + (searches[i].Length > 3 ? " ..." : string.Empty);
                 var width = ImGui.CalcTextSize(label).X + (ImGui.GetStyle().FramePadding.X * 2);
-                if (i == exact.Length) ImGui.TextWrapped(text.T("power.trade.other", "Only this one passive the same:"));
+                if (i == exact.Length) Wrapped(text.T("power.trade.other", "Only this one passive the same:"));
                 else if (i > 0 && ImGui.GetItemRectMax().X + ImGui.GetStyle().ItemSpacing.X + width < right) ImGui.SameLine();
                 // Searches already opened are dimmed, so none is opened twice by accident.
                 var key = $"{kind}:{string.Join(',', searches[i])}";
@@ -487,7 +487,7 @@ namespace PoBCompare
                 if (seen) ImGui.PopStyleVar();
             }
 
-            if (this.noBrowser) ImGui.TextWrapped(text.T("power.trade.failed", "The browser could not be opened."));
+            if (this.noBrowser) Wrapped(text.T("power.trade.failed", "The browser could not be opened."));
             ImGui.SetNextItemWidth(ImGui.GetFontSize() * 7);
             ImGui.SliderInt(text.Label("power.trade.numbers", "Numbers per search (more than 3 needs a login there)", "powerTradeNumbers"), ref settings.TradeNumbers, 1, 40);
             ImGui.SetNextItemWidth(ImGui.GetFontSize() * 14);
@@ -502,6 +502,9 @@ namespace PoBCompare
             ImGui.TableNextColumn();
             Colored(color, label);
         }
+
+        /// <summary>ImGui reads this text as a format string, so a plain percent sign would vanish.</summary>
+        private static void Wrapped(string value) => ImGui.TextWrapped(value.Replace("%", "%%"));
 
         private static string Number(double value) => value.ToString("#,0", CultureInfo.CurrentCulture);
 
