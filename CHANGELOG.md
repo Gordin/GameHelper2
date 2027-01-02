@@ -7,6 +7,17 @@ Sections marked **For plugin devs** cover plugin APIs, compatibility and tooling
 
 ## [Unreleased]
 
+### Added
+
+- **PoBCompare** ranks unallocated passives by gain per point while the passive
+  tree is open. Choose the stat and the maximum points. The best nodes are
+  marked in the tree, and a click on a row shows its path.
+- **PoBCompare** searches all numbers of Heroic Tragedy and Undying Hate for your
+  jewel sockets, including new sockets and passives. It lists the numbers with
+  exactly the same result and can open a trade search for them. Timeless Jewel
+  calculations by [FrZRyZe](https://github.com/FrZRyZe/poe2-timeless-jewels).
+- **PoBCompare** has a German translation for the new window.
+
 ## [3.1.1] - 2026-12-30
 
 ### Added

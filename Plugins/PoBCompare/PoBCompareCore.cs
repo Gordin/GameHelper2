@@ -20,6 +20,7 @@ namespace PoBCompare
     public sealed class PoBCompareCore : PCore<PoBCompareSettings>
     {
         private HoverReader reader = new();
+        private readonly PowerPanel power = new();
         private ComparisonSession? session;
         private string folderInput = string.Empty;
         private ComparisonSession.Installation? displayed;
@@ -31,6 +32,7 @@ namespace PoBCompare
         private ComparisonSession.Campaign? lastCampaign;
         private SkillReader skills = new();
         private PassiveReader passives = new();
+        private string treeState = string.Empty;
         private JewelReader jewels = new();
         private ComparisonSession.LiveBuild? activeBuild;
         private string? character;
@@ -63,6 +65,7 @@ namespace PoBCompare
             this.session?.Dispose();
             this.session = null;
             this.hovered = null;
+            this.power.Hide();
         }
 
         public override void SaveSettings()
@@ -114,7 +117,8 @@ namespace PoBCompare
         {
             if (this.session == null) return;
             this.RememberFolder();
-            if (!Core.Process.Foreground || Core.States.GameCurrentState != GameStateTypes.InGameState)
+            this.DrawPower(Environment.TickCount64);
+            if (!GameFocus.Game || Core.States.GameCurrentState != GameStateTypes.InGameState)
             {
                 this.hovered = null;
                 this.session.Request(null);
@@ -136,10 +140,30 @@ namespace PoBCompare
                 return;
             }
 
-            if (this.session.Request(this.hovered) is { Length: > 0 } lines)
+            if (this.session.Request(this.power.Hover(this.hovered)) is { Length: > 0 } lines)
             {
                 CompareUi.DrawTooltip(this.Settings, lines, this.tooltipStart, this.tooltipEnd);
             }
+        }
+
+        private void DrawPower(long now)
+        {
+            var ui = Core.States.InGameStateObject.GameUi;
+            if (!this.Settings.ShowPower || Core.States.GameCurrentState != GameStateTypes.InGameState ||
+                ui.Address == IntPtr.Zero || !ui.IsPassiveSkillTreeOpen ||
+                !this.power.Visible(now))
+            {
+                this.power.Hide();
+                this.session!.WantPower(null);
+                return;
+            }
+
+            // Only a node that is hovered right now can confirm the marker positions.
+            ushort? node = GameFocus.Game && now - this.lastSeen < 50 && this.hovered is { } item &&
+                item.StartsWith("passive:", StringComparison.Ordinal) && ushort.TryParse(item.AsSpan(8), out var id) ? id : null;
+            this.power.TreeProblem = this.session!.Live is { TreeApplied: false } live
+                ? live.TreeProblem.Length > 0 ? live.TreeProblem : this.passives.Problem.Length > 0 ? this.passives.Problem : "waiting" : null;
+            this.power.Draw(this.Settings, this.PluginText, this.session!, ui.Address, node, now);
         }
 
         private void UpdateHover(long now, Vector2 cursor, string? item, Vector2 from, Vector2 to)
@@ -217,6 +241,7 @@ namespace PoBCompare
             var skills = this.skills.Read();
             var passives = this.passives.Read();
             var jewels = this.jewels.Read(this.gear);
+            this.LogTree(live, passives);
             this.syncInfo = this.PluginText.F("status.readers", "Gear slots read {0} · Skills / supports {1} · Passives / choices {2}",
                 this.gear.Status, this.skills.Status, this.passives.Status);
             if (live.TreeStatus.Length > 0) this.syncInfo += "\n" + live.TreeStatus;
@@ -236,6 +261,26 @@ namespace PoBCompare
             this.validation = null;
             this.lastLevel = info.Level;
             live.Updates.Enqueue((++live.Revision, new(gear, skills, passives, jewels, campaign, info.Level, this.Settings.ExportLiveBuild)));
+        }
+
+        /// <summary>Writes one line per change, so a failed tree sync can be explained afterwards.</summary>
+        private void LogTree(ComparisonSession.LiveBuild live, object? snapshot)
+        {
+            var state = $"read: {(this.passives.Problem.Length > 0 ? this.passives.Problem : "ok " + this.passives.Status)} | " +
+                $"applied: {(live.TreeApplied ? "yes" : "no " + live.TreeProblem)}";
+            if (state == this.treeState && snapshot == null) return;
+            this.treeState = state;
+            try
+            {
+                var path = Path.Join(this.DllDirectory, "config", "tree-sync.log");
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                if (File.Exists(path) && new FileInfo(path).Length > 200_000) File.Delete(path);
+                File.AppendAllText(path, $"{DateTime.Now:HH:mm:ss} {state}{(snapshot != null ? " | " + JsonConvert.SerializeObject(snapshot) : string.Empty)}\n");
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // The log is only a help. Never disturb the overlay because of it.
+            }
         }
 
         private static int? ReadProgressionPenalty(int visited)
