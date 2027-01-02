@@ -23,7 +23,7 @@ namespace PoBCompare
         private sealed record Reply(string? Build, string[]? Lines, string? Error, bool Compared,
             string? CharacterHash, string? Xml, string? Warning, bool NeedsTooltip, int? PassiveCount,
             int? JewelCount, string? JewelWarning, int? WeaponSet, int? SkillSet,
-            int? ResistancePenalty, int? BrokenFaces, Dictionary<string, double>? Stats);
+            int? ResistancePenalty, int? BrokenFaces, Dictionary<string, double>? Stats, PowerReport? Power);
 
         internal sealed record Update(Dictionary<string, string?>? gear, object? skills, object? passives,
             Dictionary<string, string?>? jewels, Campaign? campaign, int level, bool export);
@@ -39,6 +39,10 @@ namespace PoBCompare
             internal volatile Baseline? Applied;
             internal sealed record Baseline(int Revision, Dictionary<string, double>? Stats);
             internal volatile string TreeStatus = string.Empty;
+
+            /// <summary>Until this is true every result uses the tree of the saved build, not the character.</summary>
+            internal volatile bool TreeApplied;
+            internal volatile string TreeProblem = string.Empty;
             internal volatile string JewelStatus = string.Empty;
             internal volatile string SetStatus = string.Empty;
             internal volatile string CampaignStatus = string.Empty;
@@ -55,6 +59,16 @@ namespace PoBCompare
         private volatile Result? result;
         private volatile string? requested;
         private volatile string status;
+        private volatile string? wantedPower;
+        private volatile string? failedPower;
+        private volatile PowerReport? power;
+        private volatile PowerReport? running;
+
+        /// <summary>Last finished ranking for the current request. It stays visible while a new one runs.</summary>
+        public PowerReport? Power => this.power is { } last && last.Key == this.wantedPower ? last : null;
+        public (int Done, int Total)? PowerProgress => this.running is { } now ? (now.Checked, now.Total) : null;
+        public string? PowerError => this.wantedPower == this.failedPower ? this.powerError : null;
+        private volatile string? powerError;
 
         public ComparisonSession(string directory, string pobPath, string buildPath, PluginLocalization text)
         {
@@ -76,6 +90,9 @@ namespace PoBCompare
             var current = this.result;
             return current?.Item == item ? current?.Lines : null;
         }
+
+        /// <summary>Requests a ranking. Null pauses the work so nothing is calculated with the tree closed.</summary>
+        public void WantPower(string? request) => this.wantedPower = request;
 
         public void Dispose() => this.stop.Cancel();
 
@@ -132,6 +149,9 @@ namespace PoBCompare
                         var ready = $"{save.Path}\n{loaded.Build}";
                         this.status = ready;
                         var cache = new Dictionary<string, Reply>();
+                        string? rankedPower = null;
+                        this.power = this.running = null;
+                        this.powerError = this.failedPower = null;
                         var live = new LiveBuild(loaded.CharacterHash);
                         this.Live = live;
                         long checkAt = Environment.TickCount64 + 2500;
@@ -158,6 +178,8 @@ namespace PoBCompare
                                         sync.ResistancePenalty?.ToString() ?? "—", sync.BrokenFaces?.ToString() ?? "—");
                                 if (update.passives != null)
                                 {
+                                    live.TreeApplied = sync.PassiveCount != null;
+                                    live.TreeProblem = live.TreeApplied ? string.Empty : sync.Error ?? sync.Warning ?? "rejected";
                                     live.TreeStatus = sync.PassiveCount is int count
                                         ? this.text.F("status.tree", "PoB applied {0} passive allocations", count)
                                         : this.text.T("status.tree_failed", "PoB kept the previous passive tree.");
@@ -170,6 +192,8 @@ namespace PoBCompare
                                 }
                                 this.result = null;
                                 cache.Clear();
+                                rankedPower = null;
+                                this.powerError = this.failedPower = null;
                                 if (sync.Build != null) this.status = ready = $"{save.Path}\n{sync.Build}";
                                 this.SyncStatus = sync.Error ?? sync.Warning ??
                                     this.text.F("status.synced", "Last synced at {0:T}", DateTime.Now);
@@ -196,7 +220,35 @@ namespace PoBCompare
                             var item = this.requested;
                             if (item == null || item == this.result?.Item)
                             {
-                                await Task.Delay(30, token);
+                                // Hovers and live updates always go first. One request is a slice
+                                // of about 0.1 seconds, so neither has to wait for the ranking.
+                                var wanted = this.wantedPower;
+                                if (wanted == null || wanted == rankedPower || wanted == this.failedPower)
+                                {
+                                    this.running = null;
+                                    await Task.Delay(30, token);
+                                    continue;
+                                }
+
+                                await worker.StandardInput.WriteLineAsync(JsonConvert.SerializeObject(wanted).AsMemory(), token);
+                                var slice = await ReadAsync(worker, token);
+                                if (slice.Power is not { } report)
+                                {
+                                    this.running = null;
+                                    this.powerError = slice.Error ?? string.Empty;
+                                    this.failedPower = wanted;
+                                }
+                                else if (!report.Finished) this.running = report;
+                                else
+                                {
+                                    this.running = null;
+                                    this.power = report;
+                                    // Seed tooltips use the finished search, so older answers are stale.
+                                    cache.Clear();
+                                    this.result = null;
+                                    rankedPower = wanted;
+                                }
+
                                 continue;
                             }
 
@@ -218,6 +270,7 @@ namespace PoBCompare
                     finally
                     {
                         this.Live = null;
+                        this.power = this.running = null;
                         polling.Cancel();
                         if (!worker.HasExited) worker.Kill();
                     }

@@ -14,7 +14,7 @@
   <Target Name="CopyFiles" AfterTargets="Build">
     <ItemGroup>
       <_PluginFiles Include="$(TargetPath);$(TargetDir)$(TargetName).pdb" />
-      <_WorkerFiles Include="Worker\$(OutDir)PobWorker.*;Worker\*.lua" />
+      <_WorkerFiles Include="Worker\$(OutDir)PobWorker.*;Worker\*.lua;Worker\timeless-LICENSE.txt" />
     </ItemGroup>
     <Copy SourceFiles="@(_PluginFiles)" DestinationFolder="..\..\GameHelper\$(OutDir)Plugins\$(ProjectName)" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(_WorkerFiles)" DestinationFolder="..\..\GameHelper\$(OutDir)Plugins\$(ProjectName)\Worker" SkipUnchangedFiles="true" />

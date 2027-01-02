@@ -125,14 +125,26 @@ namespace PoBCompare
             id = 0;
             // Items can be hovered while the tree is open. Verify the node's group
             // belongs to the character tree before interpreting any node fields.
-            return Core.Process.TryRead(ui, out ImportantUiElementsOffsets panels) &&
-                panels.PassiveSkillTreePanel != 0 &&
-                Core.Process.TryRead(panels.PassiveSkillTreePanel, out UiElementBaseOffset panel) &&
-                panel.Self == panels.PassiveSkillTreePanel && Child(panel, 2, out var tree) &&
+            return TryGetTree(ui, out var tree) &&
                 Core.Process.TryRead(owner, out UiElementBaseOffset node) && node.Self == owner &&
                 node.ParentPtr != 0 && Core.Process.TryRead(node.ParentPtr, out UiElementBaseOffset group) &&
                 group.Self == node.ParentPtr && group.ParentPtr == tree.Self &&
-                Pointer(owner, NodeSkillInfo, out var info) && Pointer(info, 0, out var row) &&
+                TryGetGraphId(owner, out id);
+        }
+
+        internal static bool TryGetTree(nint ui, out UiElementBaseOffset tree)
+        {
+            tree = default;
+            return Core.Process.TryRead(ui, out ImportantUiElementsOffsets panels) &&
+                panels.PassiveSkillTreePanel != 0 &&
+                Core.Process.TryRead(panels.PassiveSkillTreePanel, out UiElementBaseOffset panel) &&
+                panel.Self == panels.PassiveSkillTreePanel && Child(panel, 2, out tree);
+        }
+
+        internal static bool TryGetGraphId(nint node, out ushort id)
+        {
+            id = 0;
+            return Pointer(node, NodeSkillInfo, out var info) && Pointer(info, 0, out var row) &&
                 Core.Process.TryRead(row + GraphId, out id) && id != 0;
         }
 

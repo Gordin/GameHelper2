@@ -86,6 +86,7 @@ namespace PoBCompare
             }
             ImGui.Spacing();
             ImGui.Checkbox(text.Label("settings.passives", "Compare hovered passive tree nodes", "comparePassives"), ref settings.ComparePassives);
+            ImGui.Checkbox(text.Label("settings.power", "Show the power finder beside the passive tree", "showPower"), ref settings.ShowPower);
             ImGui.SliderInt(text.Label("settings.delay", "Hover delay (ms)", "hoverDelay"), ref settings.HoverDelayMs, 0, 1000);
             ImGui.SliderInt(text.Label("settings.font_size", "Tooltip text size (px)", "tooltipSize"), ref settings.FontSize, 12, 28);
             var reload = ImGui.Button(text.Label("settings.reload", "Reload build", "reloadBuild"));

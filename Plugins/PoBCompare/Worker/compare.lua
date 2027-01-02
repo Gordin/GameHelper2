@@ -54,6 +54,7 @@ local function request(fn, input)
     return json.encode(result)
 end
 
+local powerJob, timelessJob
 local liveItems = {}
 local syncedGear = {}
 local jewelErrors = {}
@@ -91,8 +92,39 @@ local function description()
     }
 end
 
+-- PoB cannot read "Skills that have consumed a Frenzy Charge Gain X% of Damage as Extra ..."
+-- and values those notables at nothing. Count the damage for skills that consume charges.
+-- This assumes that the skill had a Frenzy Charge to consume.
+local function teachPassives()
+    local changed
+    for id, node in pairs(build.spec.tree.nodes) do
+        for _, line in ipairs(not node.taughtByWorker and node.modList and node.sd or {}) do
+            local gain = line:match("^Skills that have consumed a Frenzy Charge (Gain %d+%% of Damage as Extra %a+ Damage)$")
+            -- A PoB version that understands the line needs no help.
+            local known, rest = modLib.parseMod(line)
+            local mods, unknown = gain and modLib.parseMod(gain)
+            if mods and not unknown and (not known or rest) then
+                for _, source in ipairs(mods) do
+                    local mod = copyTable(source)
+                    mod.source = "Tree:" .. id
+                    mod[#mod + 1] = { type = "SkillType", skillType = SkillType.ConsumesCharges }
+                    node.modList:AddMod(mod)
+                end
+                if not node.modKey or node.modKey == "" then node.modKey = "consumedFrenzy" .. id end
+                node.taughtByWorker, changed = true, true
+            end
+        end
+    end
+    if changed then
+        wipeGlobalCache()
+        build.buildFlag = true
+        runCallback("OnFrame")
+    end
+end
+
 local function loadXml(xml)
     loaded = false
+    powerJob, timelessJob = nil, nil
     launch.promptMsg = nil
     main.disableDevAutoSave = true
     if not xml:find("<PathOfBuilding2[%s>]") or not xml:find("<Build[%s>]") then
@@ -109,6 +141,7 @@ local function loadXml(xml)
     if main.mode ~= "BUILD" or not build.targetVersion or not build.calcsTab:GetMiscCalculator() then
         error("Please open and save this build in the selected PoB version.", 0)
     end
+    teachPassives()
     build.itemsTab.showStatDifferences = true
     liveItems = {}
     syncedGear = {}
@@ -156,6 +189,108 @@ local function comparePassive(id)
     return { lines = stats.lines, compared = true }
 end
 
+-- PoB's PowerBuilder relies on GetTime, which is a stub in headless mode, and
+-- values each node alone. Rank whole paths instead, since those cost the points.
+local powerStats = {
+    FullDPS = true, CombinedDPS = true, TotalEHP = true, Life = true, EnergyShield = true,
+    Armour = true, Evasion = true, Mana = true, Spirit = true, EffectiveMovementSpeedMod = true,
+}
+
+local function powerPath(node)
+    if node.path and node.path[1] and #node.intuitiveLeapLikesAffecting == 0 then return node.path end
+    return { node }
+end
+
+-- Shared by the passive ranking and the Timeless Jewel search.
+local function powerMeasure(stat)
+    if not powerStats[stat] then error("Unknown power stat " .. stat, 0) end
+    local selection
+    for _, entry in ipairs(data.powerStatList) do
+        if entry.stat == stat then selection = entry end
+    end
+    if not selection then error("This PoB version has no power stat " .. stat, 0) end
+    local calculate, baseline = build.calcsTab:GetMiscCalculator()
+    -- Without a skill marked Include in Full DPS the roll-up is zero for every node.
+    if stat == "FullDPS" and (baseline.FullDPS or 0) == 0 then
+        for _, entry in ipairs(data.powerStatList) do
+            if entry.stat == "CombinedDPS" then selection = entry end
+        end
+    end
+    local full = selection.stat == "FullDPS"
+    local options = full and { fullDPSOnly = true } or nil
+    local base = data.powerStatList.GetFromOutput(baseline, selection)
+    return selection.stat, base, function(override)
+        return calculate(override, full, options, not selection.requiresEHP)
+    end, function(output)
+        return data.powerStatList.GetFromOutput(output, selection) - base
+    end
+end
+
+local function startPower(key, wanted, depth, small)
+    local stat, base, calculate, score = powerMeasure(wanted)
+    local job = { key = key, stat = stat, base = base, nodes = {}, found = {}, index = 0, score = score }
+    function job.calculate(nodes)
+        return calculate({ addNodes = nodes })
+    end
+    local granted = build.calcsTab.mainEnv.grantedPassives
+    for id, node in pairs(build.spec.nodes) do
+        local wanted = node.type == "Notable" or node.type == "Keystone"
+            or small and node.type == "Normal" and not node.isAttribute
+        local reachable = node.path and node.path[1] or #node.intuitiveLeapLikesAffecting > 0
+        if wanted and reachable and not node.alloc and not node.ascendancyName and not granted[id]
+            and node.modKey ~= "" and not node.unlockConstraint and id < 65536 then
+            if #powerPath(node) <= depth then job.nodes[#job.nodes + 1] = node end
+        end
+    end
+    -- Near nodes first, so an interrupted run has covered the cheapest options.
+    table.sort(job.nodes, function(a, b)
+        local x, y = #powerPath(a), #powerPath(b)
+        if x ~= y then return x < y end
+        return a.id < b.id
+    end)
+    return job
+end
+
+-- Work in short slices so a hover or live update never waits for the full scan.
+local function powerSlice(key, stat, depth, small)
+    if not powerJob or powerJob.key ~= key then
+        powerJob = startPower(key, stat, depth, small)
+    end
+    local job = powerJob
+    local stop = os.clock() + 0.1
+    while not job.result and job.index < #job.nodes do
+        job.index = job.index + 1
+        local node = job.nodes[job.index]
+        local path = powerPath(node)
+        local nodes, ids = {}, {}
+        for _, step in ipairs(path) do
+            nodes[step] = true
+            -- The game uses 16-bit graph ids. PoB can add generated nodes above that.
+            if step.id < 65536 then ids[#ids + 1] = step.id end
+        end
+        local gain = job.score(job.calculate(nodes))
+        if gain > 0 and gain < math.huge then
+            job.found[#job.found + 1] = {
+                id = node.id, name = node.dn, kind = node.type, points = #path, gain = gain, path = ids,
+            }
+        end
+        if os.clock() >= stop then break end
+    end
+    if not job.result and job.index >= #job.nodes then
+        table.sort(job.found, function(a, b)
+            local x, y = a.gain / a.points, b.gain / b.points
+            if x ~= y then return x > y end
+            return a.id < b.id
+        end)
+        job.result = {}
+        for i = 1, math.min(25, #job.found) do job.result[i] = job.found[i] end
+    end
+    return { power = {
+        key = key, stat = job.stat, base = job.base, checked = job.index, total = #job.nodes,
+        nodes = job.result and setmetatable(job.result, { __jsontype = "array" }) or nil,
+    } }
+end
+
 -- The game identifies the actual equipped entity. Only reuse PoB's selected
 -- object if the worker has successfully applied that exact snapshot to the slot.
 local function equippedItem(slots, source)
@@ -175,6 +310,23 @@ local function compareItem(text)
     end
     local passive = text:match("^passive:(%d+)$")
     if passive then return comparePassive(tonumber(passive)) end
+    local stat, depth, small = text:match("^power:(%a+):(%d+):([01])$")
+    if stat then return powerSlice(text, stat, tonumber(depth), small == "1") end
+    local id, number, key = text:match("^seeded:(%d+):(%d+):(.+)$")
+    if id then
+        local job = timelessJob and timelessJob.key == key and timelessJob
+        return timelessTooltip(job, tonumber(id), tonumber(number), statCollector())
+    end
+    local measure, kind, seed, budget, view = text:match("^timeless:(%a+):([67]):(%d+):(%d+):([01])$")
+    if measure then
+        if not timelessJob or timelessJob.key ~= text then
+            timelessJob = nil
+            local name, base, calculate, score = powerMeasure(measure)
+            timelessJob = startTimeless(text, name, base, tonumber(kind), tonumber(seed), tonumber(budget), view == "1",
+                { calculate = calculate, score = score })
+        end
+        return timelessSlice(timelessJob)
+    end
     local item, slot
     local slots, source = text:match("^equipped:([^\n]+)\n(.*)$")
     if slots then
@@ -461,6 +613,13 @@ local function preparePassives(snapshot)
     -- Match PoB's character import order. Some attribute options are unlocked
     -- by other allocations, so they can only be selected after the import.
     return function()
+        -- PoB prunes a passive that is only reachable through a passive it unlocks itself,
+        -- e.g. Viridi's Will through Aspect of the Sisters. The game accepted that route, so
+        -- lift the constraint while the passive is allocated. nil restores the tree's value.
+        for _, node in pairs(spec.nodes) do node.unlockConstraint = nil end
+        for id in pairs(seen) do
+            if spec.nodes[id].unlockConstraint then spec.nodes[id].unlockConstraint = false end
+        end
         spec:ImportFromNodeList(nil, spec.curClassId, ascendancy or spec.curAscendClassId,
             spec.curSecondaryAscendClassId or 0, hashes, sets, overrides, masteries)
         for id, index in pairs(attributes) do
@@ -517,6 +676,7 @@ local function updateCampaign(progress)
 end
 
 local function applySync(payload)
+    powerJob, timelessJob = nil, nil
     local warnings = {}
     local jewelWarning
     if payload.jewels and payload.jewels ~= json.null then

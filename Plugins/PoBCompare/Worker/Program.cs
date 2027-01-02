@@ -42,6 +42,7 @@ namespace PobWorker
                         package.cpath = runtime .. "?.dll"
                         """;
                     var script = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "gear.lua")) + "\n"
+                        + File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "timeless.lua")) + "\n"
                         + File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "compare.lua"));
                     if (luaL_loadstring(state, init + "\n" + script) != 0 || lua_pcall(state, 0, 0, 0) != 0)
                     {

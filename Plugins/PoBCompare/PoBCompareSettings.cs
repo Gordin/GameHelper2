@@ -20,5 +20,23 @@ namespace PoBCompare
         public bool ExportLiveBuild;
         public int HoverDelayMs = 150;
         public int FontSize = 16;
+
+        /// <summary>Rank unallocated passives while the character tree is open.</summary>
+        public bool ShowPower = true;
+        public string PowerStat = "FullDPS";
+        public int PowerPoints = 8;
+        public int PowerMarkers = 10;
+        public bool PowerSmallNodes;
+
+        /// <summary>Points a Timeless Jewel search may spend on new passives. 0 keeps the current tree.</summary>
+        public int SeedPoints = 8;
+
+        /// <summary>0 lists every notable on its own, 1 the best plan for each number of points, 2 the best plans overall.</summary>
+        public int SeedView;
+        public bool SeedPerPoint;
+
+        /// <summary>League and numbers per search for the trade site. Three numbers work without a login there.</summary>
+        public string TradeLeague = TradeLink.DefaultLeague;
+        public int TradeNumbers = 3;
     }
 }

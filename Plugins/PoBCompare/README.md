@@ -42,6 +42,28 @@ The table compares maximum life, mana and energy shield, total and unreserved Sp
 
 For elemental resistances the game column removes the current area penalty and applies PoB's progression penalty. This adjustment is approximate for builds that scale or override resistance. Chaos resistance is unchanged. Check differences while standing still without temporary buffs and review PoB's Configuration. The check never changes your build or the item comparisons.
 
+## Power finder
+
+Open the character passive tree to rank unallocated passives for one stat. The worker allocates each node together with its cheapest path in a preview and sorts by gain per point. Ascendancy nodes, jewel sockets and attribute nodes are not targets, but attribute nodes on the way count towards the points. Small passives are optional. Click a row to mark its path.
+
+The ranking runs in slices of about 0.1 seconds, only while the tree is open. Hovers and live updates go first. A change to the build starts a new ranking and keeps the last list visible until it finishes. Without a skill marked Include in Full DPS, Full DPS falls back to Combined DPS.
+
+The panel stays open while you click into it, and the game gets the focus back after each click. Markers come from the live tree elements. If the hovered node is not where its element claims to be, the markers are hidden and the list remains. The finder never allocates passives. Each row is calculated on its own, so gains of several rows cannot be added up.
+
+PoB cannot read passives such as Viridi's Will, which add extra damage to skills that have consumed a Frenzy Charge. The worker counts them for skills that consume charges and assumes that a Frenzy Charge was available.
+
+## Timeless Jewels
+
+The second tab of the power finder searches every number of Heroic Tragedy or Undying Hate for your jewel sockets, including sockets and passives you do not have yet. Set how many points it may spend, or 0 to keep your tree. Each row shows the change compared with the jewel you have now, the numbers that give this result and the new notables. Enter the number of a jewel you found to see only that one.
+
+By default the table lists every notable in range on its own: its value with its own stats, its value with the best number, the change, the points to reach it and the change per point. One jewel has one number for all passives, so several rows cannot be added up. Numbers that give exactly the shown result are listed apart from numbers that only change this one notable in the same way. The jewel in the socket now is shown with its number. Two more views list the best plan for each number of points and the 25 best plans overall. The points are a total that includes the paths and a new socket. "Without" is the gain of the same points without the jewel. The line above the table shows what the same points give without the jewel. Only a row above its "Without" value is a real improvement. Click a row to mark it in the tree and click it again to hide it. The socket is pink, passives you have are green, new ones yellow and the path is grey. The window lists every step in the same colors: the jewel swap, each changed passive, each new one and the way there. The steps are applied in this order and add up to the total. Hover a marked passive or the socket in the tree to compare the stats before and after.
+
+Below the steps, each button opens a search for the listed numbers on the official trade site in your browser. Set the league there first. The plugin sends nothing itself and reads no results.
+
+Paths and replacements are first valued alone and picked by value per point, then the 30 most promising combinations per socket are calculated together. Undying Hate also turns small passives in range into Tribute. The search is fast but not exhaustive. A keystone in range counts as lost, since its replacement depends on the name on the jewel. The range comes from PoB, which includes one more notable than the original data at 11 of 60 sockets. PoB itself does not convert the notables of a Timeless Jewel you already wear, so the current value is incomplete in that case.
+
+Timeless Jewel calculations by [FrZRyZe](https://github.com/FrZRyZe/poe2-timeless-jewels). See `Worker/timeless-LICENSE.txt`.
+
 ## Interpretation
 
 With live sync enabled, hover an equipped item to see how your stats would change if you removed it. Rings and weapons also keep PoB's usual comparisons for other eligible slots. Each preview starts from the same headless build and leaves your gear unchanged.
